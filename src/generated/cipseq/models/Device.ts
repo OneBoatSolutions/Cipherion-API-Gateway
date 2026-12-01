@@ -32,6 +32,7 @@ export type DeviceMinAggregateOutputType = {
   status: $Enums.DeviceStatus | null
   revokedAt: Date | null
   createdAt: Date | null
+  engineVersion: string | null
 }
 
 export type DeviceMaxAggregateOutputType = {
@@ -42,6 +43,7 @@ export type DeviceMaxAggregateOutputType = {
   status: $Enums.DeviceStatus | null
   revokedAt: Date | null
   createdAt: Date | null
+  engineVersion: string | null
 }
 
 export type DeviceCountAggregateOutputType = {
@@ -52,6 +54,7 @@ export type DeviceCountAggregateOutputType = {
   status: number
   revokedAt: number
   createdAt: number
+  engineVersion: number
   _all: number
 }
 
@@ -64,6 +67,7 @@ export type DeviceMinAggregateInputType = {
   status?: true
   revokedAt?: true
   createdAt?: true
+  engineVersion?: true
 }
 
 export type DeviceMaxAggregateInputType = {
@@ -74,6 +78,7 @@ export type DeviceMaxAggregateInputType = {
   status?: true
   revokedAt?: true
   createdAt?: true
+  engineVersion?: true
 }
 
 export type DeviceCountAggregateInputType = {
@@ -84,6 +89,7 @@ export type DeviceCountAggregateInputType = {
   status?: true
   revokedAt?: true
   createdAt?: true
+  engineVersion?: true
   _all?: true
 }
 
@@ -167,6 +173,7 @@ export type DeviceGroupByOutputType = {
   status: $Enums.DeviceStatus
   revokedAt: Date | null
   createdAt: Date
+  engineVersion: string | null
   _count: DeviceCountAggregateOutputType | null
   _min: DeviceMinAggregateOutputType | null
   _max: DeviceMaxAggregateOutputType | null
@@ -198,6 +205,7 @@ export type DeviceWhereInput = {
   status?: Prisma.EnumDeviceStatusFilter<"Device"> | $Enums.DeviceStatus
   revokedAt?: Prisma.DateTimeNullableFilter<"Device"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Device"> | Date | string
+  engineVersion?: Prisma.StringNullableFilter<"Device"> | string | null
   groups?: Prisma.GroupDeviceListRelationFilter
   envelopes?: Prisma.DeviceEnvelopeListRelationFilter
   certificates?: Prisma.DeviceCertificateListRelationFilter
@@ -213,6 +221,7 @@ export type DeviceOrderByWithRelationInput = {
   status?: Prisma.SortOrder
   revokedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  engineVersion?: Prisma.SortOrderInput | Prisma.SortOrder
   groups?: Prisma.GroupDeviceOrderByRelationAggregateInput
   envelopes?: Prisma.DeviceEnvelopeOrderByRelationAggregateInput
   certificates?: Prisma.DeviceCertificateOrderByRelationAggregateInput
@@ -231,6 +240,7 @@ export type DeviceWhereUniqueInput = Prisma.AtLeast<{
   status?: Prisma.EnumDeviceStatusFilter<"Device"> | $Enums.DeviceStatus
   revokedAt?: Prisma.DateTimeNullableFilter<"Device"> | Date | string | null
   createdAt?: Prisma.DateTimeFilter<"Device"> | Date | string
+  engineVersion?: Prisma.StringNullableFilter<"Device"> | string | null
   groups?: Prisma.GroupDeviceListRelationFilter
   envelopes?: Prisma.DeviceEnvelopeListRelationFilter
   certificates?: Prisma.DeviceCertificateListRelationFilter
@@ -246,6 +256,7 @@ export type DeviceOrderByWithAggregationInput = {
   status?: Prisma.SortOrder
   revokedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  engineVersion?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.DeviceCountOrderByAggregateInput
   _max?: Prisma.DeviceMaxOrderByAggregateInput
   _min?: Prisma.DeviceMinOrderByAggregateInput
@@ -262,6 +273,7 @@ export type DeviceScalarWhereWithAggregatesInput = {
   status?: Prisma.EnumDeviceStatusWithAggregatesFilter<"Device"> | $Enums.DeviceStatus
   revokedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Device"> | Date | string | null
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Device"> | Date | string
+  engineVersion?: Prisma.StringNullableWithAggregatesFilter<"Device"> | string | null
 }
 
 export type DeviceCreateInput = {
@@ -272,6 +284,7 @@ export type DeviceCreateInput = {
   status?: $Enums.DeviceStatus
   revokedAt?: Date | string | null
   createdAt?: Date | string
+  engineVersion?: string | null
   groups?: Prisma.GroupDeviceCreateNestedManyWithoutDeviceInput
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutDeviceInput
   certificates?: Prisma.DeviceCertificateCreateNestedManyWithoutDeviceInput
@@ -287,6 +300,7 @@ export type DeviceUncheckedCreateInput = {
   status?: $Enums.DeviceStatus
   revokedAt?: Date | string | null
   createdAt?: Date | string
+  engineVersion?: string | null
   groups?: Prisma.GroupDeviceUncheckedCreateNestedManyWithoutDeviceInput
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutDeviceInput
   certificates?: Prisma.DeviceCertificateUncheckedCreateNestedManyWithoutDeviceInput
@@ -302,6 +316,7 @@ export type DeviceUpdateInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   groups?: Prisma.GroupDeviceUpdateManyWithoutDeviceNestedInput
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutDeviceNestedInput
   certificates?: Prisma.DeviceCertificateUpdateManyWithoutDeviceNestedInput
@@ -317,6 +332,7 @@ export type DeviceUncheckedUpdateInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   groups?: Prisma.GroupDeviceUncheckedUpdateManyWithoutDeviceNestedInput
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutDeviceNestedInput
   certificates?: Prisma.DeviceCertificateUncheckedUpdateManyWithoutDeviceNestedInput
@@ -332,6 +348,7 @@ export type DeviceCreateManyInput = {
   status?: $Enums.DeviceStatus
   revokedAt?: Date | string | null
   createdAt?: Date | string
+  engineVersion?: string | null
 }
 
 export type DeviceUpdateManyMutationInput = {
@@ -342,6 +359,7 @@ export type DeviceUpdateManyMutationInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type DeviceUncheckedUpdateManyInput = {
@@ -352,6 +370,7 @@ export type DeviceUncheckedUpdateManyInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
 }
 
 export type DeviceCountOrderByAggregateInput = {
@@ -362,6 +381,7 @@ export type DeviceCountOrderByAggregateInput = {
   status?: Prisma.SortOrder
   revokedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  engineVersion?: Prisma.SortOrder
 }
 
 export type DeviceMaxOrderByAggregateInput = {
@@ -372,6 +392,7 @@ export type DeviceMaxOrderByAggregateInput = {
   status?: Prisma.SortOrder
   revokedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  engineVersion?: Prisma.SortOrder
 }
 
 export type DeviceMinOrderByAggregateInput = {
@@ -382,6 +403,7 @@ export type DeviceMinOrderByAggregateInput = {
   status?: Prisma.SortOrder
   revokedAt?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  engineVersion?: Prisma.SortOrder
 }
 
 export type DeviceScalarRelationFilter = {
@@ -471,6 +493,7 @@ export type DeviceCreateWithoutCertificatesInput = {
   status?: $Enums.DeviceStatus
   revokedAt?: Date | string | null
   createdAt?: Date | string
+  engineVersion?: string | null
   groups?: Prisma.GroupDeviceCreateNestedManyWithoutDeviceInput
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutDeviceInput
   certificateAttempts?: Prisma.DeviceCertificateAttemptCreateNestedManyWithoutDeviceInput
@@ -485,6 +508,7 @@ export type DeviceUncheckedCreateWithoutCertificatesInput = {
   status?: $Enums.DeviceStatus
   revokedAt?: Date | string | null
   createdAt?: Date | string
+  engineVersion?: string | null
   groups?: Prisma.GroupDeviceUncheckedCreateNestedManyWithoutDeviceInput
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutDeviceInput
   certificateAttempts?: Prisma.DeviceCertificateAttemptUncheckedCreateNestedManyWithoutDeviceInput
@@ -515,6 +539,7 @@ export type DeviceUpdateWithoutCertificatesInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   groups?: Prisma.GroupDeviceUpdateManyWithoutDeviceNestedInput
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutDeviceNestedInput
   certificateAttempts?: Prisma.DeviceCertificateAttemptUpdateManyWithoutDeviceNestedInput
@@ -529,6 +554,7 @@ export type DeviceUncheckedUpdateWithoutCertificatesInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   groups?: Prisma.GroupDeviceUncheckedUpdateManyWithoutDeviceNestedInput
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutDeviceNestedInput
   certificateAttempts?: Prisma.DeviceCertificateAttemptUncheckedUpdateManyWithoutDeviceNestedInput
@@ -543,6 +569,7 @@ export type DeviceCreateWithoutCertificateAttemptsInput = {
   status?: $Enums.DeviceStatus
   revokedAt?: Date | string | null
   createdAt?: Date | string
+  engineVersion?: string | null
   groups?: Prisma.GroupDeviceCreateNestedManyWithoutDeviceInput
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutDeviceInput
   certificates?: Prisma.DeviceCertificateCreateNestedManyWithoutDeviceInput
@@ -557,6 +584,7 @@ export type DeviceUncheckedCreateWithoutCertificateAttemptsInput = {
   status?: $Enums.DeviceStatus
   revokedAt?: Date | string | null
   createdAt?: Date | string
+  engineVersion?: string | null
   groups?: Prisma.GroupDeviceUncheckedCreateNestedManyWithoutDeviceInput
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutDeviceInput
   certificates?: Prisma.DeviceCertificateUncheckedCreateNestedManyWithoutDeviceInput
@@ -587,6 +615,7 @@ export type DeviceUpdateWithoutCertificateAttemptsInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   groups?: Prisma.GroupDeviceUpdateManyWithoutDeviceNestedInput
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutDeviceNestedInput
   certificates?: Prisma.DeviceCertificateUpdateManyWithoutDeviceNestedInput
@@ -601,6 +630,7 @@ export type DeviceUncheckedUpdateWithoutCertificateAttemptsInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   groups?: Prisma.GroupDeviceUncheckedUpdateManyWithoutDeviceNestedInput
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutDeviceNestedInput
   certificates?: Prisma.DeviceCertificateUncheckedUpdateManyWithoutDeviceNestedInput
@@ -615,6 +645,7 @@ export type DeviceCreateWithoutGroupsInput = {
   status?: $Enums.DeviceStatus
   revokedAt?: Date | string | null
   createdAt?: Date | string
+  engineVersion?: string | null
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutDeviceInput
   certificates?: Prisma.DeviceCertificateCreateNestedManyWithoutDeviceInput
   certificateAttempts?: Prisma.DeviceCertificateAttemptCreateNestedManyWithoutDeviceInput
@@ -629,6 +660,7 @@ export type DeviceUncheckedCreateWithoutGroupsInput = {
   status?: $Enums.DeviceStatus
   revokedAt?: Date | string | null
   createdAt?: Date | string
+  engineVersion?: string | null
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutDeviceInput
   certificates?: Prisma.DeviceCertificateUncheckedCreateNestedManyWithoutDeviceInput
   certificateAttempts?: Prisma.DeviceCertificateAttemptUncheckedCreateNestedManyWithoutDeviceInput
@@ -659,6 +691,7 @@ export type DeviceUpdateWithoutGroupsInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutDeviceNestedInput
   certificates?: Prisma.DeviceCertificateUpdateManyWithoutDeviceNestedInput
   certificateAttempts?: Prisma.DeviceCertificateAttemptUpdateManyWithoutDeviceNestedInput
@@ -673,6 +706,7 @@ export type DeviceUncheckedUpdateWithoutGroupsInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutDeviceNestedInput
   certificates?: Prisma.DeviceCertificateUncheckedUpdateManyWithoutDeviceNestedInput
   certificateAttempts?: Prisma.DeviceCertificateAttemptUncheckedUpdateManyWithoutDeviceNestedInput
@@ -687,6 +721,7 @@ export type DeviceCreateWithoutEnvelopesInput = {
   status?: $Enums.DeviceStatus
   revokedAt?: Date | string | null
   createdAt?: Date | string
+  engineVersion?: string | null
   groups?: Prisma.GroupDeviceCreateNestedManyWithoutDeviceInput
   certificates?: Prisma.DeviceCertificateCreateNestedManyWithoutDeviceInput
   certificateAttempts?: Prisma.DeviceCertificateAttemptCreateNestedManyWithoutDeviceInput
@@ -701,6 +736,7 @@ export type DeviceUncheckedCreateWithoutEnvelopesInput = {
   status?: $Enums.DeviceStatus
   revokedAt?: Date | string | null
   createdAt?: Date | string
+  engineVersion?: string | null
   groups?: Prisma.GroupDeviceUncheckedCreateNestedManyWithoutDeviceInput
   certificates?: Prisma.DeviceCertificateUncheckedCreateNestedManyWithoutDeviceInput
   certificateAttempts?: Prisma.DeviceCertificateAttemptUncheckedCreateNestedManyWithoutDeviceInput
@@ -731,6 +767,7 @@ export type DeviceUpdateWithoutEnvelopesInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   groups?: Prisma.GroupDeviceUpdateManyWithoutDeviceNestedInput
   certificates?: Prisma.DeviceCertificateUpdateManyWithoutDeviceNestedInput
   certificateAttempts?: Prisma.DeviceCertificateAttemptUpdateManyWithoutDeviceNestedInput
@@ -745,6 +782,7 @@ export type DeviceUncheckedUpdateWithoutEnvelopesInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   groups?: Prisma.GroupDeviceUncheckedUpdateManyWithoutDeviceNestedInput
   certificates?: Prisma.DeviceCertificateUncheckedUpdateManyWithoutDeviceNestedInput
   certificateAttempts?: Prisma.DeviceCertificateAttemptUncheckedUpdateManyWithoutDeviceNestedInput
@@ -759,6 +797,7 @@ export type DeviceCreateWithoutDeliveriesInput = {
   status?: $Enums.DeviceStatus
   revokedAt?: Date | string | null
   createdAt?: Date | string
+  engineVersion?: string | null
   groups?: Prisma.GroupDeviceCreateNestedManyWithoutDeviceInput
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutDeviceInput
   certificates?: Prisma.DeviceCertificateCreateNestedManyWithoutDeviceInput
@@ -773,6 +812,7 @@ export type DeviceUncheckedCreateWithoutDeliveriesInput = {
   status?: $Enums.DeviceStatus
   revokedAt?: Date | string | null
   createdAt?: Date | string
+  engineVersion?: string | null
   groups?: Prisma.GroupDeviceUncheckedCreateNestedManyWithoutDeviceInput
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutDeviceInput
   certificates?: Prisma.DeviceCertificateUncheckedCreateNestedManyWithoutDeviceInput
@@ -803,6 +843,7 @@ export type DeviceUpdateWithoutDeliveriesInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   groups?: Prisma.GroupDeviceUpdateManyWithoutDeviceNestedInput
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutDeviceNestedInput
   certificates?: Prisma.DeviceCertificateUpdateManyWithoutDeviceNestedInput
@@ -817,6 +858,7 @@ export type DeviceUncheckedUpdateWithoutDeliveriesInput = {
   status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
   revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   groups?: Prisma.GroupDeviceUncheckedUpdateManyWithoutDeviceNestedInput
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutDeviceNestedInput
   certificates?: Prisma.DeviceCertificateUncheckedUpdateManyWithoutDeviceNestedInput
@@ -898,6 +940,7 @@ export type DeviceSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   status?: boolean
   revokedAt?: boolean
   createdAt?: boolean
+  engineVersion?: boolean
   groups?: boolean | Prisma.Device$groupsArgs<ExtArgs>
   envelopes?: boolean | Prisma.Device$envelopesArgs<ExtArgs>
   certificates?: boolean | Prisma.Device$certificatesArgs<ExtArgs>
@@ -914,6 +957,7 @@ export type DeviceSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extens
   status?: boolean
   revokedAt?: boolean
   createdAt?: boolean
+  engineVersion?: boolean
 }, ExtArgs["result"]["device"]>
 
 export type DeviceSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
@@ -924,6 +968,7 @@ export type DeviceSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extens
   status?: boolean
   revokedAt?: boolean
   createdAt?: boolean
+  engineVersion?: boolean
 }, ExtArgs["result"]["device"]>
 
 export type DeviceSelectScalar = {
@@ -934,9 +979,10 @@ export type DeviceSelectScalar = {
   status?: boolean
   revokedAt?: boolean
   createdAt?: boolean
+  engineVersion?: boolean
 }
 
-export type DeviceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "name" | "publicKey" | "status" | "revokedAt" | "createdAt", ExtArgs["result"]["device"]>
+export type DeviceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "userId" | "name" | "publicKey" | "status" | "revokedAt" | "createdAt" | "engineVersion", ExtArgs["result"]["device"]>
 export type DeviceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   groups?: boolean | Prisma.Device$groupsArgs<ExtArgs>
   envelopes?: boolean | Prisma.Device$envelopesArgs<ExtArgs>
@@ -965,6 +1011,7 @@ export type $DevicePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     status: $Enums.DeviceStatus
     revokedAt: Date | null
     createdAt: Date
+    engineVersion: string | null
   }, ExtArgs["result"]["device"]>
   composites: {}
 }
@@ -1400,6 +1447,7 @@ export interface DeviceFieldRefs {
   readonly status: Prisma.FieldRef<"Device", 'DeviceStatus'>
   readonly revokedAt: Prisma.FieldRef<"Device", 'DateTime'>
   readonly createdAt: Prisma.FieldRef<"Device", 'DateTime'>
+  readonly engineVersion: Prisma.FieldRef<"Device", 'String'>
 }
     
 

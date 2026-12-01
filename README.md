@@ -259,11 +259,11 @@ npx prisma migrate dev --name <name> --config prisma7.config.ts
 npx prisma migrate dev --name <name> --config prisma7.cipseq.config.ts
 ```
 
-Optionally, open Prisma Studio to browse the data:
+Optionally, open Prisma Studio to browse the data. Each database gets its own port, so both can run at once:
 
 ```bash
-npx prisma studio --config prisma7.config.ts
-npx prisma studio --config prisma7.cipseq.config.ts
+npm run db:studio          # auth database, http://localhost:5555
+npm run db:studio:cipseq   # CipSeq database, http://localhost:5556
 ```
 
 ### 4. Connect to the KMS
@@ -757,17 +757,31 @@ Under `/api/v1/cipseq`:
 | `POST` | `/devices/:deviceId/certificate/renew` | No | Yes | Renews with a new key. The old certificate keeps working for 24 hours |
 | `POST` | `/crypto/encrypt` | Yes | Yes | Takes `groupId` and returns the current envelope. `503` with `Retry-After` while a new one is being created, and never an older one |
 | `POST` | `/crypto/decrypt` | Yes | Yes | Takes `groupId` and `gdekVersion`, and returns that version |
+| `POST` | `/crypto/operations/:requestId/result` | Yes | Yes | The engine reports how an operation went ([operation audit](#operation-audit)) |
 
 Both crypto routes answer `403` with `code: PLAN_LIMIT_REACHED` and `resetsAt` once a free account has used its month's [encryptions or decryptions](#free-plan-and-master-accounts). The refusal comes after the certificate and group checks, and isn't counted.
 
 - **Connection:** TLS 1.3 with `SecP256r1MLKEM768` only, so ordinary `curl` and most monitoring probes fail the handshake. Check the console port's `/ready` instead, and the pin as in [docs/tls-pins.md](docs/tls-pins.md).
 - **Session:** `Authorization: Bearer <token>`, using the signed token from the `set-auth-token` header at sign-in. Sessions last a fixed 1 day and aren't extended, on the dashboard too.
 - **Certificate answers:** enrol and renew return exactly `certificate`, `serialNumber`, `notBefore` and `notAfter`. `495` means the certificate is missing, invalid, expired or retired, so enrol again. `403` means enrolling won't help. `409` means the CSR belongs to a retired certificate, so make a new key. `429` and `503` carry `Retry-After`.
-- **Limits:** 30 enrol or renew requests per device an hour, 5 new enrolments an hour, 5 renewals a day, 60 requests per device and 600 per IP a minute. These need Redis and answer `503` without it. A firewall connection limit is still needed in front of the port, because they can't stop TLS handshakes.
+- **Limits:** 30 enrol or renew requests per device an hour, 5 new enrolments an hour, 5 renewals a day, 60 requests per device and 600 per IP a minute. Operation results are counted apart, 60 per device a minute, so they never use up the fetches' budget. These need Redis and answer `503` without it. A firewall connection limit is still needed in front of the port, because they can't stop TLS handshakes.
 - **Revoking:** `POST /cipseq/devices/:deviceId/revoke` also revokes its certificates, and the next request gets `495`. Revoking from a group or project leaves the certificate alone, because the device stays in its other groups.
 - **Audit:** `device.certificate_enrolled`, `.certificate_renewed`, `.certificate_refused`, `.certificate_issue_failed`, `.certificate_notice_dismissed` and `.envelope_delivered`.
 
 See [docs/device-certificates.md](docs/device-certificates.md) for what's implemented and tested, [docs/tls-pins.md](docs/tls-pins.md) for keys and rotation, and [docs/envelope-signing.md](docs/envelope-signing.md) for signing.
+
+### Operation audit
+
+The engine names each encrypt or decrypt with its own `requestId`, sends what it protects with the envelope fetch, and reports the result afterwards. Both go on the operation's `envelopeDelivery` row. The engine sends the new fields only with its `CIPSEQ_OPERATION_AUDIT=on` setting. Today's bodies (`{groupId}`, `{groupId, gdekVersion}`) still work: they get a gateway UUID and no result is expected.
+
+- **Fetch fields:** `requestId` (a UUID of any version, lowercase with hyphens), `dataKind` (`TEXT`, `FILE` or `STREAM`), `mimeType` (only with `FILE`), `sizeBytes` (0 to 2^53 − 1), `requestedAt` (UTC with milliseconds, the device's clock) and, on decrypt only, `itemHash` (`ih1.` + 43 base64url characters). With `requestId`, all but `mimeType` are required. Without it, none are allowed. The answer echoes the engine's `requestId`.
+- **Engine version:** the optional `X-Cipseq-Engine-Version` header on a fetch (1 to 64 letters, digits or `. + _ -`) is stored on the delivery and, when it changes, on the device.
+- **The same fetch again:** the same device and body get the same answer, `200`, with no new row, so it isn't counted twice against the usage cap or the metrics. Another device or another body under that `requestId` gets `409`. A refused fetch writes no row and can simply be sent again.
+- **Result:** `POST /crypto/operations/:requestId/result` with `status` (`SUCCEEDED` or `FAILED`), `errorCode` (only with `FAILED`, `^[a-z_]{1,40}$`), `itemHash` (only for an encrypt that succeeded), `durationMs` (0 to 3,600,000) and `completedAt`. `200` when stored or the same result is sent again, `409` for a different one, `404` for an unknown id, another device's or a refused fetch, and `400` for a bad body.
+- **Outcome:** `PENDING` from the fetch, then `SUCCEEDED` or `FAILED`. A result missing 10 minutes after the fetch shows as `UNKNOWN`. No job changes the row, so a late result still replaces it.
+- **Item history:** `POST /api/v1/cipseq/projects/:projectId/groups/:groupId/item-history` on the console port, with `{ "itemHash": "ih1.…" }`, returns that item's operations in that group, oldest first, at most 500. Only the project admin and the group's acting admin can read it (`403` for other members, `404` for outsiders). It's a POST so the hash stays out of URLs, logs and traces.
+- **Trust and privacy:** every value but the gateway's own times comes from the device and can be false. Use it for dashboards, support and spotting unusual activity, never for authorization or billing. The size, kind, media type and `itemHash` are personal data about what a user protected: they're never logged, and `itemHash` acts as a tracking id, so its history stays inside one group.
+- **Write load:** each operation adds one update when its result arrives. The table has `fillfactor = 90` so most of those updates skip the indexes, and autovacuum runs at 2% dead rows.
 
 ## CipSeq metrics
 
@@ -783,7 +797,7 @@ Under `/api/v1/cipseq/metrics`, on the console port:
 - **Buckets:** in UTC, with every bucket present and empty ones as zeros. `today` has 4 six-hour buckets, `week` and `month` one per day for the last 7 or 30 days, `year` one per calendar month for the last 12, and `all` one per month from the first delivery. The current bucket is partial.
 - **Usage access:** a project or group needs its project admin. Anyone can read themselves and their own devices, everywhere. Another user or device is counted only inside the caller's admin projects, and only if it's in one of them. Anything else answers `404`, the same as an unknown id.
 - **Ranking:** by total, then encryptions, then id. Users and devices are counted only inside the caller's admin projects.
-- **Engine-reported columns:** `dataKind`, `mimeType`, `sizeBytes`, `fileNameHash`, `outcome`, `errorCode`, `errorReason`, `durationMs`, `engineVersion` and `occurredAt` are empty until the engine's usage report exists. The API doesn't return them.
+- **Engine-reported columns:** the [operation audit](#operation-audit) fills `dataKind`, `mimeType`, `sizeBytes`, `itemHash`, `outcome` and the rest. The metrics don't use them yet: every row still counts as one operation, whatever its outcome.
 - **Timing:** over 100,000 deliveries in one project, the slowest call (leaderboard `all`) took about 100 ms locally.
 
 Swagger at `/api/v1/docs` (tag `cipseq`) has the full response shapes and an example for each period, for the frontend.

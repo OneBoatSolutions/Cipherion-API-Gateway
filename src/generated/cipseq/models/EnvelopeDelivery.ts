@@ -51,16 +51,17 @@ export type EnvelopeDeliveryMinAggregateOutputType = {
   gdekVersion: number | null
   certificateSerial: string | null
   createdAt: Date | null
+  engineVersion: string | null
   dataKind: $Enums.CryptoDataKind | null
   mimeType: string | null
   sizeBytes: bigint | null
-  fileNameHash: string | null
+  itemHash: string | null
+  requestedAt: Date | null
   outcome: $Enums.CryptoOutcome | null
   errorCode: string | null
-  errorReason: string | null
   durationMs: number | null
-  engineVersion: string | null
-  occurredAt: Date | null
+  completedAt: Date | null
+  reportedAt: Date | null
 }
 
 export type EnvelopeDeliveryMaxAggregateOutputType = {
@@ -76,16 +77,17 @@ export type EnvelopeDeliveryMaxAggregateOutputType = {
   gdekVersion: number | null
   certificateSerial: string | null
   createdAt: Date | null
+  engineVersion: string | null
   dataKind: $Enums.CryptoDataKind | null
   mimeType: string | null
   sizeBytes: bigint | null
-  fileNameHash: string | null
+  itemHash: string | null
+  requestedAt: Date | null
   outcome: $Enums.CryptoOutcome | null
   errorCode: string | null
-  errorReason: string | null
   durationMs: number | null
-  engineVersion: string | null
-  occurredAt: Date | null
+  completedAt: Date | null
+  reportedAt: Date | null
 }
 
 export type EnvelopeDeliveryCountAggregateOutputType = {
@@ -101,16 +103,17 @@ export type EnvelopeDeliveryCountAggregateOutputType = {
   gdekVersion: number
   certificateSerial: number
   createdAt: number
+  engineVersion: number
   dataKind: number
   mimeType: number
   sizeBytes: number
-  fileNameHash: number
+  itemHash: number
+  requestedAt: number
   outcome: number
   errorCode: number
-  errorReason: number
   durationMs: number
-  engineVersion: number
-  occurredAt: number
+  completedAt: number
+  reportedAt: number
   _all: number
 }
 
@@ -140,16 +143,17 @@ export type EnvelopeDeliveryMinAggregateInputType = {
   gdekVersion?: true
   certificateSerial?: true
   createdAt?: true
+  engineVersion?: true
   dataKind?: true
   mimeType?: true
   sizeBytes?: true
-  fileNameHash?: true
+  itemHash?: true
+  requestedAt?: true
   outcome?: true
   errorCode?: true
-  errorReason?: true
   durationMs?: true
-  engineVersion?: true
-  occurredAt?: true
+  completedAt?: true
+  reportedAt?: true
 }
 
 export type EnvelopeDeliveryMaxAggregateInputType = {
@@ -165,16 +169,17 @@ export type EnvelopeDeliveryMaxAggregateInputType = {
   gdekVersion?: true
   certificateSerial?: true
   createdAt?: true
+  engineVersion?: true
   dataKind?: true
   mimeType?: true
   sizeBytes?: true
-  fileNameHash?: true
+  itemHash?: true
+  requestedAt?: true
   outcome?: true
   errorCode?: true
-  errorReason?: true
   durationMs?: true
-  engineVersion?: true
-  occurredAt?: true
+  completedAt?: true
+  reportedAt?: true
 }
 
 export type EnvelopeDeliveryCountAggregateInputType = {
@@ -190,16 +195,17 @@ export type EnvelopeDeliveryCountAggregateInputType = {
   gdekVersion?: true
   certificateSerial?: true
   createdAt?: true
+  engineVersion?: true
   dataKind?: true
   mimeType?: true
   sizeBytes?: true
-  fileNameHash?: true
+  itemHash?: true
+  requestedAt?: true
   outcome?: true
   errorCode?: true
-  errorReason?: true
   durationMs?: true
-  engineVersion?: true
-  occurredAt?: true
+  completedAt?: true
+  reportedAt?: true
   _all?: true
 }
 
@@ -302,16 +308,17 @@ export type EnvelopeDeliveryGroupByOutputType = {
   gdekVersion: number
   certificateSerial: string
   createdAt: Date
+  engineVersion: string | null
   dataKind: $Enums.CryptoDataKind | null
   mimeType: string | null
   sizeBytes: bigint | null
-  fileNameHash: string | null
+  itemHash: string | null
+  requestedAt: Date | null
   outcome: $Enums.CryptoOutcome | null
   errorCode: string | null
-  errorReason: string | null
   durationMs: number | null
-  engineVersion: string | null
-  occurredAt: Date | null
+  completedAt: Date | null
+  reportedAt: Date | null
   _count: EnvelopeDeliveryCountAggregateOutputType | null
   _avg: EnvelopeDeliveryAvgAggregateOutputType | null
   _sum: EnvelopeDeliverySumAggregateOutputType | null
@@ -350,16 +357,17 @@ export type EnvelopeDeliveryWhereInput = {
   gdekVersion?: Prisma.IntFilter<"EnvelopeDelivery"> | number
   certificateSerial?: Prisma.StringFilter<"EnvelopeDelivery"> | string
   createdAt?: Prisma.DateTimeFilter<"EnvelopeDelivery"> | Date | string
+  engineVersion?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
   dataKind?: Prisma.EnumCryptoDataKindNullableFilter<"EnvelopeDelivery"> | $Enums.CryptoDataKind | null
   mimeType?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
   sizeBytes?: Prisma.BigIntNullableFilter<"EnvelopeDelivery"> | bigint | number | null
-  fileNameHash?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
+  itemHash?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
+  requestedAt?: Prisma.DateTimeNullableFilter<"EnvelopeDelivery"> | Date | string | null
   outcome?: Prisma.EnumCryptoOutcomeNullableFilter<"EnvelopeDelivery"> | $Enums.CryptoOutcome | null
   errorCode?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
-  errorReason?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
   durationMs?: Prisma.IntNullableFilter<"EnvelopeDelivery"> | number | null
-  engineVersion?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
-  occurredAt?: Prisma.DateTimeNullableFilter<"EnvelopeDelivery"> | Date | string | null
+  completedAt?: Prisma.DateTimeNullableFilter<"EnvelopeDelivery"> | Date | string | null
+  reportedAt?: Prisma.DateTimeNullableFilter<"EnvelopeDelivery"> | Date | string | null
   auditEvent?: Prisma.XOR<Prisma.AuditEventScalarRelationFilter, Prisma.AuditEventWhereInput>
   device?: Prisma.XOR<Prisma.DeviceScalarRelationFilter, Prisma.DeviceWhereInput>
   group?: Prisma.XOR<Prisma.GroupScalarRelationFilter, Prisma.GroupWhereInput>
@@ -379,16 +387,17 @@ export type EnvelopeDeliveryOrderByWithRelationInput = {
   gdekVersion?: Prisma.SortOrder
   certificateSerial?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  engineVersion?: Prisma.SortOrderInput | Prisma.SortOrder
   dataKind?: Prisma.SortOrderInput | Prisma.SortOrder
   mimeType?: Prisma.SortOrderInput | Prisma.SortOrder
   sizeBytes?: Prisma.SortOrderInput | Prisma.SortOrder
-  fileNameHash?: Prisma.SortOrderInput | Prisma.SortOrder
+  itemHash?: Prisma.SortOrderInput | Prisma.SortOrder
+  requestedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   outcome?: Prisma.SortOrderInput | Prisma.SortOrder
   errorCode?: Prisma.SortOrderInput | Prisma.SortOrder
-  errorReason?: Prisma.SortOrderInput | Prisma.SortOrder
   durationMs?: Prisma.SortOrderInput | Prisma.SortOrder
-  engineVersion?: Prisma.SortOrderInput | Prisma.SortOrder
-  occurredAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  completedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  reportedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   auditEvent?: Prisma.AuditEventOrderByWithRelationInput
   device?: Prisma.DeviceOrderByWithRelationInput
   group?: Prisma.GroupOrderByWithRelationInput
@@ -411,16 +420,17 @@ export type EnvelopeDeliveryWhereUniqueInput = Prisma.AtLeast<{
   gdekVersion?: Prisma.IntFilter<"EnvelopeDelivery"> | number
   certificateSerial?: Prisma.StringFilter<"EnvelopeDelivery"> | string
   createdAt?: Prisma.DateTimeFilter<"EnvelopeDelivery"> | Date | string
+  engineVersion?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
   dataKind?: Prisma.EnumCryptoDataKindNullableFilter<"EnvelopeDelivery"> | $Enums.CryptoDataKind | null
   mimeType?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
   sizeBytes?: Prisma.BigIntNullableFilter<"EnvelopeDelivery"> | bigint | number | null
-  fileNameHash?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
+  itemHash?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
+  requestedAt?: Prisma.DateTimeNullableFilter<"EnvelopeDelivery"> | Date | string | null
   outcome?: Prisma.EnumCryptoOutcomeNullableFilter<"EnvelopeDelivery"> | $Enums.CryptoOutcome | null
   errorCode?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
-  errorReason?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
   durationMs?: Prisma.IntNullableFilter<"EnvelopeDelivery"> | number | null
-  engineVersion?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
-  occurredAt?: Prisma.DateTimeNullableFilter<"EnvelopeDelivery"> | Date | string | null
+  completedAt?: Prisma.DateTimeNullableFilter<"EnvelopeDelivery"> | Date | string | null
+  reportedAt?: Prisma.DateTimeNullableFilter<"EnvelopeDelivery"> | Date | string | null
   auditEvent?: Prisma.XOR<Prisma.AuditEventScalarRelationFilter, Prisma.AuditEventWhereInput>
   device?: Prisma.XOR<Prisma.DeviceScalarRelationFilter, Prisma.DeviceWhereInput>
   group?: Prisma.XOR<Prisma.GroupScalarRelationFilter, Prisma.GroupWhereInput>
@@ -440,16 +450,17 @@ export type EnvelopeDeliveryOrderByWithAggregationInput = {
   gdekVersion?: Prisma.SortOrder
   certificateSerial?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  engineVersion?: Prisma.SortOrderInput | Prisma.SortOrder
   dataKind?: Prisma.SortOrderInput | Prisma.SortOrder
   mimeType?: Prisma.SortOrderInput | Prisma.SortOrder
   sizeBytes?: Prisma.SortOrderInput | Prisma.SortOrder
-  fileNameHash?: Prisma.SortOrderInput | Prisma.SortOrder
+  itemHash?: Prisma.SortOrderInput | Prisma.SortOrder
+  requestedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   outcome?: Prisma.SortOrderInput | Prisma.SortOrder
   errorCode?: Prisma.SortOrderInput | Prisma.SortOrder
-  errorReason?: Prisma.SortOrderInput | Prisma.SortOrder
   durationMs?: Prisma.SortOrderInput | Prisma.SortOrder
-  engineVersion?: Prisma.SortOrderInput | Prisma.SortOrder
-  occurredAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  completedAt?: Prisma.SortOrderInput | Prisma.SortOrder
+  reportedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.EnvelopeDeliveryCountOrderByAggregateInput
   _avg?: Prisma.EnvelopeDeliveryAvgOrderByAggregateInput
   _max?: Prisma.EnvelopeDeliveryMaxOrderByAggregateInput
@@ -473,16 +484,17 @@ export type EnvelopeDeliveryScalarWhereWithAggregatesInput = {
   gdekVersion?: Prisma.IntWithAggregatesFilter<"EnvelopeDelivery"> | number
   certificateSerial?: Prisma.StringWithAggregatesFilter<"EnvelopeDelivery"> | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"EnvelopeDelivery"> | Date | string
+  engineVersion?: Prisma.StringNullableWithAggregatesFilter<"EnvelopeDelivery"> | string | null
   dataKind?: Prisma.EnumCryptoDataKindNullableWithAggregatesFilter<"EnvelopeDelivery"> | $Enums.CryptoDataKind | null
   mimeType?: Prisma.StringNullableWithAggregatesFilter<"EnvelopeDelivery"> | string | null
   sizeBytes?: Prisma.BigIntNullableWithAggregatesFilter<"EnvelopeDelivery"> | bigint | number | null
-  fileNameHash?: Prisma.StringNullableWithAggregatesFilter<"EnvelopeDelivery"> | string | null
+  itemHash?: Prisma.StringNullableWithAggregatesFilter<"EnvelopeDelivery"> | string | null
+  requestedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"EnvelopeDelivery"> | Date | string | null
   outcome?: Prisma.EnumCryptoOutcomeNullableWithAggregatesFilter<"EnvelopeDelivery"> | $Enums.CryptoOutcome | null
   errorCode?: Prisma.StringNullableWithAggregatesFilter<"EnvelopeDelivery"> | string | null
-  errorReason?: Prisma.StringNullableWithAggregatesFilter<"EnvelopeDelivery"> | string | null
   durationMs?: Prisma.IntNullableWithAggregatesFilter<"EnvelopeDelivery"> | number | null
-  engineVersion?: Prisma.StringNullableWithAggregatesFilter<"EnvelopeDelivery"> | string | null
-  occurredAt?: Prisma.DateTimeNullableWithAggregatesFilter<"EnvelopeDelivery"> | Date | string | null
+  completedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"EnvelopeDelivery"> | Date | string | null
+  reportedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"EnvelopeDelivery"> | Date | string | null
 }
 
 export type EnvelopeDeliveryCreateInput = {
@@ -494,16 +506,17 @@ export type EnvelopeDeliveryCreateInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
   auditEvent: Prisma.AuditEventCreateNestedOneWithoutDeliveryInput
   device: Prisma.DeviceCreateNestedOneWithoutDeliveriesInput
   group: Prisma.GroupCreateNestedOneWithoutDeliveriesInput
@@ -523,16 +536,17 @@ export type EnvelopeDeliveryUncheckedCreateInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
 }
 
 export type EnvelopeDeliveryUpdateInput = {
@@ -544,16 +558,17 @@ export type EnvelopeDeliveryUpdateInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   auditEvent?: Prisma.AuditEventUpdateOneRequiredWithoutDeliveryNestedInput
   device?: Prisma.DeviceUpdateOneRequiredWithoutDeliveriesNestedInput
   group?: Prisma.GroupUpdateOneRequiredWithoutDeliveriesNestedInput
@@ -573,16 +588,17 @@ export type EnvelopeDeliveryUncheckedUpdateInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type EnvelopeDeliveryCreateManyInput = {
@@ -598,16 +614,17 @@ export type EnvelopeDeliveryCreateManyInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
 }
 
 export type EnvelopeDeliveryUpdateManyMutationInput = {
@@ -619,16 +636,17 @@ export type EnvelopeDeliveryUpdateManyMutationInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type EnvelopeDeliveryUncheckedUpdateManyInput = {
@@ -644,16 +662,17 @@ export type EnvelopeDeliveryUncheckedUpdateManyInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type EnvelopeDeliveryListRelationFilter = {
@@ -684,16 +703,17 @@ export type EnvelopeDeliveryCountOrderByAggregateInput = {
   gdekVersion?: Prisma.SortOrder
   certificateSerial?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  engineVersion?: Prisma.SortOrder
   dataKind?: Prisma.SortOrder
   mimeType?: Prisma.SortOrder
   sizeBytes?: Prisma.SortOrder
-  fileNameHash?: Prisma.SortOrder
+  itemHash?: Prisma.SortOrder
+  requestedAt?: Prisma.SortOrder
   outcome?: Prisma.SortOrder
   errorCode?: Prisma.SortOrder
-  errorReason?: Prisma.SortOrder
   durationMs?: Prisma.SortOrder
-  engineVersion?: Prisma.SortOrder
-  occurredAt?: Prisma.SortOrder
+  completedAt?: Prisma.SortOrder
+  reportedAt?: Prisma.SortOrder
 }
 
 export type EnvelopeDeliveryAvgOrderByAggregateInput = {
@@ -715,16 +735,17 @@ export type EnvelopeDeliveryMaxOrderByAggregateInput = {
   gdekVersion?: Prisma.SortOrder
   certificateSerial?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  engineVersion?: Prisma.SortOrder
   dataKind?: Prisma.SortOrder
   mimeType?: Prisma.SortOrder
   sizeBytes?: Prisma.SortOrder
-  fileNameHash?: Prisma.SortOrder
+  itemHash?: Prisma.SortOrder
+  requestedAt?: Prisma.SortOrder
   outcome?: Prisma.SortOrder
   errorCode?: Prisma.SortOrder
-  errorReason?: Prisma.SortOrder
   durationMs?: Prisma.SortOrder
-  engineVersion?: Prisma.SortOrder
-  occurredAt?: Prisma.SortOrder
+  completedAt?: Prisma.SortOrder
+  reportedAt?: Prisma.SortOrder
 }
 
 export type EnvelopeDeliveryMinOrderByAggregateInput = {
@@ -740,16 +761,17 @@ export type EnvelopeDeliveryMinOrderByAggregateInput = {
   gdekVersion?: Prisma.SortOrder
   certificateSerial?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
+  engineVersion?: Prisma.SortOrder
   dataKind?: Prisma.SortOrder
   mimeType?: Prisma.SortOrder
   sizeBytes?: Prisma.SortOrder
-  fileNameHash?: Prisma.SortOrder
+  itemHash?: Prisma.SortOrder
+  requestedAt?: Prisma.SortOrder
   outcome?: Prisma.SortOrder
   errorCode?: Prisma.SortOrder
-  errorReason?: Prisma.SortOrder
   durationMs?: Prisma.SortOrder
-  engineVersion?: Prisma.SortOrder
-  occurredAt?: Prisma.SortOrder
+  completedAt?: Prisma.SortOrder
+  reportedAt?: Prisma.SortOrder
 }
 
 export type EnvelopeDeliverySumOrderByAggregateInput = {
@@ -949,16 +971,17 @@ export type EnvelopeDeliveryCreateWithoutProjectInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
   auditEvent: Prisma.AuditEventCreateNestedOneWithoutDeliveryInput
   device: Prisma.DeviceCreateNestedOneWithoutDeliveriesInput
   group: Prisma.GroupCreateNestedOneWithoutDeliveriesInput
@@ -976,16 +999,17 @@ export type EnvelopeDeliveryUncheckedCreateWithoutProjectInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
 }
 
 export type EnvelopeDeliveryCreateOrConnectWithoutProjectInput = {
@@ -1030,16 +1054,17 @@ export type EnvelopeDeliveryScalarWhereInput = {
   gdekVersion?: Prisma.IntFilter<"EnvelopeDelivery"> | number
   certificateSerial?: Prisma.StringFilter<"EnvelopeDelivery"> | string
   createdAt?: Prisma.DateTimeFilter<"EnvelopeDelivery"> | Date | string
+  engineVersion?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
   dataKind?: Prisma.EnumCryptoDataKindNullableFilter<"EnvelopeDelivery"> | $Enums.CryptoDataKind | null
   mimeType?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
   sizeBytes?: Prisma.BigIntNullableFilter<"EnvelopeDelivery"> | bigint | number | null
-  fileNameHash?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
+  itemHash?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
+  requestedAt?: Prisma.DateTimeNullableFilter<"EnvelopeDelivery"> | Date | string | null
   outcome?: Prisma.EnumCryptoOutcomeNullableFilter<"EnvelopeDelivery"> | $Enums.CryptoOutcome | null
   errorCode?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
-  errorReason?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
   durationMs?: Prisma.IntNullableFilter<"EnvelopeDelivery"> | number | null
-  engineVersion?: Prisma.StringNullableFilter<"EnvelopeDelivery"> | string | null
-  occurredAt?: Prisma.DateTimeNullableFilter<"EnvelopeDelivery"> | Date | string | null
+  completedAt?: Prisma.DateTimeNullableFilter<"EnvelopeDelivery"> | Date | string | null
+  reportedAt?: Prisma.DateTimeNullableFilter<"EnvelopeDelivery"> | Date | string | null
 }
 
 export type EnvelopeDeliveryCreateWithoutGroupInput = {
@@ -1051,16 +1076,17 @@ export type EnvelopeDeliveryCreateWithoutGroupInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
   auditEvent: Prisma.AuditEventCreateNestedOneWithoutDeliveryInput
   device: Prisma.DeviceCreateNestedOneWithoutDeliveriesInput
   project: Prisma.ProjectCreateNestedOneWithoutDeliveriesInput
@@ -1078,16 +1104,17 @@ export type EnvelopeDeliveryUncheckedCreateWithoutGroupInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
 }
 
 export type EnvelopeDeliveryCreateOrConnectWithoutGroupInput = {
@@ -1125,16 +1152,17 @@ export type EnvelopeDeliveryCreateWithoutDeviceInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
   auditEvent: Prisma.AuditEventCreateNestedOneWithoutDeliveryInput
   group: Prisma.GroupCreateNestedOneWithoutDeliveriesInput
   project: Prisma.ProjectCreateNestedOneWithoutDeliveriesInput
@@ -1152,16 +1180,17 @@ export type EnvelopeDeliveryUncheckedCreateWithoutDeviceInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
 }
 
 export type EnvelopeDeliveryCreateOrConnectWithoutDeviceInput = {
@@ -1199,16 +1228,17 @@ export type EnvelopeDeliveryCreateWithoutAuditEventInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
   device: Prisma.DeviceCreateNestedOneWithoutDeliveriesInput
   group: Prisma.GroupCreateNestedOneWithoutDeliveriesInput
   project: Prisma.ProjectCreateNestedOneWithoutDeliveriesInput
@@ -1226,16 +1256,17 @@ export type EnvelopeDeliveryUncheckedCreateWithoutAuditEventInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
 }
 
 export type EnvelopeDeliveryCreateOrConnectWithoutAuditEventInput = {
@@ -1263,16 +1294,17 @@ export type EnvelopeDeliveryUpdateWithoutAuditEventInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   device?: Prisma.DeviceUpdateOneRequiredWithoutDeliveriesNestedInput
   group?: Prisma.GroupUpdateOneRequiredWithoutDeliveriesNestedInput
   project?: Prisma.ProjectUpdateOneRequiredWithoutDeliveriesNestedInput
@@ -1290,16 +1322,17 @@ export type EnvelopeDeliveryUncheckedUpdateWithoutAuditEventInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type EnvelopeDeliveryCreateManyProjectInput = {
@@ -1314,16 +1347,17 @@ export type EnvelopeDeliveryCreateManyProjectInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
 }
 
 export type EnvelopeDeliveryUpdateWithoutProjectInput = {
@@ -1335,16 +1369,17 @@ export type EnvelopeDeliveryUpdateWithoutProjectInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   auditEvent?: Prisma.AuditEventUpdateOneRequiredWithoutDeliveryNestedInput
   device?: Prisma.DeviceUpdateOneRequiredWithoutDeliveriesNestedInput
   group?: Prisma.GroupUpdateOneRequiredWithoutDeliveriesNestedInput
@@ -1362,16 +1397,17 @@ export type EnvelopeDeliveryUncheckedUpdateWithoutProjectInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type EnvelopeDeliveryUncheckedUpdateManyWithoutProjectInput = {
@@ -1386,16 +1422,17 @@ export type EnvelopeDeliveryUncheckedUpdateManyWithoutProjectInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type EnvelopeDeliveryCreateManyGroupInput = {
@@ -1410,16 +1447,17 @@ export type EnvelopeDeliveryCreateManyGroupInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
 }
 
 export type EnvelopeDeliveryUpdateWithoutGroupInput = {
@@ -1431,16 +1469,17 @@ export type EnvelopeDeliveryUpdateWithoutGroupInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   auditEvent?: Prisma.AuditEventUpdateOneRequiredWithoutDeliveryNestedInput
   device?: Prisma.DeviceUpdateOneRequiredWithoutDeliveriesNestedInput
   project?: Prisma.ProjectUpdateOneRequiredWithoutDeliveriesNestedInput
@@ -1458,16 +1497,17 @@ export type EnvelopeDeliveryUncheckedUpdateWithoutGroupInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type EnvelopeDeliveryUncheckedUpdateManyWithoutGroupInput = {
@@ -1482,16 +1522,17 @@ export type EnvelopeDeliveryUncheckedUpdateManyWithoutGroupInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type EnvelopeDeliveryCreateManyDeviceInput = {
@@ -1506,16 +1547,17 @@ export type EnvelopeDeliveryCreateManyDeviceInput = {
   gdekVersion: number
   certificateSerial: string
   createdAt?: Date | string
+  engineVersion?: string | null
   dataKind?: $Enums.CryptoDataKind | null
   mimeType?: string | null
   sizeBytes?: bigint | number | null
-  fileNameHash?: string | null
+  itemHash?: string | null
+  requestedAt?: Date | string | null
   outcome?: $Enums.CryptoOutcome | null
   errorCode?: string | null
-  errorReason?: string | null
   durationMs?: number | null
-  engineVersion?: string | null
-  occurredAt?: Date | string | null
+  completedAt?: Date | string | null
+  reportedAt?: Date | string | null
 }
 
 export type EnvelopeDeliveryUpdateWithoutDeviceInput = {
@@ -1527,16 +1569,17 @@ export type EnvelopeDeliveryUpdateWithoutDeviceInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   auditEvent?: Prisma.AuditEventUpdateOneRequiredWithoutDeliveryNestedInput
   group?: Prisma.GroupUpdateOneRequiredWithoutDeliveriesNestedInput
   project?: Prisma.ProjectUpdateOneRequiredWithoutDeliveriesNestedInput
@@ -1554,16 +1597,17 @@ export type EnvelopeDeliveryUncheckedUpdateWithoutDeviceInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 export type EnvelopeDeliveryUncheckedUpdateManyWithoutDeviceInput = {
@@ -1578,16 +1622,17 @@ export type EnvelopeDeliveryUncheckedUpdateManyWithoutDeviceInput = {
   gdekVersion?: Prisma.IntFieldUpdateOperationsInput | number
   certificateSerial?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   dataKind?: Prisma.NullableEnumCryptoDataKindFieldUpdateOperationsInput | $Enums.CryptoDataKind | null
   mimeType?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   sizeBytes?: Prisma.NullableBigIntFieldUpdateOperationsInput | bigint | number | null
-  fileNameHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  itemHash?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  requestedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   outcome?: Prisma.NullableEnumCryptoOutcomeFieldUpdateOperationsInput | $Enums.CryptoOutcome | null
   errorCode?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  errorReason?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   durationMs?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
-  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
-  occurredAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  completedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  reportedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
 
@@ -1605,16 +1650,17 @@ export type EnvelopeDeliverySelect<ExtArgs extends runtime.Types.Extensions.Inte
   gdekVersion?: boolean
   certificateSerial?: boolean
   createdAt?: boolean
+  engineVersion?: boolean
   dataKind?: boolean
   mimeType?: boolean
   sizeBytes?: boolean
-  fileNameHash?: boolean
+  itemHash?: boolean
+  requestedAt?: boolean
   outcome?: boolean
   errorCode?: boolean
-  errorReason?: boolean
   durationMs?: boolean
-  engineVersion?: boolean
-  occurredAt?: boolean
+  completedAt?: boolean
+  reportedAt?: boolean
   auditEvent?: boolean | Prisma.AuditEventDefaultArgs<ExtArgs>
   device?: boolean | Prisma.DeviceDefaultArgs<ExtArgs>
   group?: boolean | Prisma.GroupDefaultArgs<ExtArgs>
@@ -1634,16 +1680,17 @@ export type EnvelopeDeliverySelectCreateManyAndReturn<ExtArgs extends runtime.Ty
   gdekVersion?: boolean
   certificateSerial?: boolean
   createdAt?: boolean
+  engineVersion?: boolean
   dataKind?: boolean
   mimeType?: boolean
   sizeBytes?: boolean
-  fileNameHash?: boolean
+  itemHash?: boolean
+  requestedAt?: boolean
   outcome?: boolean
   errorCode?: boolean
-  errorReason?: boolean
   durationMs?: boolean
-  engineVersion?: boolean
-  occurredAt?: boolean
+  completedAt?: boolean
+  reportedAt?: boolean
   auditEvent?: boolean | Prisma.AuditEventDefaultArgs<ExtArgs>
   device?: boolean | Prisma.DeviceDefaultArgs<ExtArgs>
   group?: boolean | Prisma.GroupDefaultArgs<ExtArgs>
@@ -1663,16 +1710,17 @@ export type EnvelopeDeliverySelectUpdateManyAndReturn<ExtArgs extends runtime.Ty
   gdekVersion?: boolean
   certificateSerial?: boolean
   createdAt?: boolean
+  engineVersion?: boolean
   dataKind?: boolean
   mimeType?: boolean
   sizeBytes?: boolean
-  fileNameHash?: boolean
+  itemHash?: boolean
+  requestedAt?: boolean
   outcome?: boolean
   errorCode?: boolean
-  errorReason?: boolean
   durationMs?: boolean
-  engineVersion?: boolean
-  occurredAt?: boolean
+  completedAt?: boolean
+  reportedAt?: boolean
   auditEvent?: boolean | Prisma.AuditEventDefaultArgs<ExtArgs>
   device?: boolean | Prisma.DeviceDefaultArgs<ExtArgs>
   group?: boolean | Prisma.GroupDefaultArgs<ExtArgs>
@@ -1692,19 +1740,20 @@ export type EnvelopeDeliverySelectScalar = {
   gdekVersion?: boolean
   certificateSerial?: boolean
   createdAt?: boolean
+  engineVersion?: boolean
   dataKind?: boolean
   mimeType?: boolean
   sizeBytes?: boolean
-  fileNameHash?: boolean
+  itemHash?: boolean
+  requestedAt?: boolean
   outcome?: boolean
   errorCode?: boolean
-  errorReason?: boolean
   durationMs?: boolean
-  engineVersion?: boolean
-  occurredAt?: boolean
+  completedAt?: boolean
+  reportedAt?: boolean
 }
 
-export type EnvelopeDeliveryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "requestId" | "auditEventId" | "operation" | "status" | "userId" | "deviceId" | "groupId" | "projectId" | "gdekVersion" | "certificateSerial" | "createdAt" | "dataKind" | "mimeType" | "sizeBytes" | "fileNameHash" | "outcome" | "errorCode" | "errorReason" | "durationMs" | "engineVersion" | "occurredAt", ExtArgs["result"]["envelopeDelivery"]>
+export type EnvelopeDeliveryOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "requestId" | "auditEventId" | "operation" | "status" | "userId" | "deviceId" | "groupId" | "projectId" | "gdekVersion" | "certificateSerial" | "createdAt" | "engineVersion" | "dataKind" | "mimeType" | "sizeBytes" | "itemHash" | "requestedAt" | "outcome" | "errorCode" | "durationMs" | "completedAt" | "reportedAt", ExtArgs["result"]["envelopeDelivery"]>
 export type EnvelopeDeliveryInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   auditEvent?: boolean | Prisma.AuditEventDefaultArgs<ExtArgs>
   device?: boolean | Prisma.DeviceDefaultArgs<ExtArgs>
@@ -1745,16 +1794,17 @@ export type $EnvelopeDeliveryPayload<ExtArgs extends runtime.Types.Extensions.In
     gdekVersion: number
     certificateSerial: string
     createdAt: Date
+    engineVersion: string | null
     dataKind: $Enums.CryptoDataKind | null
     mimeType: string | null
     sizeBytes: bigint | null
-    fileNameHash: string | null
+    itemHash: string | null
+    requestedAt: Date | null
     outcome: $Enums.CryptoOutcome | null
     errorCode: string | null
-    errorReason: string | null
     durationMs: number | null
-    engineVersion: string | null
-    occurredAt: Date | null
+    completedAt: Date | null
+    reportedAt: Date | null
   }, ExtArgs["result"]["envelopeDelivery"]>
   composites: {}
 }
@@ -2194,16 +2244,17 @@ export interface EnvelopeDeliveryFieldRefs {
   readonly gdekVersion: Prisma.FieldRef<"EnvelopeDelivery", 'Int'>
   readonly certificateSerial: Prisma.FieldRef<"EnvelopeDelivery", 'String'>
   readonly createdAt: Prisma.FieldRef<"EnvelopeDelivery", 'DateTime'>
+  readonly engineVersion: Prisma.FieldRef<"EnvelopeDelivery", 'String'>
   readonly dataKind: Prisma.FieldRef<"EnvelopeDelivery", 'CryptoDataKind'>
   readonly mimeType: Prisma.FieldRef<"EnvelopeDelivery", 'String'>
   readonly sizeBytes: Prisma.FieldRef<"EnvelopeDelivery", 'BigInt'>
-  readonly fileNameHash: Prisma.FieldRef<"EnvelopeDelivery", 'String'>
+  readonly itemHash: Prisma.FieldRef<"EnvelopeDelivery", 'String'>
+  readonly requestedAt: Prisma.FieldRef<"EnvelopeDelivery", 'DateTime'>
   readonly outcome: Prisma.FieldRef<"EnvelopeDelivery", 'CryptoOutcome'>
   readonly errorCode: Prisma.FieldRef<"EnvelopeDelivery", 'String'>
-  readonly errorReason: Prisma.FieldRef<"EnvelopeDelivery", 'String'>
   readonly durationMs: Prisma.FieldRef<"EnvelopeDelivery", 'Int'>
-  readonly engineVersion: Prisma.FieldRef<"EnvelopeDelivery", 'String'>
-  readonly occurredAt: Prisma.FieldRef<"EnvelopeDelivery", 'DateTime'>
+  readonly completedAt: Prisma.FieldRef<"EnvelopeDelivery", 'DateTime'>
+  readonly reportedAt: Prisma.FieldRef<"EnvelopeDelivery", 'DateTime'>
 }
     
 
