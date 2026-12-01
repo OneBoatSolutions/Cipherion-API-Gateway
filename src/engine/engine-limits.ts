@@ -14,13 +14,23 @@ const WINDOW_SECONDS = 60;
 
 const countRequest = (key: string) => countInWindow(key, WINDOW_SECONDS);
 
+// Each operation sends a fetch and then reports its result. Results are counted
+// apart, so they never use up the fetches' budget. A result takes no device lock.
+export type DeviceRequestBucket = 'requests' | 'results';
+
+const BUCKET_KEYS: Record<DeviceRequestBucket, string> = {
+  requests: 'cipseq:engine-device',
+  results: 'cipseq:engine-device-results',
+};
+
 // Fails closed, like the session store: without Redis the limit can't be enforced.
 export async function assertDeviceRequestLimit(
   deviceId: string,
+  bucket: DeviceRequestBucket = 'requests',
 ): Promise<void> {
   let count: number;
   try {
-    count = await countRequest(`cipseq:engine-device:${deviceId}`);
+    count = await countRequest(`${BUCKET_KEYS[bucket]}:${deviceId}`);
   } catch {
     throw new ServiceUnavailableException(
       'Unavailable. Please try again shortly.',

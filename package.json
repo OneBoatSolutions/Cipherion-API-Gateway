@@ -26,6 +26,8 @@
     "db:generate": "prisma generate --config prisma7.config.ts && prisma generate --config prisma7.cipseq.config.ts",
     "db:migrate": "prisma migrate dev --config prisma7.config.ts",
     "db:migrate:cipseq": "prisma migrate dev --config prisma7.cipseq.config.ts",
+    "db:studio": "prisma studio --config prisma7.config.ts --port 5555",
+    "db:studio:cipseq": "prisma studio --config prisma7.cipseq.config.ts --port 5556",
     "proto:generate": "buf generate",
     "users:migrate-ids": "node scripts/migrate-user-ids.mjs",
     "db:deploy": "prisma migrate deploy --config prisma7.config.ts && prisma migrate deploy --config prisma7.cipseq.config.ts"

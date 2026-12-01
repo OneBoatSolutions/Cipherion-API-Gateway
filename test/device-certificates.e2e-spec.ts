@@ -1,4 +1,4 @@
-import { randomBytes, X509Certificate } from 'node:crypto';
+import { randomBytes, randomUUID, X509Certificate } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { Agent, request as httpsRequest } from 'node:https';
 import { connect, type TLSSocket } from 'node:tls';
@@ -969,12 +969,15 @@ describe('Device certificates (e2e)', () => {
         userId: owner.id,
         deviceId,
         groupId,
+        // Today's body: no operation audit, and no result expected.
         dataKind: null,
         sizeBytes: null,
+        itemHash: null,
+        requestedAt: null,
         outcome: null,
-        errorReason: null,
+        completedAt: null,
+        reportedAt: null,
         engineVersion: null,
-        occurredAt: null,
       });
       expect(delivery.certificateSerial).toMatch(/^[a-f0-9]+$/);
       expect(delivery.auditEvent.action).toBe('device.envelope_delivered');
@@ -1131,6 +1134,420 @@ describe('Device certificates (e2e)', () => {
         body: { groupId, deviceId: `dvc_${'B'.repeat(43)}` },
       });
       expect(answer.status).toBe(400);
+    });
+
+    // GATEWAY_OPERATION_AUDIT.md, section 8.
+    describe('operation audit', () => {
+      const newRequestId = () => randomUUID();
+      const newItemHash = () => `ih1.${randomBytes(32).toString('base64url')}`;
+      const requestedAt = '2026-11-30T10:00:00.000Z';
+      const completedAt = '2026-11-30T10:00:00.041Z';
+
+      type Credentials = { token: string; key: string; cert: string };
+
+      const fetchEnvelope = (
+        operation: 'encrypt' | 'decrypt',
+        session: Credentials,
+        body: object,
+        headers?: Record<string, string>,
+      ) =>
+        send('POST', `/cipseq/crypto/${operation}`, {
+          ...session,
+          body,
+          headers,
+        });
+
+      const report = (requestId: string, session: Credentials, body: object) =>
+        send('POST', `/cipseq/crypto/operations/${requestId}/result`, {
+          ...session,
+          body,
+        });
+
+      const auditedDevice = async () => {
+        const device = await approvedDevice();
+        const session = {
+          token: owner.token,
+          key: device.credentials.key,
+          cert: device.credentials.cert,
+        };
+        return { ...device, session };
+      };
+
+      const encryptBody = (groupId: string, requestId = newRequestId()) => ({
+        requestId,
+        groupId,
+        dataKind: 'FILE',
+        mimeType: 'application/pdf',
+        sizeBytes: 482113,
+        requestedAt,
+      });
+
+      const history = (
+        user: TestUser,
+        projectId: string,
+        groupId: string,
+        itemHash: string,
+      ) =>
+        consoleCall(
+          user,
+          'POST',
+          `/cipseq/projects/${projectId}/groups/${groupId}/item-history`,
+          { itemHash },
+        );
+
+      it('stores every field of a new fetch, and echoes its requestId', async () => {
+        const { groupId, deviceId, session } = await auditedDevice();
+        const body = encryptBody(groupId);
+
+        const answer = await fetchEnvelope('encrypt', session, body, {
+          'x-cipseq-engine-version': '1.4.2',
+        });
+
+        expect(answer.status, answer.text).toBe(200);
+        expect(answer.json()).toMatchObject({
+          requestId: body.requestId,
+          status: 'APPROVED',
+        });
+        expect(
+          await cipseqPrisma.envelopeDelivery.findUniqueOrThrow({
+            where: { requestId: body.requestId },
+          }),
+        ).toMatchObject({
+          operation: 'ENCRYPT',
+          deviceId,
+          groupId,
+          dataKind: 'FILE',
+          mimeType: 'application/pdf',
+          sizeBytes: 482113n,
+          itemHash: null,
+          requestedAt: new Date(requestedAt),
+          outcome: 'PENDING',
+          engineVersion: '1.4.2',
+        });
+        expect(
+          (
+            await cipseqPrisma.device.findUniqueOrThrow({
+              where: { id: deviceId },
+            })
+          ).engineVersion,
+        ).toBe('1.4.2');
+      });
+
+      it('answers the same fetch again with the same envelope, counted once', async () => {
+        const { groupId, session } = await auditedDevice();
+        const body = encryptBody(groupId);
+        const count = () =>
+          cipseqPrisma.envelopeDelivery.count({
+            where: { requestId: body.requestId },
+          });
+
+        const first = await fetchEnvelope('encrypt', session, body);
+        const again = await fetchEnvelope('encrypt', session, body);
+
+        expect(again.status, again.text).toBe(200);
+        expect(again.json()).toEqual(first.json());
+        expect(await count()).toBe(1);
+      });
+
+      it('answers 409 to the same requestId with another body or from another device', async () => {
+        const first = await auditedDevice();
+        const other = await auditedDevice();
+        const body = encryptBody(first.groupId);
+        expect(
+          (await fetchEnvelope('encrypt', first.session, body)).status,
+        ).toBe(200);
+
+        const changed = await fetchEnvelope('encrypt', first.session, {
+          ...body,
+          sizeBytes: 1,
+        });
+        expect(changed.status, changed.text).toBe(409);
+
+        const elsewhere = await fetchEnvelope('encrypt', other.session, {
+          ...body,
+          groupId: other.groupId,
+        });
+        expect(elsewhere.status, elsewhere.text).toBe(409);
+      });
+
+      it('refuses badly formed audit fields with 400', async () => {
+        const { groupId, session } = await auditedDevice();
+        const itemHash = newItemHash();
+        const decryptBody = {
+          ...encryptBody(groupId),
+          gdekVersion: 1,
+          dataKind: 'TEXT',
+          mimeType: undefined,
+          itemHash,
+        };
+        const refused = [
+          await fetchEnvelope('encrypt', session, {
+            ...encryptBody(groupId),
+            dataKind: 'TEXT',
+          }),
+          await fetchEnvelope('encrypt', session, {
+            ...encryptBody(groupId),
+            itemHash,
+          }),
+          await fetchEnvelope('decrypt', session, {
+            ...decryptBody,
+            itemHash: undefined,
+          }),
+          await fetchEnvelope('encrypt', session, {
+            ...encryptBody(groupId),
+            fileName: 'invoice.pdf',
+          }),
+          await fetchEnvelope('encrypt', session, encryptBody(groupId), {
+            'x-cipseq-engine-version': 'not a version',
+          }),
+        ];
+        expect(refused.map((answer) => answer.status)).toEqual([
+          400, 400, 400, 400, 400,
+        ]);
+      });
+
+      it('stores a result once, accepts it again, and refuses a different one', async () => {
+        const { groupId, session } = await auditedDevice();
+        const body = encryptBody(groupId);
+        expect((await fetchEnvelope('encrypt', session, body)).status).toBe(
+          200,
+        );
+        const itemHash = newItemHash();
+        const result = {
+          status: 'SUCCEEDED',
+          itemHash,
+          durationMs: 41,
+          completedAt,
+        };
+
+        const stored = await report(body.requestId, session, result);
+        expect(stored.status, stored.text).toBe(200);
+        const row = await cipseqPrisma.envelopeDelivery.findUniqueOrThrow({
+          where: { requestId: body.requestId },
+        });
+        expect(row).toMatchObject({
+          outcome: 'SUCCEEDED',
+          itemHash,
+          durationMs: 41,
+          completedAt: new Date(completedAt),
+        });
+        expect(row.reportedAt).toBeInstanceOf(Date);
+
+        expect((await report(body.requestId, session, result)).status).toBe(
+          200,
+        );
+        expect(
+          (
+            await report(body.requestId, session, {
+              ...result,
+              durationMs: 99,
+            })
+          ).status,
+        ).toBe(409);
+      });
+
+      it('answers 404 for an unknown id, another device and a refused fetch', async () => {
+        const { groupId, session } = await auditedDevice();
+        const other = await auditedDevice();
+        const body = encryptBody(groupId);
+        expect((await fetchEnvelope('encrypt', session, body)).status).toBe(
+          200,
+        );
+        const result = {
+          status: 'FAILED',
+          errorCode: 'internal',
+          durationMs: 3,
+          completedAt,
+        };
+
+        expect((await report(newRequestId(), session, result)).status).toBe(
+          404,
+        );
+        expect(
+          (await report(body.requestId, other.session, result)).status,
+        ).toBe(404);
+
+        // A fetch for a key version the device has no envelope for: refused,
+        // so no row, so its result has nowhere to go.
+        const refused = {
+          ...encryptBody(groupId),
+          gdekVersion: 99,
+          dataKind: 'TEXT',
+          mimeType: undefined,
+          itemHash: newItemHash(),
+        };
+        expect((await fetchEnvelope('decrypt', session, refused)).status).toBe(
+          404,
+        );
+        expect((await report(refused.requestId, session, result)).status).toBe(
+          404,
+        );
+      });
+
+      it('answers 400 to an itemHash on a decrypt result, or none on a succeeded encrypt', async () => {
+        const { groupId, session } = await auditedDevice();
+        const encrypted = encryptBody(groupId);
+        const decrypted = {
+          ...encryptBody(groupId),
+          gdekVersion: 1,
+          dataKind: 'TEXT',
+          mimeType: undefined,
+          itemHash: newItemHash(),
+        };
+        expect(
+          (await fetchEnvelope('encrypt', session, encrypted)).status,
+        ).toBe(200);
+        expect(
+          (await fetchEnvelope('decrypt', session, decrypted)).status,
+        ).toBe(200);
+        const succeeded = { status: 'SUCCEEDED', durationMs: 5, completedAt };
+
+        expect(
+          (await report(encrypted.requestId, session, succeeded)).status,
+        ).toBe(400);
+        expect(
+          (
+            await report(decrypted.requestId, session, {
+              ...succeeded,
+              itemHash: decrypted.itemHash,
+            })
+          ).status,
+        ).toBe(400);
+      });
+
+      it('shows a missing result as UNKNOWN after 10 minutes, until a late one arrives', async () => {
+        const { projectId, groupId, session } = await auditedDevice();
+        const itemHash = newItemHash();
+        const body = {
+          ...encryptBody(groupId),
+          gdekVersion: 1,
+          dataKind: 'TEXT',
+          mimeType: undefined,
+          itemHash,
+        };
+        expect((await fetchEnvelope('decrypt', session, body)).status).toBe(
+          200,
+        );
+        const outcome = async () =>
+          (await history(owner, projectId, groupId, itemHash)).json<{
+            operations: { outcome: string }[];
+          }>().operations[0].outcome;
+
+        expect(await outcome()).toBe('PENDING');
+        await cipseqPrisma.envelopeDelivery.update({
+          where: { requestId: body.requestId },
+          data: { createdAt: new Date(Date.now() - 11 * 60 * 1000) },
+        });
+        expect(await outcome()).toBe('UNKNOWN');
+
+        const late = await report(body.requestId, session, {
+          status: 'FAILED',
+          errorCode: 'auth_failed',
+          durationMs: 37,
+          completedAt,
+        });
+        expect(late.status, late.text).toBe(200);
+        expect(await outcome()).toBe('FAILED');
+      });
+
+      it("returns an item's history in order to the group's admin, and to no one else", async () => {
+        const { projectId, groupId, session } = await auditedDevice();
+        const encrypted = encryptBody(groupId);
+        expect(
+          (await fetchEnvelope('encrypt', session, encrypted)).status,
+        ).toBe(200);
+        const itemHash = newItemHash();
+        expect(
+          (
+            await report(encrypted.requestId, session, {
+              status: 'SUCCEEDED',
+              itemHash,
+              durationMs: 41,
+              completedAt,
+            })
+          ).status,
+        ).toBe(200);
+        const decrypted = {
+          ...encryptBody(groupId),
+          gdekVersion: 1,
+          dataKind: 'FILE',
+          itemHash,
+        };
+        expect(
+          (await fetchEnvelope('decrypt', session, decrypted)).status,
+        ).toBe(200);
+
+        const answer = await history(owner, projectId, groupId, itemHash);
+        expect(answer.statusCode, answer.body).toBe(200);
+        const { operations, truncated } = answer.json<{
+          operations: { requestId: string; operation: string }[];
+          truncated: boolean;
+        }>();
+        expect(truncated).toBe(false);
+        expect(
+          operations.map(({ requestId, operation }) => ({
+            requestId,
+            operation,
+          })),
+        ).toEqual([
+          { requestId: encrypted.requestId, operation: 'ENCRYPT' },
+          { requestId: decrypted.requestId, operation: 'DECRYPT' },
+        ]);
+
+        expect(
+          (await history(stranger, projectId, groupId, itemHash)).statusCode,
+        ).toBe(404);
+        // Another group's admin sees nothing of this one's items.
+        const elsewhere = await createGroup();
+        const empty = await history(
+          owner,
+          elsewhere.projectId,
+          elsewhere.groupId,
+          itemHash,
+        );
+        expect(empty.json<{ operations: unknown[] }>().operations).toEqual([]);
+      });
+
+      it('keeps the itemHash and media type out of the logs', async () => {
+        const { groupId, session } = await auditedDevice();
+        const written: string[] = [];
+        const capture = (chunk: unknown) => {
+          written.push(String(chunk));
+          return true;
+        };
+        const stdout = vi
+          .spyOn(process.stdout, 'write')
+          .mockImplementation(capture);
+        const stderr = vi
+          .spyOn(process.stderr, 'write')
+          .mockImplementation(capture);
+        const itemHash = newItemHash();
+        try {
+          const encrypted = {
+            ...encryptBody(groupId),
+            mimeType: 'application/x-secret-marker',
+          };
+          await fetchEnvelope('encrypt', session, encrypted);
+          await report(encrypted.requestId, session, {
+            status: 'SUCCEEDED',
+            itemHash,
+            durationMs: 1,
+            completedAt,
+          });
+          await fetchEnvelope('decrypt', session, {
+            ...encrypted,
+            requestId: newRequestId(),
+            gdekVersion: 1,
+            itemHash,
+          });
+        } finally {
+          stdout.mockRestore();
+          stderr.mockRestore();
+        }
+        const logs = written.join('');
+        expect(logs).not.toContain(itemHash);
+        expect(logs).not.toContain('x-secret-marker');
+      });
     });
   });
 

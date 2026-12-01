@@ -13,10 +13,14 @@ import type { FastifyRequest } from 'fastify';
 import { Public } from '../auth/decorators/public.decorator.js';
 import { authorizeRequest } from '../cipseq/device-certificates.js';
 import { devicePeer } from './device-peer.js';
-import { assertDeviceRequestLimit } from './engine-limits.js';
+import {
+  assertDeviceRequestLimit,
+  type DeviceRequestBucket,
+} from './engine-limits.js';
 
 type DeviceAccess = 'certificate' | 'session-certificate';
 const DEVICE_ACCESS = 'deviceAccess';
+const DEVICE_LIMIT_BUCKET = 'deviceLimitBucket';
 
 // Runs after the global AuthGuard. The certificate check is re-done against the
 // database on every request, including on a keep-alive or resumed TLS connection.
@@ -34,7 +38,13 @@ export class DeviceCertificateGuard implements CanActivate {
     }
     const request = context.switchToHttp().getRequest<FastifyRequest>();
     const peer = devicePeer(request);
-    await assertDeviceRequestLimit(peer.deviceId);
+    await assertDeviceRequestLimit(
+      peer.deviceId,
+      this.reflector.get<DeviceRequestBucket | undefined>(
+        DEVICE_LIMIT_BUCKET,
+        context.getHandler(),
+      ),
+    );
 
     let actorId: string | undefined;
     if (access === 'session-certificate') {
@@ -58,9 +68,13 @@ export const CertificateOnly = () =>
     UseGuards(DeviceCertificateGuard),
   );
 
-// Crypto: a session AND a certificate.
-export const SessionAndCertificate = () =>
+// Crypto: a session AND a certificate. Results of operations are rate limited
+// apart from the fetches (engine-limits.ts).
+export const SessionAndCertificate = (
+  bucket: DeviceRequestBucket = 'requests',
+) =>
   applyDecorators(
     SetMetadata(DEVICE_ACCESS, 'session-certificate' satisfies DeviceAccess),
+    SetMetadata(DEVICE_LIMIT_BUCKET, bucket),
     UseGuards(DeviceCertificateGuard),
   );

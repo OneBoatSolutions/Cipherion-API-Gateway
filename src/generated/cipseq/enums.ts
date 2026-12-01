@@ -102,15 +102,15 @@ export type DeliveryStatus = (typeof DeliveryStatus)[keyof typeof DeliveryStatus
 export const CryptoDataKind = {
   TEXT: 'TEXT',
   FILE: 'FILE',
-  STREAM: 'STREAM',
-  OTHER: 'OTHER'
+  STREAM: 'STREAM'
 } as const
 
 export type CryptoDataKind = (typeof CryptoDataKind)[keyof typeof CryptoDataKind]
 
 
 export const CryptoOutcome = {
-  SUCCESS: 'SUCCESS',
+  PENDING: 'PENDING',
+  SUCCEEDED: 'SUCCEEDED',
   FAILED: 'FAILED'
 } as const
 
