@@ -45,6 +45,16 @@ describe('assertDeviceRequestLimit', () => {
       ServiceUnavailableException,
     );
   });
+
+  it('counts results apart from fetches', async () => {
+    evalScript.mockResolvedValue(1);
+    await assertDeviceRequestLimit('dvc_1');
+    await assertDeviceRequestLimit('dvc_1', 'results');
+    expect(evalScript.mock.calls.map((call) => call[2])).toEqual([
+      'cipseq:engine-device:dvc_1',
+      'cipseq:engine-device-results:dvc_1',
+    ]);
+  });
 });
 
 describe('ipRequestLimitHook', () => {

@@ -1914,7 +1914,8 @@ export const DeviceScalarFieldEnum = {
   publicKey: 'publicKey',
   status: 'status',
   revokedAt: 'revokedAt',
-  createdAt: 'createdAt'
+  createdAt: 'createdAt',
+  engineVersion: 'engineVersion'
 } as const
 
 export type DeviceScalarFieldEnum = (typeof DeviceScalarFieldEnum)[keyof typeof DeviceScalarFieldEnum]
@@ -2034,16 +2035,17 @@ export const EnvelopeDeliveryScalarFieldEnum = {
   gdekVersion: 'gdekVersion',
   certificateSerial: 'certificateSerial',
   createdAt: 'createdAt',
+  engineVersion: 'engineVersion',
   dataKind: 'dataKind',
   mimeType: 'mimeType',
   sizeBytes: 'sizeBytes',
-  fileNameHash: 'fileNameHash',
+  itemHash: 'itemHash',
+  requestedAt: 'requestedAt',
   outcome: 'outcome',
   errorCode: 'errorCode',
-  errorReason: 'errorReason',
   durationMs: 'durationMs',
-  engineVersion: 'engineVersion',
-  occurredAt: 'occurredAt'
+  completedAt: 'completedAt',
+  reportedAt: 'reportedAt'
 } as const
 
 export type EnvelopeDeliveryScalarFieldEnum = (typeof EnvelopeDeliveryScalarFieldEnum)[keyof typeof EnvelopeDeliveryScalarFieldEnum]

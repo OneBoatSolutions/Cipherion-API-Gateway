@@ -96,7 +96,13 @@
 - [ ] Deploy port 3443 directly, not through Traefik, prove the served pin on staging, and add a firewall connection limit
 - [x] Metrics: an `envelopeDelivery` row per delivery (encrypt or decrypt, linked to its audit row), a leaderboard of the top 10 projects, users and devices in the admin's projects, and usage for a project, group, user or device, as UTC time series (`GET /api/v1/cipseq/metrics/leaderboard` and `/usage`)
 - [ ] Daily totals for the metrics once raw counts get slow (100,000 deliveries took about 100 ms for the leaderboard's `all`, and the cost grows with the rows in the period)
-- [ ] Engine usage report: an endpoint the engine calls after each operation, matched by `requestId`, that fills the 10 nullable columns on `envelopeDelivery` (decide its limits, a cap on `errorReason`'s length, the salt for `fileNameHash` and whether sizes are rounded; then make the columns required and add metrics by data kind, size and failures)
+- [x] Engine usage report (operation audit): the engine's own `requestId` and what it protects are sent with each envelope fetch, the result is reported to `POST /cipseq/crypto/operations/:requestId/result` and updates that `envelopeDelivery` row, the engine version header is stored, and admins get an item history by `itemHash`. `errorReason` and `fileNameHash` were dropped instead of capped and salted
+- [ ] Metrics by outcome, data kind and size from the operation audit columns, and a count of operations whose result never arrived (`UNKNOWN`)
+- [ ] Retention for `envelopeDelivery` rows and their engine-reported values (`itemHash`, sizes, media types are personal data), and decide how long item history goes back
+- [ ] Measure the result writes under load (one update per operation); if they're too heavy, batch them or partition `envelopeDelivery` by month
+- [ ] Record the gateway's own handling time per fetch (`gatewayMs`), so `durationMs` can be split into the gateway's part and the network-plus-device part
+- [ ] Engine fields left out of the operation audit for now: `source` (extension, desktop app) and `platform`
+- [ ] Update `GATEWAY_OPERATION_AUDIT.md` for UUID `requestId`s (it still describes `req_…`), or move it to `docs/`
 - [ ] Remaining `pending.md` items: more audit fields and audit refusals (A1, A2), last delivery per device (A3), an audit read API (A4), and the engine-side items (A5–A7)
 - [ ] Load test envelope delivery (a device lock and an audit row per request), and decide whether to keep the lock and how long to keep `device.envelope_delivered` rows
 - [ ] Test certificates from the old and new device CAs, a real expired `KMS_CLIENT_CERT`, and a KMS outage on the certificate routes

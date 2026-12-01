@@ -18,6 +18,25 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Operation audit for the engine (`src/cipseq/operation-audit.ts`, README "Operation audit"). Each encrypt or decrypt now has a single `envelopeDelivery` row, keyed by the engine's own `requestId`, which the engine's result later updates. There's no new table, so the usage cap and the metrics are unchanged.
+  - **Fetch fields** on `POST /cipseq/crypto/encrypt` and `/decrypt`: `requestId` (a lowercase UUID), `dataKind` (`TEXT`, `FILE` or `STREAM`), `mimeType` (only with `FILE`), `sizeBytes` and `requestedAt`. A decrypt also sends `itemHash` (`ih1.` + 43 base64url characters). These fields are all-or-nothing with `requestId`, so today's bodies (`{groupId}`, `{groupId, gdekVersion}`) still work and get a UUID made by the gateway. Validated in `src/engine/crypto.dto.ts`, with `null` refused.
+  - **Engine version:** the optional `X-Cipseq-Engine-Version` header is stored on the delivery row and, when it changes, on the device (`device.engineVersion`).
+  - **Repeated fetch:** the same device and body under a `requestId` get the same answer with no new row, so a retry isn't counted twice. A different device or body gets `409`, as does a unique-index conflict between two concurrent fetches. A refused fetch never writes a row.
+  - **Result report:** `POST /cipseq/crypto/operations/:requestId/result` (session and certificate) takes `status`, `errorCode` (only on `FAILED`), `itemHash` (only on an encrypt that succeeded), `durationMs` (0 to 1 hour) and `completedAt`.
+    - It answers `200` when the result is stored or the same one is sent again, `409` for a different result, `404` for an unknown id, another device's id or a refused fetch, and `400` for a bad body.
+    - It has its own per-device rate-limit bucket (`results`), so reports don't use up the fetch budget.
+    - `outcome` is `PENDING` until the result arrives. It's shown as `UNKNOWN` when no result has come 10 minutes after the fetch, worked out when the row is read; no job changes the row.
+  - **Item history:** `POST /cipseq/projects/:projectId/groups/:groupId/item-history`, with `{ itemHash }` in the body, returns an item's operations in one group, oldest first, at most 500 (`truncated` says when there are more). Only the project admin and the group's acting admin can read it. It's a POST so the hash stays out of URLs, logs and traces.
+  - **Privacy:** every value the engine sends is the device's claim. None is used for authorization or billing, and none is logged. An e2e test checks the logs for this.
+  - Migration `cipseq_operation_audit`:
+    - `CryptoDataKind` loses `OTHER`; `CryptoOutcome` becomes `PENDING`, `SUCCEEDED`, `FAILED`
+    - `occurredAt` is renamed to `completedAt`
+    - `errorReason` and `fileNameHash` are dropped
+    - `itemHash` (indexed), `requestedAt`, `reportedAt` and `device.engineVersion` are added
+    - the table's settings change so the one update per operation stays cheap (`fillfactor = 90`, `autovacuum_vacuum_scale_factor = 0.02`)
+  - Unit tests in `src/cipseq/operation-audit.spec.ts` and `src/engine/crypto.dto.spec.ts`, plus e2e tests in `test/device-certificates.e2e-spec.ts` (under "operation audit").
+- `npm run db:studio` and `npm run db:studio:cipseq` open Prisma Studio for the auth database (port 5555) and the CipSeq database (port 5556).
+
 - Rate limits on the main app, counted in Redis per 60-second window (`src/lib/rate-limit.ts`). Over a limit, the answer is `429` with `Retry-After: 60` and `{ statusCode: 429, message: 'Too many requests. Please wait a moment and try again.' }`.
   - **60 writes a minute per signed-in user**, shared by all 31 `POST`, `PATCH`, `PUT` and `DELETE` routes in CipSeq and the Dashboard (`@RateLimit()`, `src/lib/rate-limit.guard.ts`). Reads aren't limited per user, and master accounts aren't exempt. Answers `503` while Redis is down.
   - **600 requests a minute per client IP** on every route except `/api/v1/auth/*` (Better Auth's limits), `/health`, `/ready` and `OPTIONS` preflights, checked before the session lookup (`src/lib/ip-rate-limit.ts`). High because offices and VPNs share one IP. Lets requests through while Redis is down, logging it once each way.

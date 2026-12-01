@@ -188,15 +188,18 @@ enum DeviceStatus {
 // the device's user revoking it everywhere, and its id can't be used again.
 model Device {
   // dvc_ + 43 base64url characters, supplied by the device.
-  id        String       @id
+  id            String       @id
   // Better Auth user id.
-  userId    String
-  name      String?
+  userId        String
+  name          String?
   // The ML-KEM-1024 public key that envelopes are wrapped for.
-  publicKey String
-  status    DeviceStatus @default(ACTIVE)
-  revokedAt DateTime?
-  createdAt DateTime     @default(now())
+  publicKey     String
+  status        DeviceStatus @default(ACTIVE)
+  revokedAt     DateTime?
+  createdAt     DateTime     @default(now())
+  // The last version the engine reported (X-Cipseq-Engine-Version on an envelope
+  // fetch). Written only when it changes. Null until a new engine reports one.
+  engineVersion String?
 
   groups              GroupDevice[]
   envelopes           DeviceEnvelope[]
@@ -407,20 +410,23 @@ enum CryptoDataKind {
   TEXT
   FILE
   STREAM
-  OTHER
 }
 
 enum CryptoOutcome {
-  SUCCESS
+  PENDING
+  SUCCEEDED
   FAILED
 }
 
 // One successful envelope delivery, which is what the metrics count: the engine
 // fetches an envelope for every operation. Written with its audit row, in the
-// same transaction, under the device lock.
+// same transaction, under the device lock. Refused fetches write no row. The
+// engine then reports the operation's result, which updates this row
+// (src/cipseq/operation-audit.ts).
 model EnvelopeDelivery {
   id                String          @id @default(uuid(7)) @db.Uuid
-  // Returned to the engine, and also in the audit row's metadata.
+  // The engine's own UUID, or one the gateway makes for an engine that sends
+  // none. Returned to the engine, and also in the audit row's metadata.
   requestId         String          @unique @db.Uuid
   auditEventId      String          @unique @db.Uuid
   operation         CryptoOperation
@@ -433,26 +439,36 @@ model EnvelopeDelivery {
   projectId         String          @db.Uuid
   gdekVersion       Int
   certificateSerial String
+  // When the gateway delivered (the gateway's clock).
   createdAt         DateTime        @default(now())
+  // From the X-Cipseq-Engine-Version header on the fetch. Null when not sent.
+  engineVersion     String?
 
-  // Reported by the engine after the operation, matched by requestId. Null until
-  // the engine sends them, and made required later. Untrusted: usage data, not
-  // evidence. Never the content, keys or a plain file name.
-  dataKind     CryptoDataKind?
-  mimeType     String?
-  // Files can pass 2 GB.
-  sizeBytes    BigInt?
-  // A salted hash, never the plain name.
-  fileNameHash String?
-  outcome      CryptoOutcome?
-  errorCode    String?
-  // A short description of why it failed, for support. Never content or keys.
-  errorReason  String?
-  durationMs   Int?
-  // The crypto engine's software version that did the operation.
-  engineVersion String?
-  // When the engine did it; createdAt is when the gateway delivered.
-  occurredAt   DateTime?
+  // What was protected, sent by the engine with the fetch. Null for an engine
+  // that sends no requestId. Untrusted device claims: for dashboards and support,
+  // never for authorization or billing. Never the content, the token or a file
+  // name, and never in application logs.
+  dataKind    CryptoDataKind?
+  // Only with FILE.
+  mimeType    String?
+  // The plaintext's size. Files can pass 2 GB.
+  sizeBytes   BigInt?
+  // "ih1.…", one encrypted item's id: from the fetch for a decrypt, from the
+  // result for an encrypt.
+  itemHash    String?
+  // The device's clock. Stored only, never used for ordering or limits.
+  requestedAt DateTime?
+
+  // The engine's result. PENDING from the fetch until the result arrives, and
+  // shown as UNKNOWN 10 minutes after createdAt. Null for an engine that sends
+  // no requestId, which never reports.
+  outcome     CryptoOutcome?
+  errorCode   String?
+  durationMs  Int?
+  // The device's clock.
+  completedAt DateTime?
+  // When the result reached the gateway (the gateway's clock).
+  reportedAt  DateTime?
 
   auditEvent AuditEvent @relation(fields: [auditEventId], references: [id])
   device     Device     @relation(fields: [deviceId], references: [id])
@@ -463,6 +479,8 @@ model EnvelopeDelivery {
   @@index([groupId, createdAt])
   @@index([userId, createdAt])
   @@index([deviceId, createdAt])
+  // Item history: every operation on one encrypted item.
+  @@index([itemHash])
   // Platform-wide totals for the master metrics.
   @@index([createdAt])
   @@map("envelopeDelivery")
