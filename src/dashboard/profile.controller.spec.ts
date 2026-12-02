@@ -4,13 +4,11 @@ import type { FastifyRequest } from 'fastify';
 import type { AuthUser } from '../auth/auth.types.js';
 import { ProfileController } from './profile.controller.js';
 
-const { updateUser, findUniqueOrThrow, accountFindUnique } = vi.hoisted(
-  () => ({
-    updateUser: vi.fn(),
-    findUniqueOrThrow: vi.fn(),
-    accountFindUnique: vi.fn(),
-  }),
-);
+const { updateUser, findUniqueOrThrow, accountFindUnique } = vi.hoisted(() => ({
+  updateUser: vi.fn(),
+  findUniqueOrThrow: vi.fn(),
+  accountFindUnique: vi.fn(),
+}));
 
 vi.mock('../auth.js', () => ({ auth: { api: { updateUser } } }));
 vi.mock('../lib/prisma.js', () => ({
@@ -37,9 +35,11 @@ describe('ProfileController', () => {
     name: 'Ada',
     email: 'ada@cipherion.com',
     emailVerified: true,
+    image: null as string | null,
     createdAt,
   };
   const profile = { ...saved, accountType: null, companyName: null };
+  const IMAGE = 'https://cdn.example.com/avatars/ada.png';
 
   beforeEach(() => {
     updateUser.mockReset().mockResolvedValue({ status: true });
@@ -73,6 +73,33 @@ describe('ProfileController', () => {
     expect(updateUser).toHaveBeenCalledWith(
       expect.objectContaining({ body: { name: 'Ada L.' } }),
     );
+  });
+
+  it('sets the image link through Better Auth and returns it', async () => {
+    findUniqueOrThrow.mockResolvedValue({ ...saved, image: IMAGE });
+
+    await expect(
+      controller.update(request, user, { image: IMAGE }),
+    ).resolves.toEqual({ ...profile, image: IMAGE });
+    expect(updateUser).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { image: IMAGE } }),
+    );
+  });
+
+  it('removes the image with null, leaving the name alone', async () => {
+    findUniqueOrThrow.mockResolvedValue(saved);
+
+    await controller.update(request, user, { image: null });
+
+    expect(updateUser).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { image: null } }),
+    );
+  });
+
+  it('returns the image from the session', async () => {
+    await expect(
+      controller.get({ ...user, image: IMAGE } as AuthUser),
+    ).resolves.toEqual({ ...profile, image: IMAGE });
   });
 
   it('skips Better Auth when nothing was sent', async () => {

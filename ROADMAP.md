@@ -125,9 +125,10 @@
 - [x] Archive and un-archive projects and groups (what soft delete was), and permanent delete with `confirmName`, which destroys the keys and keeps the row, with its name, for the operation records and audit trail
 - [x] Delete a device (its owner): revoked everywhere, hidden, row and revoked certificates kept
 - [x] Archived projects and groups in `GET /workspace`, for the project admin
-- [ ] Leave a group (member or acting admin)
-- [ ] Device operating system on registration (`device.os` exists, not yet set or returned)
-- [ ] Profile image link on update-user, returned in the profile and workspace
+- [x] Leave a group (member or acting admin)
+- [x] Device operating system on registration, returned on the device and in the workspace
+- [x] Profile image link on update-user, returned in the profile and workspace
+- [ ] Decide whether the gateway should host profile images itself, so viewing a member's picture doesn't reveal the viewer's IP to a third-party host
 - [ ] Engine team: confirm the gateway can compute `itemHash` from a `CIP:` token, and make the encrypt result report mandatory, so a token can be traced to its operation
 - [ ] Statistics from the operation records (by data kind, size, outcome, MIME type, device, member and group), once the views are agreed
 - [ ] Admin dashboard statistics and admin changes to plans and limits (with billing tiers)

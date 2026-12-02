@@ -1,11 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsIn,
   IsNotEmpty,
   IsString,
   Matches,
   MaxLength,
   ValidateIf,
 } from 'class-validator';
+import type { DeviceOs as PrismaDeviceOs } from '../generated/cipseq/enums.js';
 import { isSent } from './projects.dto.js';
 
 export const DEVICE_ID_PATTERN = /^dvc_[A-Za-z0-9_-]{43}$/;
@@ -28,12 +30,32 @@ export type GroupDeviceStatus = (typeof GROUP_DEVICE_STATUSES)[number];
 
 export const OPEN_DEVICE_STATUSES = ['PENDING_APPROVAL', 'APPROVED'] as const;
 
+// The DeviceOs enum in prisma/cipseq/schema.prisma.
+export const DEVICE_OS_VALUES = [
+  'WINDOWS',
+  'MACOS',
+  'LINUX',
+  'ANDROID',
+  'IOS',
+  'OTHER',
+] as const satisfies readonly PrismaDeviceOs[];
+export type DeviceOs = (typeof DEVICE_OS_VALUES)[number];
+
 export class DeviceResponse {
   @ApiProperty({ example: 'dvc_AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA' })
   id!: string;
 
   @ApiProperty({ type: 'string', nullable: true, example: 'Work laptop' })
   name!: string | null;
+
+  @ApiProperty({
+    enum: DEVICE_OS_VALUES,
+    nullable: true,
+    description:
+      "The device's operating system, as it reported at registration. Null if it didn't",
+    example: 'WINDOWS',
+  })
+  os!: DeviceOs | null;
 
   @ApiProperty({ enum: DEVICE_STATUSES, example: 'ACTIVE' })
   status!: DeviceStatus;
@@ -71,6 +93,16 @@ export class RegisterDeviceDto {
   @IsNotEmpty()
   @MaxLength(DEVICE_NAME_MAX_LENGTH)
   name?: string;
+
+  @ApiPropertyOptional({
+    enum: DEVICE_OS_VALUES,
+    description:
+      "The device's operating system. Optional, so engines that don't send it keep working",
+    example: 'WINDOWS',
+  })
+  @ValidateIf(isSent)
+  @IsIn(DEVICE_OS_VALUES)
+  os?: DeviceOs;
 }
 
 export class EnvelopesToCreateResponse {

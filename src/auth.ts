@@ -17,6 +17,7 @@ import {
 import { socialProviders } from './auth/social-providers.js';
 import { mailer } from './lib/mailer.js';
 import { prisma } from './lib/prisma.js';
+import { isProfileImageUrl, PROFILE_IMAGE_RULE } from './lib/profile-image.js';
 import { redis } from './lib/redis.js';
 
 const authSecret = process.env.BETTER_AUTH_SECRET;
@@ -55,9 +56,8 @@ const sessionStoreUnavailable = (cause: unknown): never => {
   });
 };
 
-// Cipherion has no profile images. Better Auth's user table must keep the
-// image column, so clients are stopped from setting it instead.
-const USER_WRITE_PATHS = new Set(['/sign-up/email', '/update-user']);
+// The profile image is a link the frontend loads (src/lib/profile-image.ts). It
+// can be set or removed through update-user only, never at sign-up.
 
 // Email codes replace links. These routes are turned off: the link flows
 // (nothing sends links any more), and the email OTP plugin's routes Cipherion
@@ -111,10 +111,18 @@ const sendCodeEmail = async ({
 
 const beforeAuth = createAuthMiddleware(async (ctx) => {
   const body = ctx.body as Record<string, unknown> | undefined;
-  if (USER_WRITE_PATHS.has(ctx.path) && body?.image !== undefined) {
+  if (ctx.path === '/sign-up/email' && body?.image !== undefined) {
     throw new APIError('BAD_REQUEST', {
-      message: 'Profile images are not supported',
+      message: 'Set the profile image after signing up',
     });
+  }
+  if (
+    ctx.path === '/update-user' &&
+    body?.image !== undefined &&
+    body.image !== null &&
+    !isProfileImageUrl(body.image)
+  ) {
+    throw new APIError('BAD_REQUEST', { message: PROFILE_IMAGE_RULE });
   }
 
   // The reset link's landing route has a token in its path, which

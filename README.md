@@ -518,8 +518,8 @@ Routes for the signed-in user's dashboard. They need the session cookie.
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/v1/dashboard/profile` | The user's `id`, `name`, `email`, `emailVerified` and `createdAt` from the session, plus `accountType` and `companyName`. |
-| `PATCH` | `/api/v1/dashboard/profile` | Changes the `name` (1–100 characters). It goes through Better Auth, so the user cached with the session in Redis is refreshed too. Other fields return `400`. |
+| `GET` | `/api/v1/dashboard/profile` | The user's `id`, `name`, `email`, `emailVerified`, `image` and `createdAt` from the session, plus `accountType` and `companyName`. |
+| `PATCH` | `/api/v1/dashboard/profile` | Changes the `name` (1–100 characters) and/or the `image` link (an `https` URL of at most 2048 characters, or `null` to remove it). It goes through Better Auth, so the user cached with the session in Redis is refreshed too. Other fields return `400`. |
 | `GET` | `/api/v1/dashboard/settings` | The user's settings. A user who has never saved settings gets the defaults: `{"timezone":"UTC","locale":"en","securityAlerts":true}`. |
 | `PATCH` | `/api/v1/dashboard/settings` | Updates only the fields sent: `timezone` (IANA, e.g. `Asia/Kolkata`), `locale` (BCP 47, e.g. `en-IN`) and `securityAlerts` (in-app alerts for security events). Invalid values or unknown fields return `400`. |
 | `GET` | `/api/v1/dashboard/account-type` | `{ accountType, companyName, chosenAt }`: `INDIVIDUAL` or `COMPANY`, used later to choose a subscription tier. All `null` until chosen. |
@@ -531,7 +531,7 @@ Choosing the type writes an `account.type_set` audit row (`{ accountType }`), an
 
 The password is changed through Better Auth's `/api/v1/auth/change-password` (see [Auth endpoints](#auth-endpoints)). Changing the email address isn't available yet.
 
-Cipherion has no profile images. Better Auth's user table requires an `image` column, so the column stays, but `/api/v1/auth/sign-up/email` and `/api/v1/auth/update-user` reject an `image` field with `400` and it is always `null`.
+The profile image is only a link (`user.image`): the gateway stores it and returns it in the profile, the workspace `profile` and each workspace group member's `image`, and the frontend loads the image. The gateway never fetches it. It must be an `https` URL without credentials, at most 2048 characters (`src/lib/profile-image.ts`), set through `PATCH /dashboard/profile` or Better Auth's `/api/v1/auth/update-user`; `/sign-up/email` refuses it. Note for the frontend: an image link that other members see makes their browsers contact its host, which learns their IP address.
 
 ## Workspace
 
@@ -667,6 +667,7 @@ Routes under `/api/v1/cipseq/projects/:projectId/groups`. They need the session 
 | `POST` | `/:groupId/rotate` | Replaces the group's keys using the `passphrase`, and moves to the next GDEK version. Answers `200` straight away with `envelopesToCreate` added, and a background job creates the envelopes. A group can rotate once in 48 hours, then `409` with `rotationAllowedAt`. |
 | `PATCH` | `/:groupId/members/:userId` | Sets `role` to `ACTING_ADMIN` or `MEMBER`. A group has at most one acting admin, so a second answers `409` until the first is changed back. |
 | `POST` | `/:groupId/members/:userId/revoke` | The project admin or the group's acting admin removes the member and soft deletes their devices' envelopes for this group. No passphrase, KMS call or key change. |
+| `POST` | `/:groupId/leave` | A member or the acting admin leaves, answering `204`: the same as being revoked (their devices lose this group's envelopes, no key change). An acting admin leaving leaves the group without one. The project admin gets `400`, because a project has exactly one admin; someone not in the group gets `404`. Audited as `group.member_left`. |
 
 Create, update, rotate and revoke answer with the group, and the role change answers with `userId`, `role` and `createdAt`:
 
@@ -730,7 +731,7 @@ The device's user, under `/api/v1/cipseq/devices`:
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `POST` | `/` | Registers `deviceId` (`dvc_` plus 43 base64url characters), `publicKey` (decodes to 1568 bytes) and an optional `name`, answering `201`. Sends an approval request for each group the user is in; with none, it's just registered. Repeating it with the same user and key changes nothing. |
+| `POST` | `/` | Registers `deviceId` (`dvc_` plus 43 base64url characters), `publicKey` (decodes to 1568 bytes), an optional `name` and an optional `os` (`WINDOWS`, `MACOS`, `LINUX`, `ANDROID`, `IOS` or `OTHER`; returned as `null` when not sent), answering `201`. Sends an approval request for each group the user is in; with none, it's just registered. Repeating it with the same user and key changes nothing. |
 | `POST` | `/:deviceId/groups/:groupId/request-approval` | Asks again for one group, after a rejection or revoke, if they're still a member. Never project-wide, because that would give access to every group at once. |
 | `POST` | `/:deviceId/revoke` | Revokes it and its certificates everywhere, answering `204`. Permanent: the id can't be used again. |
 | `DELETE` | `/:deviceId` | Revokes it everywhere if it isn't already, then removes its envelopes, group approvals, certificate attempts and certificate notices, and hides it from `GET /workspace`, answering `204`. The device row and its (revoked) certificates stay for the operation records and audit trail, and the id can't be registered again. `404` once deleted. Audited as `device.deleted`. |
