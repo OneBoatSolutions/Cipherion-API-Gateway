@@ -83,6 +83,13 @@ describe('envelope fetch bodies', () => {
     });
   });
 
+  it('accepts an ihf1 itemHash as well as ih1', async () => {
+    const itemHash = ITEM_HASH.replace('ih1.', 'ihf1.');
+    await expect(decrypt({ ...decryptBody, itemHash })).resolves.toMatchObject({
+      itemHash,
+    });
+  });
+
   it.each([
     [
       'an itemHash on encrypt',

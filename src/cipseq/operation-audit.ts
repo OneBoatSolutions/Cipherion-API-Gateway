@@ -23,7 +23,7 @@ export const REQUEST_ID_PATTERN =
   /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 // SHA-256 of the token's IV, tag and ciphertext: identifies one encrypted item
 // and reveals nothing about its content.
-export const ITEM_HASH_PATTERN = /^ih1\.[A-Za-z0-9_-]{43}$/;
+export const ITEM_HASH_PATTERN = /^(ih1|ihf1)\.[A-Za-z0-9_-]{43}$/;
 export const MIME_TYPE_PATTERN =
   /^[a-z0-9][a-z0-9!#$&^_.+-]{0,62}\/[a-z0-9][a-z0-9!#$&^_.+-]{0,62}$/;
 // Any value of this shape is accepted, so a new engine code needs no change here.
