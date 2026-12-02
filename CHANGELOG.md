@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The operation audit accepts an `itemHash` starting with `ihf1.` as well as `ih1.` (`ITEM_HASH_PATTERN` in `src/cipseq/operation-audit.ts`), on the decrypt fetch, the result report and item history. Before this, an engine sending `ihf1.` got `400`.
 - One Redis counting script, `countInWindow()` (`src/lib/rate-limit.ts`), replaces the copies in the engine listener's limits and the desktop sign-in starts limit. Behaviour is unchanged. The README's "Rate limiting" line now points to a new "Rate limits" section.
 - `GET /api/v1/master/metrics` is served from a stored snapshot instead of counting a year of rows in both databases on every request, so it answers at once. The snapshot is refreshed at 00:00, 06:00, 12:00 and 18:00 UTC (the edges of `today`'s 6-hour buckets), and at startup if the stored one is from before the last boundary, so the counts are at most 6 hours old. The response shape is unchanged, but `generatedAt` is now when the snapshot was taken, not the request time. A failed refresh keeps the old snapshot and retries in 5 minutes. New CipSeq table `masterMetricsSnapshot` (one row; migration `master_metrics_snapshot`), refreshed by `src/master/master-metrics-snapshot.ts`, started from `main.ts`. Unit tests cover the boundaries and reading the stored JSON back in order (`jsonb` reorders keys); the master metrics e2e test takes a snapshot before reading it.
 
