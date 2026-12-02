@@ -71,8 +71,12 @@ function certificateState(certificate: {
 async function loadCipSeq(
   user: AuthUser,
 ): Promise<Pick<WorkspaceResponse, 'projects' | 'devices' | 'notifications'>> {
+  // The admin also sees their archived projects and groups, to un-archive or
+  // delete them. Members never see archived ones.
   const projects = await cipseqPrisma.project.findMany({
-    where: projectsOf(user.id),
+    where: {
+      OR: [projectsOf(user.id), { adminUserId: user.id, deletedAt: null }],
+    },
     orderBy: { createdAt: 'desc' },
     select: PROJECT_FIELDS,
   });
@@ -86,7 +90,7 @@ async function loadCipSeq(
       projectId: { in: projects.map((project) => project.id) },
       OR: [
         { projectId: { in: adminProjectIds } },
-        { members: { some: { userId: user.id } } },
+        { archivedAt: null, members: { some: { userId: user.id } } },
       ],
     },
     orderBy: { createdAt: 'desc' },
@@ -117,15 +121,19 @@ async function loadCipSeq(
   const projectsById = new Map(projects.map((found) => [found.id, found]));
   const isProjectAdmin = (projectId: string) =>
     projectsById.get(projectId)?.adminUserId === user.id;
+  // Nothing archived raises notifications or shows open invitations and devices.
+  const isLive = (group: { archivedAt: Date | null; projectId: string }) =>
+    !group.archivedAt && !projectsById.get(group.projectId)?.archivedAt;
 
   // Only the project admin and acting admins see what's open in a group.
   const managedGroupIds = groups
     .filter(
       (group) =>
-        isProjectAdmin(group.projectId) ||
-        group.members.some(
-          ({ userId, role }) => userId === user.id && role === 'ACTING_ADMIN',
-        ),
+        isLive(group) &&
+        (isProjectAdmin(group.projectId) ||
+          group.members.some(
+            ({ userId, role }) => userId === user.id && role === 'ACTING_ADMIN',
+          )),
     )
     .map((group) => group.id);
 
@@ -152,7 +160,7 @@ async function loadCipSeq(
       where: {
         inviteeEmail: user.email.toLowerCase(),
         status: 'PENDING_ACCEPTANCE',
-        group: { deletedAt: null, project: { deletedAt: null } },
+        group: { archivedAt: null, project: { archivedAt: null } },
       },
       orderBy: { createdAt: 'desc' },
       select: {
@@ -193,7 +201,7 @@ async function loadCipSeq(
           _max: { envelopeVersion: true },
         }),
     cipseqPrisma.device.findMany({
-      where: { userId: user.id },
+      where: { userId: user.id, deletedAt: null },
       orderBy: { createdAt: 'desc' },
       select: {
         id: true,
@@ -201,7 +209,7 @@ async function loadCipSeq(
         status: true,
         createdAt: true,
         groups: {
-          where: { group: { deletedAt: null, project: { deletedAt: null } } },
+          where: { group: { archivedAt: null, project: { archivedAt: null } } },
           // Newest first: a group's earlier rows are history.
           orderBy: { createdAt: 'desc' },
           select: {
@@ -292,7 +300,7 @@ async function loadCipSeq(
             ({ groupId }) => groupId === group.id,
           );
 
-          if (project.adminUserId === user.id) {
+          if (project.adminUserId === user.id && isLive(group)) {
             const where = {
               projectId: project.id,
               projectName: project.name,

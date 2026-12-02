@@ -1812,6 +1812,7 @@ export const ProjectScalarFieldEnum = {
   adminUserId: 'adminUserId',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
+  archivedAt: 'archivedAt',
   deletedAt: 'deletedAt'
 } as const
 
@@ -1851,6 +1852,7 @@ export const GroupScalarFieldEnum = {
   description: 'description',
   createdAt: 'createdAt',
   updatedAt: 'updatedAt',
+  archivedAt: 'archivedAt',
   deletedAt: 'deletedAt'
 } as const
 
@@ -1914,6 +1916,8 @@ export const DeviceScalarFieldEnum = {
   publicKey: 'publicKey',
   status: 'status',
   revokedAt: 'revokedAt',
+  deletedAt: 'deletedAt',
+  os: 'os',
   createdAt: 'createdAt',
   engineVersion: 'engineVersion'
 } as const
@@ -2196,6 +2200,20 @@ export type EnumDeviceStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$Pri
  * Reference to a field of type 'DeviceStatus[]'
  */
 export type ListEnumDeviceStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DeviceStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'DeviceOs'
+ */
+export type EnumDeviceOsFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DeviceOs'>
+    
+
+
+/**
+ * Reference to a field of type 'DeviceOs[]'
+ */
+export type ListEnumDeviceOsFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'DeviceOs[]'>
     
 
 

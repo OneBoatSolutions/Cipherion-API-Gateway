@@ -32,6 +32,7 @@ interface Workspace {
       id: string;
       role: string;
       gdekVersion: number;
+      archivedAt: string | null;
       members: { userId: string; name: string; email: string; role: string }[];
     }[];
   }[];
@@ -62,6 +63,7 @@ describe('Workspace (e2e)', () => {
   const sharedGroupId = randomUUID();
   const hiddenGroupId = randomUUID();
   const deletedGroupId = randomUUID();
+  const archivedGroupId = randomUUID();
   const projectIds = [projectId, deletedProjectId];
 
   const signUp = (name: string): Promise<TestUser> =>
@@ -83,9 +85,10 @@ describe('Workspace (e2e)', () => {
     return response.json<Workspace>();
   };
 
+  // A permanently deleted row is archived too.
   const createGroup = (
     id: string,
-    deletedAt: Date | null,
+    state: 'live' | 'archived' | 'deleted',
     members: { userId: string; role: 'ADMIN' | 'ACTING_ADMIN' | 'MEMBER' }[],
   ) =>
     cipseqPrisma.group.create({
@@ -94,7 +97,8 @@ describe('Workspace (e2e)', () => {
         projectId,
         name: 'Finance',
         description: 'Invoices and payroll',
-        deletedAt,
+        archivedAt: state === 'live' ? null : new Date(),
+        deletedAt: state === 'deleted' ? new Date() : null,
         keys: { create: { ...wrappedKeys, currentGdekVersion: 3 } },
         members: { create: members },
       },
@@ -133,16 +137,21 @@ describe('Workspace (e2e)', () => {
         name: 'Deleted',
         description: 'Deleted',
         adminUserId: admin.id,
+        archivedAt: new Date(),
         deletedAt: new Date(),
       },
     });
-    await createGroup(sharedGroupId, null, [
+    await createGroup(sharedGroupId, 'live', [
       adminRow,
       { userId: acting.id, role: 'ACTING_ADMIN' },
       { userId: member.id, role: 'MEMBER' },
     ]);
-    await createGroup(hiddenGroupId, null, [adminRow]);
-    await createGroup(deletedGroupId, new Date(), [
+    await createGroup(hiddenGroupId, 'live', [adminRow]);
+    await createGroup(deletedGroupId, 'deleted', [
+      adminRow,
+      { userId: member.id, role: 'MEMBER' },
+    ]);
+    await createGroup(archivedGroupId, 'archived', [
       adminRow,
       { userId: member.id, role: 'MEMBER' },
     ]);
@@ -216,15 +225,18 @@ describe('Workspace (e2e)', () => {
     expect(result.settings).not.toHaveProperty('accountType');
   });
 
-  it('shows the project admin every group and leaves out deleted rows', async () => {
+  it('shows the project admin every group, archived ones too, and leaves out deleted rows', async () => {
     const result = await workspace(admin);
 
     expect(result.projects.map(({ id }) => id)).toEqual([projectId]);
     expect(result.projects[0].role).toBe('ADMIN');
-    expect(groupIds(result)).toEqual([sharedGroupId, hiddenGroupId].sort());
+    expect(groupIds(result)).toEqual(
+      [sharedGroupId, hiddenGroupId, archivedGroupId].sort(),
+    );
     for (const group of result.projects[0].groups) {
       expect(group.role).toBe('ADMIN');
       expect(group.gdekVersion).toBe(3);
+      expect(group.archivedAt === null).toBe(group.id !== archivedGroupId);
     }
   });
 

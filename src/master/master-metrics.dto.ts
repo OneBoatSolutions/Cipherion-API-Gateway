@@ -21,13 +21,31 @@ export class MasterMetricsCounts {
   })
   projectsCreated!: number;
 
-  @ApiProperty({ description: 'Projects deleted' })
+  @ApiProperty({
+    description:
+      'Times a project was archived (one per archive, counted since archiving was added)',
+  })
+  projectsArchived!: number;
+
+  @ApiProperty({
+    description:
+      'Projects permanently deleted. Before archiving was added, "deleted" meant archived; those are no longer counted here',
+  })
   projectsDeleted!: number;
 
   @ApiProperty({ description: 'Groups created, including ones deleted since' })
   groupsCreated!: number;
 
-  @ApiProperty({ description: 'Groups deleted' })
+  @ApiProperty({
+    description:
+      'Times a group was archived (one per archive, counted since archiving was added)',
+  })
+  groupsArchived!: number;
+
+  @ApiProperty({
+    description:
+      'Groups permanently deleted, on their own or with their project',
+  })
   groupsDeleted!: number;
 
   @ApiProperty({

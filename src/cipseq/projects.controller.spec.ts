@@ -22,9 +22,22 @@ const mocks = vi.hoisted(() => ({
     findFirst: vi.fn(),
     findMany: vi.fn(),
     update: vi.fn(),
+    updateMany: vi.fn(),
   },
-  projectKeys: { findUniqueOrThrow: vi.fn(), update: vi.fn() },
-  projectKeyVersion: { create: vi.fn() },
+  projectKeys: {
+    findUniqueOrThrow: vi.fn(),
+    update: vi.fn(),
+    deleteMany: vi.fn(),
+  },
+  projectKeyVersion: { create: vi.fn(), deleteMany: vi.fn() },
+  group: { updateMany: vi.fn() },
+  groupKeys: { deleteMany: vi.fn() },
+  groupKeyVersion: { deleteMany: vi.fn() },
+  groupMember: { deleteMany: vi.fn() },
+  groupInvitation: { deleteMany: vi.fn() },
+  groupDevice: { deleteMany: vi.fn() },
+  deviceEnvelope: { deleteMany: vi.fn() },
+  envelopeJob: { findMany: vi.fn(), deleteMany: vi.fn() },
   auditEvent: { create: vi.fn() },
 }));
 
@@ -44,13 +57,8 @@ const runTransaction = (operations: unknown) =>
     ? (operations as (tx: unknown) => Promise<unknown>)(mocks)
     : Promise.all(operations as unknown[]);
 vi.mock('../lib/cipseq-prisma.js', () => ({
-  cipseqPrisma: {
-    $transaction: mocks.$transaction,
-    project: mocks.project,
-    projectKeys: mocks.projectKeys,
-    projectKeyVersion: mocks.projectKeyVersion,
-    auditEvent: mocks.auditEvent,
-  },
+  // Everything but the hoisted helpers, so deletions.ts finds its models too.
+  cipseqPrisma: mocks,
 }));
 
 const PASSPHRASE = 'correct horse battery staple';
@@ -68,6 +76,7 @@ const row = (currentKeyVersion: number | null = null) => ({
   adminUserId: admin.id,
   createdAt: date,
   updatedAt: date,
+  archivedAt: null as Date | null,
   keys: { currentKeyVersion },
 });
 
@@ -150,6 +159,7 @@ describe('ProjectsController', () => {
         keyVersion: null,
         createdAt: date,
         updatedAt: date,
+        archivedAt: null,
       });
 
       const { data } = mocks.project.create.mock.calls[0][0] as {
@@ -171,7 +181,7 @@ describe('ProjectsController', () => {
           userId: admin.id,
           action: 'project.created',
           projectId: data.id,
-          metadata: undefined,
+          metadata: { name: 'Payments' },
         },
       });
     });
@@ -496,18 +506,19 @@ describe('ProjectsController', () => {
           keyVersion: 1,
           createdAt: date,
           updatedAt: date,
+          archivedAt: null,
         },
       ]);
       expect(mocks.project.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            deletedAt: null,
+            archivedAt: null,
             OR: [
               { adminUserId: member.id },
               {
                 groups: {
                   some: {
-                    deletedAt: null,
+                    archivedAt: null,
                     members: { some: { userId: member.id } },
                   },
                 },
@@ -530,13 +541,13 @@ describe('ProjectsController', () => {
         expect.objectContaining({
           where: {
             id,
-            deletedAt: null,
+            archivedAt: null,
             OR: [
               { adminUserId: member.id },
               {
                 groups: {
                   some: {
-                    deletedAt: null,
+                    archivedAt: null,
                     members: { some: { userId: member.id } },
                   },
                 },
@@ -564,7 +575,7 @@ describe('ProjectsController', () => {
           userId: admin.id,
           action: 'project.updated',
           projectId: id,
-          metadata: { changed: ['name'] },
+          metadata: { name: 'Billing', changed: ['name'] },
         },
       });
     });
@@ -585,7 +596,7 @@ describe('ProjectsController', () => {
       );
       expect(mocks.auditEvent.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
-          metadata: { changed: ['description'] },
+          metadata: { name: 'Payments', changed: ['description'] },
         }),
       });
     });
@@ -600,7 +611,7 @@ describe('ProjectsController', () => {
 
       expect(mocks.auditEvent.create).toHaveBeenCalledWith({
         data: expect.objectContaining({
-          metadata: { changed: ['name', 'description'] },
+          metadata: { name: 'Billing', changed: ['name', 'description'] },
         }),
       });
     });
@@ -619,32 +630,229 @@ describe('ProjectsController', () => {
     });
   });
 
-  describe('delete', () => {
-    beforeEach(() => {
+  describe('archive', () => {
+    it('archives the project and keeps its keys', async () => {
       mocks.project.findFirst.mockResolvedValue(row(1));
-    });
 
-    it('soft-deletes the project and keeps its keys', async () => {
-      await controller.delete(admin, id);
+      await controller.archive(admin, id);
 
       expect(mocks.project.update).toHaveBeenCalledWith({
         where: { id },
+        data: { archivedAt: expect.any(Date) },
+      });
+      expect(mocks.projectKeys.deleteMany).not.toHaveBeenCalled();
+      expect(mocks.auditEvent.create).toHaveBeenCalledWith({
+        data: {
+          userId: admin.id,
+          action: 'project.archived',
+          projectId: id,
+          metadata: { name: 'Payments' },
+        },
+      });
+    });
+
+    it('finds archived projects for their admin only, never deleted ones', async () => {
+      mocks.project.findFirst.mockResolvedValue(row(1));
+
+      await controller.archive(admin, id);
+
+      expect(mocks.project.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            id,
+            deletedAt: null,
+            OR: [
+              { adminUserId: admin.id },
+              expect.objectContaining({ archivedAt: null }),
+            ],
+          },
+        }),
+      );
+    });
+
+    it('answers 409 when it is already archived', async () => {
+      mocks.project.findFirst.mockResolvedValue({
+        ...row(1),
+        archivedAt: date,
+      });
+
+      await expect(controller.archive(admin, id)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(mocks.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('answers 403 to a member who is not the admin', async () => {
+      mocks.project.findFirst.mockResolvedValue(row(1));
+
+      await expect(controller.archive(member, id)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(mocks.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 when the caller has no access to it', async () => {
+      mocks.project.findFirst.mockResolvedValue(null);
+
+      await expect(controller.archive(member, id)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+    });
+  });
+
+  describe('unarchive', () => {
+    beforeEach(() => {
+      mocks.project.findFirst.mockResolvedValue({
+        ...row(1),
+        archivedAt: date,
+      });
+      mocks.project.updateMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('un-archives it after checking the free plan twice', async () => {
+      await controller.unarchive(admin, id);
+
+      expect(plan.assertProjectAllowed).toHaveBeenNthCalledWith(1, admin);
+      expect(plan.assertProjectAllowed).toHaveBeenNthCalledWith(
+        2,
+        admin,
+        mocks,
+      );
+      expect(mocks.project.updateMany).toHaveBeenCalledWith({
+        where: { id, archivedAt: { not: null }, deletedAt: null },
+        data: { archivedAt: null },
+      });
+      expect(mocks.auditEvent.create).toHaveBeenCalledWith({
+        data: {
+          userId: admin.id,
+          action: 'project.unarchived',
+          projectId: id,
+          metadata: { name: 'Payments' },
+        },
+      });
+    });
+
+    it('refuses past the free-plan limit', async () => {
+      plan.assertProjectAllowed.mockRejectedValue(new ForbiddenException());
+
+      await expect(controller.unarchive(admin, id)).rejects.toBeInstanceOf(
+        ForbiddenException,
+      );
+      expect(mocks.project.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 when it is not archived', async () => {
+      mocks.project.findFirst.mockResolvedValue(row(1));
+
+      await expect(controller.unarchive(admin, id)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+
+    it('answers 409 when a concurrent request got there first', async () => {
+      mocks.project.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(controller.unarchive(admin, id)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+      expect(mocks.auditEvent.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('delete', () => {
+    const confirm = { confirmName: 'Payments' };
+
+    beforeEach(() => {
+      mocks.project.findFirst.mockResolvedValue(row(1));
+      mocks.envelopeJob.findMany.mockResolvedValue([]);
+    });
+
+    it('destroys the keys of the project and its groups, and keeps the row', async () => {
+      await controller.delete(admin, id, confirm);
+
+      const inProject = { where: { group: { projectId: id } } };
+      for (const model of [
+        mocks.deviceEnvelope,
+        mocks.groupDevice,
+        mocks.groupInvitation,
+        mocks.groupMember,
+        mocks.envelopeJob,
+        mocks.groupKeyVersion,
+        mocks.groupKeys,
+      ]) {
+        expect(model.deleteMany).toHaveBeenCalledWith(inProject);
+      }
+      expect(mocks.projectKeys.deleteMany).toHaveBeenCalledWith({
+        where: { projectId: id },
+      });
+      expect(mocks.projectKeyVersion.deleteMany).toHaveBeenCalledWith({
+        where: { projectId: id },
+      });
+      expect(mocks.group.updateMany).toHaveBeenCalledWith({
+        where: { projectId: id, deletedAt: null },
         data: { deletedAt: expect.any(Date) },
+      });
+      // The name stays, for the audit trail.
+      expect(mocks.project.update).toHaveBeenCalledWith({
+        where: { id },
+        data: { deletedAt: expect.any(Date), archivedAt: expect.any(Date) },
       });
       expect(mocks.auditEvent.create).toHaveBeenCalledWith({
         data: {
           userId: admin.id,
           action: 'project.deleted',
           projectId: id,
-          metadata: undefined,
+          metadata: { name: 'Payments', permanent: true },
         },
       });
     });
 
+    it('keeps the original archive time of an archived project', async () => {
+      mocks.project.findFirst.mockResolvedValue({
+        ...row(1),
+        archivedAt: date,
+      });
+
+      await controller.delete(admin, id, confirm);
+
+      expect(mocks.project.update).toHaveBeenCalledWith({
+        where: { id },
+        data: { deletedAt: expect.any(Date), archivedAt: date },
+      });
+    });
+
+    it('answers 400 when confirmName is not the exact name', async () => {
+      await expect(
+        controller.delete(admin, id, { confirmName: 'payments' }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mocks.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 while an envelope job is running', async () => {
+      mocks.envelopeJob.findMany.mockResolvedValue([
+        { status: 'RUNNING', lastActiveAt: new Date() },
+      ]);
+
+      await expect(
+        controller.delete(admin, id, confirm),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(mocks.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('goes ahead when the only running job has died', async () => {
+      mocks.envelopeJob.findMany.mockResolvedValue([
+        { status: 'RUNNING', lastActiveAt: new Date(Date.now() - 3_600_000) },
+      ]);
+
+      await controller.delete(admin, id, confirm);
+
+      expect(mocks.projectKeys.deleteMany).toHaveBeenCalled();
+    });
+
     it('answers 403 to a member who is not the admin', async () => {
-      await expect(controller.delete(member, id)).rejects.toBeInstanceOf(
-        ForbiddenException,
-      );
+      await expect(
+        controller.delete(member, id, confirm),
+      ).rejects.toBeInstanceOf(ForbiddenException);
       expect(mocks.$transaction).not.toHaveBeenCalled();
     });
   });

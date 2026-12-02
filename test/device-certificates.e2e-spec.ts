@@ -136,7 +136,7 @@ describe('Device certificates (e2e)', () => {
 
   const consoleCall = (
     user: TestUser,
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'DELETE',
     url: string,
     payload?: object,
   ) =>
@@ -1123,6 +1123,135 @@ describe('Device certificates (e2e)', () => {
 
       expect((await encrypt(groupId, session)).status).toBe(404);
       expect((await probe(deviceId, credentials)).status).toBe(400);
+    });
+
+    it('stops delivering while a group or its project is archived, and resumes after', async () => {
+      const { projectId, groupId, credentials } = await approvedDevice();
+      const session = {
+        token: owner.token,
+        key: credentials.key,
+        cert: credentials.cert,
+      };
+      const project = `/cipseq/projects/${projectId}`;
+      const group = `${project}/groups/${groupId}`;
+      const post = async (path: string) =>
+        (await consoleCall(owner, 'POST', path)).statusCode;
+
+      expect(await post(`${group}/archive`)).toBe(204);
+      expect((await encrypt(groupId, session)).status).toBe(404);
+      expect(await post(`${group}/unarchive`)).toBe(204);
+      expect((await encrypt(groupId, session)).status).toBe(200);
+
+      expect(await post(`${project}/archive`)).toBe(204);
+      expect((await encrypt(groupId, session)).status).toBe(404);
+      // A group comes back with its project, not on its own.
+      expect(await post(`${group}/archive`)).toBe(204);
+      expect(await post(`${group}/unarchive`)).toBe(409);
+      expect(await post(`${project}/unarchive`)).toBe(204);
+      expect((await encrypt(groupId, session)).status).toBe(404);
+      expect(await post(`${group}/unarchive`)).toBe(204);
+      expect((await encrypt(groupId, session)).status).toBe(200);
+    });
+
+    it('destroys a deleted group for good, and keeps its operation records', async () => {
+      const { projectId, groupId, deviceId, credentials } =
+        await approvedDevice();
+      const session = {
+        token: owner.token,
+        key: credentials.key,
+        cert: credentials.cert,
+      };
+      const delivered = await encrypt(groupId, session);
+      expect(delivered.status).toBe(200);
+      const { requestId } = delivered.json<{ requestId: string }>();
+
+      const deleted = await consoleCall(
+        owner,
+        'DELETE',
+        `/cipseq/projects/${projectId}/groups/${groupId}`,
+        { confirmName: 'Finance' },
+      );
+      expect(deleted.statusCode, deleted.body).toBe(204);
+
+      expect((await encrypt(groupId, session)).status).toBe(404);
+      await expect(
+        cipseqPrisma.deviceEnvelope.count({ where: { groupId } }),
+      ).resolves.toBe(0);
+      await expect(
+        cipseqPrisma.groupKeys.count({ where: { groupId } }),
+      ).resolves.toBe(0);
+      // What a lawful request needs stays: who, which device, which group, when.
+      await expect(
+        cipseqPrisma.envelopeDelivery.findUniqueOrThrow({
+          where: { requestId },
+          include: { group: { select: { name: true, deletedAt: true } } },
+        }),
+      ).resolves.toMatchObject({
+        userId: owner.id,
+        deviceId,
+        projectId,
+        group: { name: 'Finance', deletedAt: expect.any(Date) },
+      });
+    });
+
+    it('deletes a device: revoked everywhere, hidden, its id never registered again', async () => {
+      // register() keeps no body, and registering again needs the same one.
+      const body = newDeviceBody();
+      expect(
+        (await send('POST', '/cipseq/devices', { token: owner.token, body }))
+          .status,
+      ).toBe(201);
+      const { deviceId } = body;
+      const enrolled = await enrol(deviceId);
+      expect((await probe(deviceId, enrolled)).status).toBe(400);
+      // The same body again is an idempotent retry while the device is live.
+      expect(
+        (await send('POST', '/cipseq/devices', { token: owner.token, body }))
+          .status,
+      ).toBe(201);
+
+      const deleted = await consoleCall(
+        owner,
+        'DELETE',
+        `/cipseq/devices/${deviceId}`,
+      );
+      expect(deleted.statusCode).toBe(204);
+      expect(
+        (await consoleCall(owner, 'DELETE', `/cipseq/devices/${deviceId}`))
+          .statusCode,
+      ).toBe(404);
+
+      expect((await probe(deviceId, enrolled)).status).toBe(495);
+      const again = await send('POST', '/cipseq/devices', {
+        token: owner.token,
+        body,
+      });
+      expect(again.status).toBe(409);
+
+      const row = await cipseqPrisma.device.findUniqueOrThrow({
+        where: { id: deviceId },
+      });
+      expect(row).toMatchObject({ status: 'REVOKED' });
+      expect(row.deletedAt).not.toBeNull();
+      await expect(
+        cipseqPrisma.groupDevice.count({ where: { deviceId } }),
+      ).resolves.toBe(0);
+      // Its certificates stay, revoked, for the operation records.
+      await expect(
+        cipseqPrisma.deviceCertificate.count({
+          where: { deviceId, revokedAt: { not: null } },
+        }),
+      ).resolves.toBeGreaterThan(0);
+
+      const workspace = await consoleCall(owner, 'GET', '/workspace');
+      expect(
+        workspace
+          .json<{ devices: { id: string }[] }>()
+          .devices.map(({ id }) => id),
+      ).not.toContain(deviceId);
+      await expect(
+        cipseqPrisma.deviceCertificateNotice.count({ where: { deviceId } }),
+      ).resolves.toBe(0);
     });
 
     it('refuses a body naming another device', async () => {

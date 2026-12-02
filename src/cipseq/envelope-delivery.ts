@@ -132,7 +132,7 @@ function loadEnvelope(
         status: 'ACTIVE',
         groups: { some: { groupId, status: 'APPROVED' } },
       },
-      group: { deletedAt: null, project: { deletedAt: null } },
+      group: { archivedAt: null, project: { archivedAt: null } },
     },
     select: { envelopeJson: true },
   });
@@ -168,7 +168,7 @@ async function deliver(
   }
 
   const group = await tx.group.findFirst({
-    where: { id: groupId, deletedAt: null, project: { deletedAt: null } },
+    where: { id: groupId, archivedAt: null, project: { archivedAt: null } },
     select: {
       projectId: true,
       keys: { select: { currentGdekVersion: true } },

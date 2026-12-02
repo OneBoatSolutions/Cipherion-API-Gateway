@@ -74,7 +74,7 @@ export async function registerDevice(
   const memberships = await cipseqPrisma.groupMember.findMany({
     where: {
       userId: user.id,
-      group: { deletedAt: null, project: { deletedAt: null } },
+      group: { archivedAt: null, project: { archivedAt: null } },
     },
     select: { groupId: true },
   });

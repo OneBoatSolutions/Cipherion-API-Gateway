@@ -35,6 +35,8 @@ import { kmsCall } from '../kms/kms-call.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 import { auditEvent } from './audit.js';
 import { assertSameId, isUniqueViolation } from './cipseq-errors.js';
+import { confirmsName, projectDeletionWrites } from './deletions.js';
+import { isEnvelopeJobRunning } from './envelope-jobs.js';
 import {
   findProjectForAdmin,
   findProjectForMember,
@@ -43,6 +45,7 @@ import {
   toProjectResponse,
 } from './project-access.js';
 import {
+  ConfirmNameDto,
   CreateProjectDto,
   InitializeProjectDto,
   ProjectResponse,
@@ -106,7 +109,7 @@ export class ProjectsController {
         },
         select: PROJECT_FIELDS,
       });
-      await auditEvent(user.id, 'project.created', id, undefined, tx);
+      await auditEvent(user.id, 'project.created', id, { name }, tx);
       return created;
     });
     return toProjectResponse(project, user.id);
@@ -350,33 +353,135 @@ export class ProjectsController {
         data: changes,
         select: PROJECT_FIELDS,
       }),
-      auditEvent(user.id, 'project.updated', id, { changed }),
+      auditEvent(user.id, 'project.updated', id, {
+        name: name ?? project.name,
+        changed,
+      }),
     ]);
     return toProjectResponse(updated, user.id);
   }
 
-  // A soft delete: the rows and wrapped keys stay, but the API no longer serves
-  // the project.
-  @ApiOperation({ summary: 'Delete a project' })
-  @ApiNoContentResponse({ description: 'Deleted' })
+  // The keys, groups, members and devices all stay, so un-archiving brings the
+  // project back as it was. Members lose access meanwhile, and engines can't
+  // fetch its envelopes.
+  @ApiOperation({ summary: 'Archive a project' })
+  @ApiNoContentResponse({ description: 'Archived' })
   @ApiBadRequestResponse({ description: 'Invalid project id' })
   @ApiForbiddenResponse({ description: 'Not the project admin' })
   @ApiNotFoundResponse({ description: 'No such project' })
+  @ApiConflictResponse({ description: 'Already archived' })
+  @HttpCode(204)
+  @RateLimit()
+  @Post(':id/archive')
+  async archive(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    const project = await findProjectForAdmin(id, user.id, {
+      includeArchived: true,
+    });
+    if (project.archivedAt) {
+      throw new ConflictException('The project is already archived');
+    }
+
+    await cipseqPrisma.$transaction([
+      cipseqPrisma.project.update({
+        where: { id },
+        data: { archivedAt: new Date() },
+      }),
+      auditEvent(user.id, 'project.archived', id, { name: project.name }),
+    ]);
+  }
+
+  // An archived project doesn't count towards the free plan, so un-archiving
+  // checks it again, the same way creating one does.
+  @ApiOperation({ summary: 'Un-archive a project' })
+  @ApiNoContentResponse({ description: 'Un-archived' })
+  @ApiBadRequestResponse({ description: 'Invalid project id' })
+  @ApiForbiddenResponse({
+    description:
+      'Not the project admin, or PLAN_LIMIT_REACHED: the free plan allows no more projects',
+  })
+  @ApiNotFoundResponse({ description: 'No such project' })
+  @ApiConflictResponse({ description: 'Not archived' })
+  @HttpCode(204)
+  @RateLimit()
+  @Post(':id/unarchive')
+  async unarchive(
+    @CurrentUser() user: AuthUser,
+    @Param('id', ParseUUIDPipe) id: string,
+  ): Promise<void> {
+    const project = await findProjectForAdmin(id, user.id, {
+      includeArchived: true,
+    });
+    if (!project.archivedAt) {
+      throw new ConflictException('The project is not archived');
+    }
+    await assertProjectAllowed(user);
+
+    await cipseqPrisma.$transaction(async (tx) => {
+      await assertProjectAllowed(user, tx);
+      const { count } = await tx.project.updateMany({
+        where: { id, archivedAt: { not: null }, deletedAt: null },
+        data: { archivedAt: null },
+      });
+      // Un-archived or deleted by a concurrent request.
+      if (count === 0) {
+        throw new ConflictException('The project is not archived');
+      }
+      await auditEvent(
+        user.id,
+        'project.unarchived',
+        id,
+        { name: project.name },
+        tx,
+      );
+    });
+  }
+
+  // Permanent: the wrapped keys are destroyed, so nothing encrypted in this
+  // project can ever be decrypted again. The row stays, with its name, for the
+  // operation records and the audit trail (src/cipseq/deletions.ts).
+  @ApiOperation({ summary: 'Permanently delete a project and all its groups' })
+  @ApiNoContentResponse({ description: 'Deleted' })
+  @ApiBadRequestResponse({
+    description: 'Invalid project id, or confirmName is not the exact name',
+  })
+  @ApiForbiddenResponse({ description: 'Not the project admin' })
+  @ApiNotFoundResponse({ description: 'No such project' })
+  @ApiConflictResponse({
+    description: 'An envelope job is running in one of its groups',
+  })
   @HttpCode(204)
   @RateLimit()
   @Delete(':id')
   async delete(
     @CurrentUser() user: AuthUser,
     @Param('id', ParseUUIDPipe) id: string,
+    @Body() { confirmName }: ConfirmNameDto,
   ): Promise<void> {
-    await findProjectForAdmin(id, user.id);
+    const project = await findProjectForAdmin(id, user.id, {
+      includeArchived: true,
+    });
+    if (!confirmsName(project.name, confirmName)) {
+      throw new BadRequestException('confirmName must be the exact name');
+    }
+    const jobs = await cipseqPrisma.envelopeJob.findMany({
+      where: { group: { projectId: id }, status: 'RUNNING' },
+      select: { status: true, lastActiveAt: true },
+    });
+    if (jobs.some(isEnvelopeJobRunning)) {
+      throw new ConflictException(
+        'An envelope job is running in this project. Try again when it finishes',
+      );
+    }
 
     await cipseqPrisma.$transaction([
-      cipseqPrisma.project.update({
-        where: { id },
-        data: { deletedAt: new Date() },
+      ...projectDeletionWrites(project),
+      auditEvent(user.id, 'project.deleted', id, {
+        name: project.name,
+        permanent: true,
       }),
-      auditEvent(user.id, 'project.deleted', id),
     ]);
   }
 
@@ -402,7 +507,7 @@ export class ProjectsController {
       targetUserId: userId,
     });
     const member = await cipseqPrisma.groupMember.findFirst({
-      where: { userId, group: { projectId: id, deletedAt: null } },
+      where: { userId, group: { projectId: id, archivedAt: null } },
       select: { userId: true },
     });
     if (!member) {
