@@ -257,6 +257,13 @@ export type EnumDeviceStatusFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumDeviceStatusFilter<$PrismaModel> | $Enums.DeviceStatus
 }
 
+export type EnumDeviceOsNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.DeviceOs | Prisma.EnumDeviceOsFieldRefInput<$PrismaModel> | null
+  in?: $Enums.DeviceOs[] | Prisma.ListEnumDeviceOsFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.DeviceOs[] | Prisma.ListEnumDeviceOsFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumDeviceOsNullableFilter<$PrismaModel> | $Enums.DeviceOs | null
+}
+
 export type EnumDeviceStatusWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.DeviceStatus | Prisma.EnumDeviceStatusFieldRefInput<$PrismaModel>
   in?: $Enums.DeviceStatus[] | Prisma.ListEnumDeviceStatusFieldRefInput<$PrismaModel>
@@ -265,6 +272,16 @@ export type EnumDeviceStatusWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumDeviceStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumDeviceStatusFilter<$PrismaModel>
+}
+
+export type EnumDeviceOsNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.DeviceOs | Prisma.EnumDeviceOsFieldRefInput<$PrismaModel> | null
+  in?: $Enums.DeviceOs[] | Prisma.ListEnumDeviceOsFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.DeviceOs[] | Prisma.ListEnumDeviceOsFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumDeviceOsNullableWithAggregatesFilter<$PrismaModel> | $Enums.DeviceOs | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumDeviceOsNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumDeviceOsNullableFilter<$PrismaModel>
 }
 
 export type EnumDeviceCertificateOperationFilter<$PrismaModel = never> = {
@@ -830,6 +847,13 @@ export type NestedEnumDeviceStatusFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumDeviceStatusFilter<$PrismaModel> | $Enums.DeviceStatus
 }
 
+export type NestedEnumDeviceOsNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.DeviceOs | Prisma.EnumDeviceOsFieldRefInput<$PrismaModel> | null
+  in?: $Enums.DeviceOs[] | Prisma.ListEnumDeviceOsFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.DeviceOs[] | Prisma.ListEnumDeviceOsFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumDeviceOsNullableFilter<$PrismaModel> | $Enums.DeviceOs | null
+}
+
 export type NestedEnumDeviceStatusWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.DeviceStatus | Prisma.EnumDeviceStatusFieldRefInput<$PrismaModel>
   in?: $Enums.DeviceStatus[] | Prisma.ListEnumDeviceStatusFieldRefInput<$PrismaModel>
@@ -838,6 +862,16 @@ export type NestedEnumDeviceStatusWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumDeviceStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumDeviceStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumDeviceOsNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.DeviceOs | Prisma.EnumDeviceOsFieldRefInput<$PrismaModel> | null
+  in?: $Enums.DeviceOs[] | Prisma.ListEnumDeviceOsFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.DeviceOs[] | Prisma.ListEnumDeviceOsFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumDeviceOsNullableWithAggregatesFilter<$PrismaModel> | $Enums.DeviceOs | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumDeviceOsNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumDeviceOsNullableFilter<$PrismaModel>
 }
 
 export type NestedEnumDeviceCertificateOperationFilter<$PrismaModel = never> = {

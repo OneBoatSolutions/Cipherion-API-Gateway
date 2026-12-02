@@ -54,7 +54,7 @@ function pendingInProject(projectId: string, deviceId: string) {
   return {
     deviceId,
     status: 'PENDING_APPROVAL',
-    group: { projectId, deletedAt: null },
+    group: { projectId, archivedAt: null },
   } as const;
 }
 

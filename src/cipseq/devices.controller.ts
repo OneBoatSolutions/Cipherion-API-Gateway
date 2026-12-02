@@ -2,6 +2,7 @@ import {
   Body,
   ConflictException,
   Controller,
+  Delete,
   HttpCode,
   NotFoundException,
   Param,
@@ -32,17 +33,25 @@ import {
   OPEN_DEVICE_STATUSES,
   RegisterDeviceDto,
 } from './devices.dto.js';
+import { deviceDeletionWrites } from './deletions.js';
+import { lockDevice } from './device-lock.js';
 import { deviceEverywhereWrites } from './revocations.js';
 import { RateLimit } from '../lib/rate-limit.guard.js';
 
-async function findOwnActiveDevice(deviceId: string, userId: string) {
+// A deleted device answers 404, like one that never existed.
+async function findOwnDevice(deviceId: string, userId: string) {
   const device = await cipseqPrisma.device.findFirst({
-    where: { id: deviceId, userId },
+    where: { id: deviceId, userId, deletedAt: null },
     select: DEVICE_FIELDS,
   });
   if (!device) {
     throw new NotFoundException();
   }
+  return device;
+}
+
+async function findOwnActiveDevice(deviceId: string, userId: string) {
+  const device = await findOwnDevice(deviceId, userId);
   if (device.status !== 'ACTIVE') {
     throw new ConflictException('This device was revoked');
   }
@@ -103,7 +112,7 @@ export class DevicesController {
       where: {
         groupId,
         userId: user.id,
-        group: { deletedAt: null, project: { deletedAt: null } },
+        group: { archivedAt: null, project: { archivedAt: null } },
       },
       select: { group: { select: { projectId: true } } },
     });
@@ -194,6 +203,32 @@ export class DevicesController {
       cipseqPrisma.$transaction([
         ...deviceEverywhereWrites(user.id, deviceId),
         auditEvent(user.id, 'device.revoked', null, { deviceId }),
+      ]),
+    );
+  }
+
+  // Revokes it everywhere if it isn't already, then removes everything but what
+  // the operation records and the audit trail need (src/cipseq/deletions.ts). The
+  // id can't be registered again.
+  @ApiOperation({ summary: 'Delete your own device, permanently' })
+  @ApiNoContentResponse({ description: 'Deleted' })
+  @ApiNotFoundResponse({ description: 'Not your device, or already deleted' })
+  @HttpCode(204)
+  @RateLimit()
+  @Delete(':deviceId')
+  async delete(
+    @CurrentUser() user: AuthUser,
+    @Param('deviceId') deviceId: string,
+  ): Promise<void> {
+    const device = await findOwnDevice(deviceId, user.id);
+
+    await whileStatusCurrent(() =>
+      cipseqPrisma.$transaction([
+        ...(device.status === 'ACTIVE'
+          ? deviceEverywhereWrites(user.id, deviceId)
+          : [lockDevice(cipseqPrisma, deviceId)]),
+        ...deviceDeletionWrites(deviceId),
+        auditEvent(user.id, 'device.deleted', null, { deviceId }),
       ]),
     );
   }

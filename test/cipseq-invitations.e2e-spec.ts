@@ -429,12 +429,12 @@ describe('CipSeq invitations (e2e)', () => {
     ).toEqual([]);
   });
 
-  it('hides and refuses an invitation to a deleted group', async () => {
+  it('hides and refuses an invitation to an archived group', async () => {
     const { url } = await setUp();
     const invitation = await invite(url, admin, invitee);
 
-    const deleted = await call(admin, 'DELETE', url);
-    expect(deleted.statusCode).toBe(204);
+    const archived = await call(admin, 'POST', `${url}/archive`);
+    expect(archived.statusCode).toBe(204);
 
     expect(await inviteeNotification(invitation.id)).toBeUndefined();
     const accepted = await call(

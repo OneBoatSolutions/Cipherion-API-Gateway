@@ -23,7 +23,12 @@ model Project {
   adminUserId String
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
-  // Soft delete: the wrapped keys stay, because removing them can't be undone.
+  // Not live: archived, or deleted (deleting also sets it). Archiving keeps the
+  // keys, so un-archiving brings everything back.
+  archivedAt  DateTime?
+  // Permanently deleted: the keys, groups' keys, envelopes, members and
+  // invitations are gone. The row stays, with its name, because
+  // envelopeDelivery and the audit trail refer to it.
   deletedAt   DateTime?
 
   keys        ProjectKeys?
@@ -31,7 +36,8 @@ model Project {
   groups      Group[]
   deliveries  EnvelopeDelivery[]
 
-  // The master metrics count deletions per period.
+  // The master metrics count archives and deletions per period.
+  @@index([archivedAt])
   @@index([deletedAt])
   @@map("project")
 }
@@ -85,7 +91,12 @@ model Group {
   description String
   createdAt   DateTime  @default(now())
   updatedAt   DateTime  @updatedAt
-  // Soft delete: the wrapped keys stay, because removing them can't be undone.
+  // Not live: archived, or deleted (deleting also sets it). Archiving keeps the
+  // keys, so un-archiving brings everything back.
+  archivedAt  DateTime?
+  // Permanently deleted: the keys, envelopes, members and invitations are gone.
+  // The row stays, with its name, because envelopeDelivery and the audit trail
+  // refer to it.
   deletedAt   DateTime?
 
   project     Project            @relation(fields: [projectId], references: [id])
@@ -99,6 +110,7 @@ model Group {
   deliveries  EnvelopeDelivery[]
 
   @@index([projectId])
+  @@index([archivedAt])
   @@index([deletedAt])
   @@map("group")
 }
@@ -184,6 +196,16 @@ enum DeviceStatus {
   REVOKED
 }
 
+// The device's operating system, as the device reports it at registration.
+enum DeviceOs {
+  WINDOWS
+  MACOS
+  LINUX
+  ANDROID
+  IOS
+  OTHER
+}
+
 // A device is registered once and can be in groups of many projects. REVOKED is
 // the device's user revoking it everywhere, and its id can't be used again.
 model Device {
@@ -196,6 +218,14 @@ model Device {
   publicKey     String
   status        DeviceStatus @default(ACTIVE)
   revokedAt     DateTime?
+  // Deleted by its owner: revoked everywhere, its envelopes, approvals and
+  // certificate attempts gone, and hidden from lists. The row and its
+  // certificates stay for envelopeDelivery and the audit trail, and the id can't
+  // be registered again.
+  deletedAt     DateTime?
+  // Null for a device registered before this field, or by an engine that
+  // doesn't send it.
+  os            DeviceOs?
   createdAt     DateTime     @default(now())
   // The last version the engine reported (X-Cipseq-Engine-Version on an envelope
   // fetch). Written only when it changes. Null until a new engine reports one.

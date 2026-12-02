@@ -31,6 +31,7 @@ export type GroupMinAggregateOutputType = {
   description: string | null
   createdAt: Date | null
   updatedAt: Date | null
+  archivedAt: Date | null
   deletedAt: Date | null
 }
 
@@ -41,6 +42,7 @@ export type GroupMaxAggregateOutputType = {
   description: string | null
   createdAt: Date | null
   updatedAt: Date | null
+  archivedAt: Date | null
   deletedAt: Date | null
 }
 
@@ -51,6 +53,7 @@ export type GroupCountAggregateOutputType = {
   description: number
   createdAt: number
   updatedAt: number
+  archivedAt: number
   deletedAt: number
   _all: number
 }
@@ -63,6 +66,7 @@ export type GroupMinAggregateInputType = {
   description?: true
   createdAt?: true
   updatedAt?: true
+  archivedAt?: true
   deletedAt?: true
 }
 
@@ -73,6 +77,7 @@ export type GroupMaxAggregateInputType = {
   description?: true
   createdAt?: true
   updatedAt?: true
+  archivedAt?: true
   deletedAt?: true
 }
 
@@ -83,6 +88,7 @@ export type GroupCountAggregateInputType = {
   description?: true
   createdAt?: true
   updatedAt?: true
+  archivedAt?: true
   deletedAt?: true
   _all?: true
 }
@@ -166,6 +172,7 @@ export type GroupGroupByOutputType = {
   description: string
   createdAt: Date
   updatedAt: Date
+  archivedAt: Date | null
   deletedAt: Date | null
   _count: GroupCountAggregateOutputType | null
   _min: GroupMinAggregateOutputType | null
@@ -197,6 +204,7 @@ export type GroupWhereInput = {
   description?: Prisma.StringFilter<"Group"> | string
   createdAt?: Prisma.DateTimeFilter<"Group"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Group"> | Date | string
+  archivedAt?: Prisma.DateTimeNullableFilter<"Group"> | Date | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"Group"> | Date | string | null
   project?: Prisma.XOR<Prisma.ProjectScalarRelationFilter, Prisma.ProjectWhereInput>
   keys?: Prisma.XOR<Prisma.GroupKeysNullableScalarRelationFilter, Prisma.GroupKeysWhereInput> | null
@@ -216,6 +224,7 @@ export type GroupOrderByWithRelationInput = {
   description?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   project?: Prisma.ProjectOrderByWithRelationInput
   keys?: Prisma.GroupKeysOrderByWithRelationInput
@@ -238,6 +247,7 @@ export type GroupWhereUniqueInput = Prisma.AtLeast<{
   description?: Prisma.StringFilter<"Group"> | string
   createdAt?: Prisma.DateTimeFilter<"Group"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Group"> | Date | string
+  archivedAt?: Prisma.DateTimeNullableFilter<"Group"> | Date | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"Group"> | Date | string | null
   project?: Prisma.XOR<Prisma.ProjectScalarRelationFilter, Prisma.ProjectWhereInput>
   keys?: Prisma.XOR<Prisma.GroupKeysNullableScalarRelationFilter, Prisma.GroupKeysWhereInput> | null
@@ -257,6 +267,7 @@ export type GroupOrderByWithAggregationInput = {
   description?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.GroupCountOrderByAggregateInput
   _max?: Prisma.GroupMaxOrderByAggregateInput
@@ -273,6 +284,7 @@ export type GroupScalarWhereWithAggregatesInput = {
   description?: Prisma.StringWithAggregatesFilter<"Group"> | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Group"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Group"> | Date | string
+  archivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Group"> | Date | string | null
   deletedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Group"> | Date | string | null
 }
 
@@ -282,6 +294,7 @@ export type GroupCreateInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   project: Prisma.ProjectCreateNestedOneWithoutGroupsInput
   keys?: Prisma.GroupKeysCreateNestedOneWithoutGroupInput
@@ -301,6 +314,7 @@ export type GroupUncheckedCreateInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.GroupKeysUncheckedCreateNestedOneWithoutGroupInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedCreateNestedManyWithoutGroupInput
@@ -318,6 +332,7 @@ export type GroupUpdateInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   project?: Prisma.ProjectUpdateOneRequiredWithoutGroupsNestedInput
   keys?: Prisma.GroupKeysUpdateOneWithoutGroupNestedInput
@@ -337,6 +352,7 @@ export type GroupUncheckedUpdateInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.GroupKeysUncheckedUpdateOneWithoutGroupNestedInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedUpdateManyWithoutGroupNestedInput
@@ -355,6 +371,7 @@ export type GroupCreateManyInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
 }
 
@@ -364,6 +381,7 @@ export type GroupUpdateManyMutationInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
@@ -374,6 +392,7 @@ export type GroupUncheckedUpdateManyInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
@@ -394,6 +413,7 @@ export type GroupCountOrderByAggregateInput = {
   description?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
 }
 
@@ -404,6 +424,7 @@ export type GroupMaxOrderByAggregateInput = {
   description?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
 }
 
@@ -414,6 +435,7 @@ export type GroupMinOrderByAggregateInput = {
   description?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
 }
 
@@ -582,6 +604,7 @@ export type GroupCreateWithoutProjectInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.GroupKeysCreateNestedOneWithoutGroupInput
   keyVersions?: Prisma.GroupKeyVersionCreateNestedManyWithoutGroupInput
@@ -599,6 +622,7 @@ export type GroupUncheckedCreateWithoutProjectInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.GroupKeysUncheckedCreateNestedOneWithoutGroupInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedCreateNestedManyWithoutGroupInput
@@ -646,6 +670,7 @@ export type GroupScalarWhereInput = {
   description?: Prisma.StringFilter<"Group"> | string
   createdAt?: Prisma.DateTimeFilter<"Group"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Group"> | Date | string
+  archivedAt?: Prisma.DateTimeNullableFilter<"Group"> | Date | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"Group"> | Date | string | null
 }
 
@@ -655,6 +680,7 @@ export type GroupCreateWithoutKeysInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   project: Prisma.ProjectCreateNestedOneWithoutGroupsInput
   keyVersions?: Prisma.GroupKeyVersionCreateNestedManyWithoutGroupInput
@@ -673,6 +699,7 @@ export type GroupUncheckedCreateWithoutKeysInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keyVersions?: Prisma.GroupKeyVersionUncheckedCreateNestedManyWithoutGroupInput
   members?: Prisma.GroupMemberUncheckedCreateNestedManyWithoutGroupInput
@@ -705,6 +732,7 @@ export type GroupUpdateWithoutKeysInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   project?: Prisma.ProjectUpdateOneRequiredWithoutGroupsNestedInput
   keyVersions?: Prisma.GroupKeyVersionUpdateManyWithoutGroupNestedInput
@@ -723,6 +751,7 @@ export type GroupUncheckedUpdateWithoutKeysInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keyVersions?: Prisma.GroupKeyVersionUncheckedUpdateManyWithoutGroupNestedInput
   members?: Prisma.GroupMemberUncheckedUpdateManyWithoutGroupNestedInput
@@ -739,6 +768,7 @@ export type GroupCreateWithoutKeyVersionsInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   project: Prisma.ProjectCreateNestedOneWithoutGroupsInput
   keys?: Prisma.GroupKeysCreateNestedOneWithoutGroupInput
@@ -757,6 +787,7 @@ export type GroupUncheckedCreateWithoutKeyVersionsInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.GroupKeysUncheckedCreateNestedOneWithoutGroupInput
   members?: Prisma.GroupMemberUncheckedCreateNestedManyWithoutGroupInput
@@ -789,6 +820,7 @@ export type GroupUpdateWithoutKeyVersionsInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   project?: Prisma.ProjectUpdateOneRequiredWithoutGroupsNestedInput
   keys?: Prisma.GroupKeysUpdateOneWithoutGroupNestedInput
@@ -807,6 +839,7 @@ export type GroupUncheckedUpdateWithoutKeyVersionsInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.GroupKeysUncheckedUpdateOneWithoutGroupNestedInput
   members?: Prisma.GroupMemberUncheckedUpdateManyWithoutGroupNestedInput
@@ -823,6 +856,7 @@ export type GroupCreateWithoutMembersInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   project: Prisma.ProjectCreateNestedOneWithoutGroupsInput
   keys?: Prisma.GroupKeysCreateNestedOneWithoutGroupInput
@@ -841,6 +875,7 @@ export type GroupUncheckedCreateWithoutMembersInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.GroupKeysUncheckedCreateNestedOneWithoutGroupInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedCreateNestedManyWithoutGroupInput
@@ -873,6 +908,7 @@ export type GroupUpdateWithoutMembersInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   project?: Prisma.ProjectUpdateOneRequiredWithoutGroupsNestedInput
   keys?: Prisma.GroupKeysUpdateOneWithoutGroupNestedInput
@@ -891,6 +927,7 @@ export type GroupUncheckedUpdateWithoutMembersInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.GroupKeysUncheckedUpdateOneWithoutGroupNestedInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedUpdateManyWithoutGroupNestedInput
@@ -907,6 +944,7 @@ export type GroupCreateWithoutInvitationsInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   project: Prisma.ProjectCreateNestedOneWithoutGroupsInput
   keys?: Prisma.GroupKeysCreateNestedOneWithoutGroupInput
@@ -925,6 +963,7 @@ export type GroupUncheckedCreateWithoutInvitationsInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.GroupKeysUncheckedCreateNestedOneWithoutGroupInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedCreateNestedManyWithoutGroupInput
@@ -957,6 +996,7 @@ export type GroupUpdateWithoutInvitationsInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   project?: Prisma.ProjectUpdateOneRequiredWithoutGroupsNestedInput
   keys?: Prisma.GroupKeysUpdateOneWithoutGroupNestedInput
@@ -975,6 +1015,7 @@ export type GroupUncheckedUpdateWithoutInvitationsInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.GroupKeysUncheckedUpdateOneWithoutGroupNestedInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedUpdateManyWithoutGroupNestedInput
@@ -991,6 +1032,7 @@ export type GroupCreateWithoutDevicesInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   project: Prisma.ProjectCreateNestedOneWithoutGroupsInput
   keys?: Prisma.GroupKeysCreateNestedOneWithoutGroupInput
@@ -1009,6 +1051,7 @@ export type GroupUncheckedCreateWithoutDevicesInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.GroupKeysUncheckedCreateNestedOneWithoutGroupInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedCreateNestedManyWithoutGroupInput
@@ -1041,6 +1084,7 @@ export type GroupUpdateWithoutDevicesInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   project?: Prisma.ProjectUpdateOneRequiredWithoutGroupsNestedInput
   keys?: Prisma.GroupKeysUpdateOneWithoutGroupNestedInput
@@ -1059,6 +1103,7 @@ export type GroupUncheckedUpdateWithoutDevicesInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.GroupKeysUncheckedUpdateOneWithoutGroupNestedInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedUpdateManyWithoutGroupNestedInput
@@ -1075,6 +1120,7 @@ export type GroupCreateWithoutEnvelopesInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   project: Prisma.ProjectCreateNestedOneWithoutGroupsInput
   keys?: Prisma.GroupKeysCreateNestedOneWithoutGroupInput
@@ -1093,6 +1139,7 @@ export type GroupUncheckedCreateWithoutEnvelopesInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.GroupKeysUncheckedCreateNestedOneWithoutGroupInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedCreateNestedManyWithoutGroupInput
@@ -1125,6 +1172,7 @@ export type GroupUpdateWithoutEnvelopesInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   project?: Prisma.ProjectUpdateOneRequiredWithoutGroupsNestedInput
   keys?: Prisma.GroupKeysUpdateOneWithoutGroupNestedInput
@@ -1143,6 +1191,7 @@ export type GroupUncheckedUpdateWithoutEnvelopesInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.GroupKeysUncheckedUpdateOneWithoutGroupNestedInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedUpdateManyWithoutGroupNestedInput
@@ -1159,6 +1208,7 @@ export type GroupCreateWithoutEnvelopeJobInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   project: Prisma.ProjectCreateNestedOneWithoutGroupsInput
   keys?: Prisma.GroupKeysCreateNestedOneWithoutGroupInput
@@ -1177,6 +1227,7 @@ export type GroupUncheckedCreateWithoutEnvelopeJobInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.GroupKeysUncheckedCreateNestedOneWithoutGroupInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedCreateNestedManyWithoutGroupInput
@@ -1209,6 +1260,7 @@ export type GroupUpdateWithoutEnvelopeJobInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   project?: Prisma.ProjectUpdateOneRequiredWithoutGroupsNestedInput
   keys?: Prisma.GroupKeysUpdateOneWithoutGroupNestedInput
@@ -1227,6 +1279,7 @@ export type GroupUncheckedUpdateWithoutEnvelopeJobInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.GroupKeysUncheckedUpdateOneWithoutGroupNestedInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedUpdateManyWithoutGroupNestedInput
@@ -1243,6 +1296,7 @@ export type GroupCreateWithoutDeliveriesInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   project: Prisma.ProjectCreateNestedOneWithoutGroupsInput
   keys?: Prisma.GroupKeysCreateNestedOneWithoutGroupInput
@@ -1261,6 +1315,7 @@ export type GroupUncheckedCreateWithoutDeliveriesInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.GroupKeysUncheckedCreateNestedOneWithoutGroupInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedCreateNestedManyWithoutGroupInput
@@ -1293,6 +1348,7 @@ export type GroupUpdateWithoutDeliveriesInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   project?: Prisma.ProjectUpdateOneRequiredWithoutGroupsNestedInput
   keys?: Prisma.GroupKeysUpdateOneWithoutGroupNestedInput
@@ -1311,6 +1367,7 @@ export type GroupUncheckedUpdateWithoutDeliveriesInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.GroupKeysUncheckedUpdateOneWithoutGroupNestedInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedUpdateManyWithoutGroupNestedInput
@@ -1327,6 +1384,7 @@ export type GroupCreateManyProjectInput = {
   description: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
 }
 
@@ -1336,6 +1394,7 @@ export type GroupUpdateWithoutProjectInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.GroupKeysUpdateOneWithoutGroupNestedInput
   keyVersions?: Prisma.GroupKeyVersionUpdateManyWithoutGroupNestedInput
@@ -1353,6 +1412,7 @@ export type GroupUncheckedUpdateWithoutProjectInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.GroupKeysUncheckedUpdateOneWithoutGroupNestedInput
   keyVersions?: Prisma.GroupKeyVersionUncheckedUpdateManyWithoutGroupNestedInput
@@ -1370,6 +1430,7 @@ export type GroupUncheckedUpdateManyWithoutProjectInput = {
   description?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
@@ -1456,6 +1517,7 @@ export type GroupSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   description?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  archivedAt?: boolean
   deletedAt?: boolean
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
   keys?: boolean | Prisma.Group$keysArgs<ExtArgs>
@@ -1476,6 +1538,7 @@ export type GroupSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   description?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  archivedAt?: boolean
   deletedAt?: boolean
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["group"]>
@@ -1487,6 +1550,7 @@ export type GroupSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Extensi
   description?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  archivedAt?: boolean
   deletedAt?: boolean
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["group"]>
@@ -1498,10 +1562,11 @@ export type GroupSelectScalar = {
   description?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  archivedAt?: boolean
   deletedAt?: boolean
 }
 
-export type GroupOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "projectId" | "name" | "description" | "createdAt" | "updatedAt" | "deletedAt", ExtArgs["result"]["group"]>
+export type GroupOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "projectId" | "name" | "description" | "createdAt" | "updatedAt" | "archivedAt" | "deletedAt", ExtArgs["result"]["group"]>
 export type GroupInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   project?: boolean | Prisma.ProjectDefaultArgs<ExtArgs>
   keys?: boolean | Prisma.Group$keysArgs<ExtArgs>
@@ -1541,6 +1606,7 @@ export type $GroupPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     description: string
     createdAt: Date
     updatedAt: Date
+    archivedAt: Date | null
     deletedAt: Date | null
   }, ExtArgs["result"]["group"]>
   composites: {}
@@ -1980,6 +2046,7 @@ export interface GroupFieldRefs {
   readonly description: Prisma.FieldRef<"Group", 'String'>
   readonly createdAt: Prisma.FieldRef<"Group", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Group", 'DateTime'>
+  readonly archivedAt: Prisma.FieldRef<"Group", 'DateTime'>
   readonly deletedAt: Prisma.FieldRef<"Group", 'DateTime'>
 }
     

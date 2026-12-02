@@ -127,7 +127,7 @@ describe('plan limits', () => {
       mocks.project.count.mockResolvedValue(0);
       await expect(assertProjectAllowed(user)).resolves.toBeUndefined();
       expect(mocks.project.count).toHaveBeenCalledWith({
-        where: { adminUserId: user.id, deletedAt: null },
+        where: { adminUserId: user.id, archivedAt: null },
       });
     });
 
@@ -168,7 +168,7 @@ describe('plan limits', () => {
       const body = await refusal(assertGroupAllowed(project));
       expect(body).toMatchObject({ limit: 'groupsPerProject', max: 2 });
       expect(mocks.group.count).toHaveBeenCalledWith({
-        where: { projectId: project.id, deletedAt: null },
+        where: { projectId: project.id, archivedAt: null },
       });
     });
 

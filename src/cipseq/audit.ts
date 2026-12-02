@@ -5,10 +5,17 @@ export type AuditAction =
   | 'project.initialized'
   | 'project.key_rotated'
   | 'project.updated'
+  | 'project.archived'
+  | 'project.unarchived'
+  // Before archiving existed, this meant what project.archived means now. Rows
+  // written since carry { permanent: true }.
   | 'project.deleted'
   | 'project.member_revoked'
   | 'group.created'
   | 'group.updated'
+  | 'group.archived'
+  | 'group.unarchived'
+  // As with project.deleted, { permanent: true } marks a permanent delete.
   | 'group.deleted'
   | 'group.key_rotated'
   | 'group.member_role_changed'
@@ -24,6 +31,7 @@ export type AuditAction =
   | 'device.approved'
   | 'device.rejected'
   | 'device.revoked'
+  | 'device.deleted'
   | 'device.envelopes_created'
   | 'device.envelope_job_dismissed'
   | 'device.envelope_delivered'
@@ -40,11 +48,17 @@ export type AuditAction =
   // master metrics count it; the delete-account work must write it.
   | 'account.deleted';
 
+// Project and group events carry the name as it was at that moment, so the audit
+// trail alone says what was created, renamed, archived or deleted, even after
+// a permanent delete.
+type NamedEvent = { name: string; changed?: string[]; permanent?: true };
+
 type AuditMetadata =
+  | NamedEvent
+  | ({ groupId: string } & NamedEvent)
   | { groupId: string; invitationId: string }
   | { changed: string[] }
   | { fromVersion: number; toVersion: number }
-  | { groupId: string; changed?: string[] }
   | { groupId: string; fromVersion: number; toVersion: number }
   | { groupId: string; targetUserId: string; role?: string }
   | { targetUserId: string }
@@ -70,7 +84,8 @@ type AuditMetadata =
     };
 
 // Runs inside the transaction of the change it records, so the two commit
-// together. Metadata must never hold passphrases or key material. A device isn't
+// together. Metadata must never hold passphrases or key material. Names are
+// allowed: they're what a lawful request about a deleted project asks for. A device isn't
 // tied to one project, so its own events have no project id. Inside an interactive
 // transaction, pass its client: the global one would commit on its own, even if
 // the transaction rolled back.

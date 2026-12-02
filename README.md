@@ -623,10 +623,12 @@ Routes under `/api/v1/cipseq/projects`. They need the session cookie. The KMS do
 | `GET` | `/` | Signed-in user | The caller's projects, newest first. |
 | `GET` | `/:id` | Member | One project. |
 | `PATCH` | `/:id` | Admin | Updates only the fields sent: `name` and `description`. |
-| `DELETE` | `/:id` | Admin | Soft delete, answering `204`: the API stops serving the project, but its rows and wrapped keys stay in the database. |
+| `POST` | `/:id/archive` | Admin | Archives it, answering `204`. Everything stays, but members lose access and engines get no envelopes until it's un-archived. `409` if it's already archived. |
+| `POST` | `/:id/unarchive` | Admin | Brings it back as it was, answering `204`. Checks the free plan again (`403` `PLAN_LIMIT_REACHED`), because archived projects don't count. `409` if it isn't archived. |
+| `DELETE` | `/:id` | Admin | **Permanent**, answering `204`. Needs `{ "confirmName": "<exact current name>" }` (`400` otherwise). Destroys the wrapped keys of the project and all its groups, so nothing encrypted in it can be decrypted again; works on live and archived projects. `409` while an envelope job is running in one of its groups. |
 | `POST` | `/:id/members/:userId/revoke` | Admin | Removes someone from every group in the project and soft deletes all their envelopes there, answering `204`. No passphrase or key change. |
 
-Every project response has this shape. `role` is the caller's role, and `keyVersion` is `null` until the project is initialised:
+Every project response has this shape. `role` is the caller's role, `keyVersion` is `null` until the project is initialised, and `archivedAt` is `null` while it's live:
 
 ```json
 {
@@ -636,16 +638,20 @@ Every project response has this shape. `role` is the caller's role, and `keyVers
   "role": "ADMIN",
   "keyVersion": 1,
   "createdAt": "2026-11-04T06:36:46.000Z",
-  "updatedAt": "2026-11-04T06:36:46.000Z"
+  "updatedAt": "2026-11-04T06:36:46.000Z",
+  "archivedAt": null
 }
 ```
+
+- **Archived:** only the admin sees an archived project, in `GET /workspace` with `archivedAt` set, and only archive, un-archive and delete reach it; everyone else gets `404`. Its groups, members, devices and keys are untouched, so un-archiving brings everything back. A job that was creating envelopes stops; resume it after un-archiving.
+- **Deleted:** keys, envelopes, members, invitations, device approvals and envelope jobs are removed (`src/cipseq/deletions.ts`). The `project` and `group` rows stay, with their names and `deletedAt`, because the operation records (`envelopeDelivery`) and the audit trail refer to them. A deleted project is never served again, not even to its admin.
 
 - **Access:** a project has no direct members, only members of its groups. Someone in none of its live groups gets `404`, the same as for a project that doesn't exist. A group member who isn't the admin gets `403` on admin routes.
 - **Passphrase:** it goes to the KMS and is never stored, logged or audited. The admin can change it, but a lost passphrase can't be recovered.
 - **Rotation:** the KMS re-wraps the project encryption key under the new passphrase and a new salt. The key itself and the root key don't change, so anything wrapped under it stays valid. Old wrapped keys aren't kept: `projectKeyVersion` records only each version and its date.
 - **Attempt limit:** 5 wrong passphrases per project in 15 minutes, then `429`, even for the correct passphrase, until the window ends. Project rotation and the group and device endpoints that take a passphrase share this limit. Attempts are counted in Redis, so those routes answer `503` while Redis is unreachable. A successful call resets the count, and a KMS failure doesn't use up an attempt.
 - **KMS failures:** `503` when the KMS is unreachable or slower than 2 seconds. Other failures follow the `kmsCall()` mapping, usually `502`. Nothing is written, so the client can try again.
-- **Audit:** each successful write records an event in the same transaction: `project.created`, `project.initialized`, `project.key_rotated`, `project.updated` or `project.deleted`.
+- **Audit:** each successful write records an event in the same transaction: `project.created`, `project.initialized`, `project.key_rotated`, `project.updated`, `project.archived`, `project.unarchived` or `project.deleted`. All but `project.initialized` and `project.key_rotated` carry the project's `name` at that moment, so the audit trail alone says what a deleted project was called. A `project.deleted` row written before archiving existed meant an archive; since then they carry `permanent: true`.
 
 ## CipSeq groups
 
@@ -655,7 +661,9 @@ Routes under `/api/v1/cipseq/projects/:projectId/groups`. They need the session 
 | --- | --- | --- |
 | `POST` | `/` | Creates a group from `name` (1–100 characters), `description` (1–500 characters) and the project's `passphrase`, at GDEK version 1. The project admin becomes a group admin. Answers `201`, or `409` if the project isn't initialised. |
 | `PATCH` | `/:groupId` | Updates only the fields sent: `name` and `description`. |
-| `DELETE` | `/:groupId` | Soft delete, answering `204`: the API stops serving the group, but its rows and wrapped keys stay in the database. |
+| `POST` | `/:groupId/archive` | Archives it, answering `204`: members lose access and engines get no envelopes, but everything stays. `409` if already archived. |
+| `POST` | `/:groupId/unarchive` | Brings it back, answering `204`. Checks the free plan again. `409` if it isn't archived, or while its project is archived (un-archive the project first). |
+| `DELETE` | `/:groupId` | **Permanent**, answering `204`. Needs `{ "confirmName": "<exact current name>" }` (`400` otherwise). Destroys the group's wrapped keys, envelopes, members, invitations and device approvals; the row stays with its name for the operation records and audit trail. Works on live and archived groups. `409` while its envelope job is running. |
 | `POST` | `/:groupId/rotate` | Replaces the group's keys using the `passphrase`, and moves to the next GDEK version. Answers `200` straight away with `envelopesToCreate` added, and a background job creates the envelopes. A group can rotate once in 48 hours, then `409` with `rotationAllowedAt`. |
 | `PATCH` | `/:groupId/members/:userId` | Sets `role` to `ACTING_ADMIN` or `MEMBER`. A group has at most one acting admin, so a second answers `409` until the first is changed back. |
 | `POST` | `/:groupId/members/:userId/revoke` | The project admin or the group's acting admin removes the member and soft deletes their devices' envelopes for this group. No passphrase, KMS call or key change. |
@@ -671,9 +679,12 @@ Create, update, rotate and revoke answer with the group, and the role change ans
   "role": "ADMIN",
   "gdekVersion": 2,
   "createdAt": "2026-11-05T06:36:46.000Z",
-  "updatedAt": "2026-11-05T06:36:46.000Z"
+  "updatedAt": "2026-11-05T06:36:46.000Z",
+  "archivedAt": null
 }
 ```
+
+- **Archived groups:** only the project admin sees them (in `GET /workspace`, with `archivedAt` set). They raise no notifications, and their open invitations and device approvals aren't listed until they're un-archived.
 
 - **Access:** someone outside the project gets `404`. Any other project member gets `403` on project admin routes, including an acting admin. The project admin can't be demoted or revoked (`400`), and an acting admin can't revoke themselves (`400`).
 - **Roles are per group:** someone who is an acting admin of another group is a plain member here, and revoking them here leaves their role there unchanged.
@@ -682,7 +693,7 @@ Create, update, rotate and revoke answer with the group, and the role change ans
 - **What revoking protects:** the engine asks for the envelope on every operation and clears it straight away, so a normal engine is cut off at its next request. A modified engine could keep a copy, which opens anything encrypted with that GDEK until the project admin next rotates.
 - **Concurrent changes:** `409` if another rotation got there first.
 - **Errors and passphrases:** a wrong passphrase answers `403`, and the attempt limit and KMS failures work as for projects. The passphrase is never stored, logged or audited.
-- **Audit:** `group.created`, `group.updated`, `group.deleted`, `group.key_rotated`, `group.member_role_changed` and `group.member_revoked`, each in the same transaction as the change.
+- **Audit:** `group.created`, `group.updated`, `group.archived`, `group.unarchived`, `group.deleted`, `group.key_rotated`, `group.member_role_changed` and `group.member_revoked`, each in the same transaction as the change. Create, update, archive, un-archive and delete carry the group's `name` at that moment.
 
 ## CipSeq invitations
 
@@ -722,6 +733,7 @@ The device's user, under `/api/v1/cipseq/devices`:
 | `POST` | `/` | Registers `deviceId` (`dvc_` plus 43 base64url characters), `publicKey` (decodes to 1568 bytes) and an optional `name`, answering `201`. Sends an approval request for each group the user is in; with none, it's just registered. Repeating it with the same user and key changes nothing. |
 | `POST` | `/:deviceId/groups/:groupId/request-approval` | Asks again for one group, after a rejection or revoke, if they're still a member. Never project-wide, because that would give access to every group at once. |
 | `POST` | `/:deviceId/revoke` | Revokes it and its certificates everywhere, answering `204`. Permanent: the id can't be used again. |
+| `DELETE` | `/:deviceId` | Revokes it everywhere if it isn't already, then removes its envelopes, group approvals, certificate attempts and certificate notices, and hides it from `GET /workspace`, answering `204`. The device row and its (revoked) certificates stay for the operation records and audit trail, and the id can't be registered again. `404` once deleted. Audited as `device.deleted`. |
 | `POST` | `/certificate-notices/:noticeId/dismiss` | Dismisses `DEVICE_CERTIFICATE_ISSUED`, answering `204`, also if there's nothing to dismiss. |
 
 The admins, under `/api/v1/cipseq/projects/:projectId`:
@@ -873,7 +885,7 @@ The monthly limits add `resetsAt`, the 1st of next month in UTC. `limit` is one 
   | `year` | The last 12 calendar months, including this one | 12 of 1 month |
 
   Every bucket is present, empty ones as `0`, oldest first. The current bucket is partial (today's later buckets are `0`). `end` is exclusive, and `totals` is the sum of `series`. `month` is 28 days here, not the 30 of the [usage charts](#cipseq-metrics), so its weeks are equal.
-- **Sources:** encryptions and decryptions from `envelopeDelivery`; accounts from the auth database's `user` table; projects, groups and devices from their `createdAt` and soft-delete `deletedAt` (so created counts include ones deleted since); revocations from audit rows (`group.member_revoked` and `project.member_revoked`; `device.revoked` from a group, a project or everywhere), one per revocation.
+- **Sources:** encryptions and decryptions from `envelopeDelivery`; accounts from the auth database's `user` table; projects, groups and devices from their `createdAt`, and permanent deletes from `deletedAt` (a deleted row stays, so created counts include ones deleted since); archives from `project.archived` and `group.archived` audit rows; revocations from audit rows (`group.member_revoked` and `project.member_revoked`; `device.revoked` from a group, a project or everywhere), one per revocation.
 - **Accounts deleted:** always `0` for now. Deleting an account isn't possible yet, and that work must write an `account.deleted` audit row.
 
 ## Protecting routes

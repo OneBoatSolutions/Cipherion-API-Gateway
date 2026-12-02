@@ -65,6 +65,7 @@ const projectRow = (id: string, adminUserId: string) => ({
   adminUserId,
   createdAt: date,
   updatedAt: date,
+  archivedAt: null as Date | null,
   keys: { currentKeyVersion: 2 },
 });
 
@@ -79,6 +80,7 @@ const groupRow = (
   description: 'Invoices and payroll',
   createdAt: date,
   updatedAt: date,
+  archivedAt: null as Date | null,
   keys: { currentGdekVersion: 3, updatedAt: date },
   members,
 });
@@ -129,7 +131,7 @@ describe('WorkspaceController', () => {
         where: {
           inviteeEmail: 'ada@cipherion.test',
           status: 'PENDING_ACCEPTANCE',
-          group: { deletedAt: null, project: { deletedAt: null } },
+          group: { archivedAt: null, project: { archivedAt: null } },
         },
       }),
     );
@@ -434,7 +436,7 @@ describe('WorkspaceController', () => {
     const { devices } = await controller.get(user);
 
     expect(mocks.device.findMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: user.id } }),
+      expect.objectContaining({ where: { userId: user.id, deletedAt: null } }),
     );
     expect(devices[0].groups).toEqual([
       {
@@ -615,24 +617,31 @@ describe('WorkspaceController', () => {
 
     await controller.get(user);
 
+    // Live projects they're part of, plus their own archived ones.
     expect(mocks.project.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
-          deletedAt: null,
           OR: [
-            { adminUserId: user.id },
             {
-              groups: {
-                some: {
-                  deletedAt: null,
-                  members: { some: { userId: user.id } },
+              archivedAt: null,
+              OR: [
+                { adminUserId: user.id },
+                {
+                  groups: {
+                    some: {
+                      archivedAt: null,
+                      members: { some: { userId: user.id } },
+                    },
+                  },
                 },
-              },
+              ],
             },
+            { adminUserId: user.id, deletedAt: null },
           ],
         },
       }),
     );
+    // A member sees only live groups; the admin sees archived ones too.
     expect(mocks.group.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
@@ -640,11 +649,42 @@ describe('WorkspaceController', () => {
           projectId: { in: ['admin-project', 'member-project'] },
           OR: [
             { projectId: { in: ['admin-project'] } },
-            { members: { some: { userId: user.id } } },
+            { archivedAt: null, members: { some: { userId: user.id } } },
           ],
         },
       }),
     );
+  });
+
+  it('shows archived items with archivedAt, and raises nothing from them', async () => {
+    mocks.project.findMany.mockResolvedValue([
+      { ...projectRow('archived-project', user.id), archivedAt: date },
+    ]);
+    mocks.group.findMany.mockResolvedValue([
+      {
+        ...groupRow('group-1', 'archived-project', []),
+        envelopeJob: {
+          kind: 'ROTATION',
+          gdekVersion: 1,
+          status: 'COMPLETED',
+          failureReason: null,
+          envelopeCount: 2,
+          startedAt: date,
+          lastActiveAt: date,
+          finishedAt: date,
+          dismissedAt: null,
+        },
+      },
+    ]);
+
+    const { projects, notifications } = await controller.get(user);
+
+    expect(projects[0].archivedAt).toEqual(date);
+    expect(projects[0].groups[0].id).toBe('group-1');
+    expect(notifications).toEqual([]);
+    // Open invitations and device approvals aren't loaded for archived groups.
+    expect(mocks.groupInvitation.findMany).toHaveBeenCalledTimes(1);
+    expect(mocks.groupDevice.findMany).not.toHaveBeenCalled();
   });
 
   it('nests groups and members, with names from the auth database', async () => {

@@ -17,6 +17,7 @@ interface Project {
   description: string;
   role: string;
   keyVersion: number | null;
+  archivedAt: string | null;
 }
 
 const PASSPHRASE = 'correct horse battery staple';
@@ -204,6 +205,7 @@ describe('CipSeq projects (e2e)', () => {
       headers,
     });
     expect(Object.keys(read.json<Project>()).sort()).toEqual([
+      'archivedAt',
       'createdAt',
       'description',
       'id',
@@ -212,36 +214,68 @@ describe('CipSeq projects (e2e)', () => {
       'role',
       'updatedAt',
     ]);
+    expect(read.json<Project>().archivedAt).toBeNull();
+
+    const get = () =>
+      app.inject({ method: 'GET', url: `${url}/${created.id}`, headers });
+    const post = (action: string) =>
+      app.inject({
+        method: 'POST',
+        url: `${url}/${created.id}/${action}`,
+        headers,
+      });
+
+    // Archiving hides it and keeps the keys; un-archiving brings it back.
+    expect((await post('archive')).statusCode).toBe(204);
+    expect((await post('archive')).statusCode).toBe(409);
+    expect((await get()).statusCode).toBe(404);
+    await expect(
+      cipseqPrisma.projectKeys.count({ where: { projectId: created.id } }),
+    ).resolves.toBe(1);
+    expect((await post('unarchive')).statusCode).toBe(204);
+    expect((await post('unarchive')).statusCode).toBe(409);
+    expect((await get()).statusCode).toBe(200);
+
+    const wrongName = await app.inject({
+      method: 'DELETE',
+      url: `${url}/${created.id}`,
+      headers,
+      payload: { confirmName: 'Payments' },
+    });
+    expect(wrongName.statusCode).toBe(400);
 
     const deleted = await app.inject({
       method: 'DELETE',
       url: `${url}/${created.id}`,
       headers,
+      payload: { confirmName: 'Billing' },
     });
     expect(deleted.statusCode).toBe(204);
+    expect((await get()).statusCode).toBe(404);
+    expect((await post('unarchive')).statusCode).toBe(404);
 
-    const gone = await app.inject({
-      method: 'GET',
-      url: `${url}/${created.id}`,
-      headers,
-    });
-    expect(gone.statusCode).toBe(404);
-
-    // The soft delete keeps the wrapped keys.
+    // Permanent: the wrapped keys are gone, and the row keeps its name.
     await expect(
       cipseqPrisma.projectKeys.count({ where: { projectId: created.id } }),
-    ).resolves.toBe(1);
+    ).resolves.toBe(0);
+    const row = await cipseqPrisma.project.findUniqueOrThrow({
+      where: { id: created.id },
+    });
+    expect(row).toMatchObject({ name: 'Billing' });
+    expect(row.deletedAt).not.toBeNull();
 
     const events = await cipseqPrisma.auditEvent.findMany({
       where: { projectId: created.id },
       orderBy: { createdAt: 'asc' },
     });
-    expect(events.map(({ action }) => action)).toEqual([
-      'project.created',
-      'project.initialized',
-      'project.updated',
-      'project.updated',
-      'project.deleted',
+    expect(events.map(({ action, metadata }) => [action, metadata])).toEqual([
+      ['project.created', { name: 'Payments' }],
+      ['project.initialized', null],
+      ['project.updated', { name: 'Billing', changed: ['name'] }],
+      ['project.updated', { name: 'Billing', changed: ['description'] }],
+      ['project.archived', { name: 'Billing' }],
+      ['project.unarchived', { name: 'Billing' }],
+      ['project.deleted', { name: 'Billing', permanent: true }],
     ]);
     expect(JSON.stringify(events)).not.toContain(PASSPHRASE);
   });
@@ -457,8 +491,18 @@ describe('CipSeq projects (e2e)', () => {
       method: 'DELETE',
       url: `${url}/${id}`,
       headers,
+      payload: { confirmName: 'Payments' },
     });
     expect(remove.statusCode).toBe(404);
+
+    for (const action of ['archive', 'unarchive']) {
+      const response = await app.inject({
+        method: 'POST',
+        url: `${url}/${id}/${action}`,
+        headers,
+      });
+      expect(response.statusCode).toBe(404);
+    }
   });
 
   it('rejects invalid input without echoing the passphrase', async () => {

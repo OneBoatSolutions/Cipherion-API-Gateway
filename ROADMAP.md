@@ -38,7 +38,7 @@
 - [x] Branded verification, reset and password changed emails
 - [x] Google and GitHub sign-in for the CipSeQ desktop agent (loopback redirect, PKCE-bound one-time code)
 - [ ] Change email address, verifying the new one first (Better Auth's `/change-email` is off; the README no longer claims it works)
-- [ ] Delete account: password and an email link, end every session; in CipSeq remove group memberships, revoke devices and certificates, cancel invitations and approvals, stop jobs; keep audit events under the old id; decide what happens to projects the user is admin of (refuse until handed over, or delete them), which probably needs project admin handover first. Write an `account.deleted` audit row, which the master metrics count
+- [ ] Delete account: password and an email link, end every session; in CipSeq remove group memberships, revoke devices and certificates, cancel invitations and approvals, stop jobs; keep audit events under the old id; decide what happens to projects the user is admin of (refuse until handed over, or delete them), which probably needs project admin handover first. Write an `account.deleted` audit row, which the master metrics count. Decide, with legal input, whether to keep a minimal identity record (user id, name, email, when deleted) for lawful requests, and for how long
 - [ ] Add the hosted frontend's origin to `AUTH_TRUSTED_ORIGINS` once it's deployed
 - [x] Per-client rate limits behind the proxy: Traefik passes the real client IP and drops forged `X-Forwarded-For` (tested against production), and every limit reads it through `clientIp()`
 - [ ] Rate limiting against floods from many IPs needs a proxy or WAF in front of the gateway (every limit here is per IP or per user)
@@ -122,7 +122,15 @@
 - [ ] Paginate the project list
 - [ ] Revisit `/workspace` for very large accounts (return `memberCount` and load members per group; a 10,000-member group with one device each took 262–558 ms locally and returned 2.8 MB)
 - [ ] Audit reads and failed attempts
-- [ ] Restore and purge for soft-deleted projects
+- [x] Archive and un-archive projects and groups (what soft delete was), and permanent delete with `confirmName`, which destroys the keys and keeps the row, with its name, for the operation records and audit trail
+- [x] Delete a device (its owner): revoked everywhere, hidden, row and revoked certificates kept
+- [x] Archived projects and groups in `GET /workspace`, for the project admin
+- [ ] Leave a group (member or acting admin)
+- [ ] Device operating system on registration (`device.os` exists, not yet set or returned)
+- [ ] Profile image link on update-user, returned in the profile and workspace
+- [ ] Engine team: confirm the gateway can compute `itemHash` from a `CIP:` token, and make the encrypt result report mandatory, so a token can be traced to its operation
+- [ ] Statistics from the operation records (by data kind, size, outcome, MIME type, device, member and group), once the views are agreed
+- [ ] Admin dashboard statistics and admin changes to plans and limits (with billing tiers)
 - [ ] Project admin handover and a plan for lost passphrases (one admin per project, no recovery today)
 - [ ] Confirm with the KMS: where the master key lives and how it is backed up and rotated (the proto has no RPC to re-wrap root keys), and whether wrapped keys are bound to their project id
 

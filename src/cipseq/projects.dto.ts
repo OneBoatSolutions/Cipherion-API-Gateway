@@ -48,6 +48,29 @@ export class ProjectResponse {
 
   @ApiProperty({ example: '2026-11-04T06:36:46.000Z' })
   updatedAt!: Date;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'When the project was archived, or null while it is live. Only its admin sees an archived project',
+    example: null,
+  })
+  archivedAt!: Date | null;
+}
+
+// A permanent delete can't be undone, so the client sends the exact current name
+// as well, the way a confirmation dialog asks for it.
+export class ConfirmNameDto {
+  @ApiProperty({
+    maxLength: PROJECT_NAME_MAX_LENGTH,
+    description: 'The exact current name, as typed in the confirmation dialog',
+    example: 'Payments',
+  })
+  @IsString()
+  @IsNotEmpty()
+  @MaxLength(PROJECT_NAME_MAX_LENGTH)
+  confirmName!: string;
 }
 
 export class CreateProjectDto {
