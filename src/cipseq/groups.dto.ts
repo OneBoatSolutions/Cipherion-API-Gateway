@@ -56,6 +56,15 @@ export class GroupResponse {
 
   @ApiProperty({ example: '2026-11-05T06:36:46.000Z' })
   updatedAt!: Date;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'When the group was archived, or null while it is live. Only the project admin sees an archived group',
+    example: null,
+  })
+  archivedAt!: Date | null;
 }
 
 export class RotatedGroupResponse extends GroupResponse {

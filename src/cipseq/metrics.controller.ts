@@ -45,7 +45,7 @@ import {
 const adminProjectIds = async (userId: string) =>
   (
     await cipseqPrisma.project.findMany({
-      where: { adminUserId: userId, deletedAt: null },
+      where: { adminUserId: userId, archivedAt: null },
       select: { id: true },
     })
   ).map(({ id }) => id);
@@ -109,7 +109,7 @@ async function usageFilter(
       return { projectIds: [id] };
     case 'group': {
       const group = await cipseqPrisma.group.findFirst({
-        where: { id, deletedAt: null, projectId: { in: projectIds } },
+        where: { id, archivedAt: null, projectId: { in: projectIds } },
         select: { id: true },
       });
       if (!group) {

@@ -42,7 +42,7 @@ async function findOwnInvitation(id: string, user: AuthUser) {
     where: {
       id,
       inviteeEmail: user.email.toLowerCase(),
-      group: { deletedAt: null, project: { deletedAt: null } },
+      group: { archivedAt: null, project: { archivedAt: null } },
     },
     select: {
       id: true,

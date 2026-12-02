@@ -4,6 +4,7 @@ import type { GroupResponse, GroupRole } from './groups.dto.js';
 import {
   findProjectForAdmin,
   findProjectForMember,
+  type FindOptions,
   type ProjectRow,
 } from './project-access.js';
 
@@ -14,6 +15,7 @@ export const GROUP_FIELDS = {
   description: true,
   createdAt: true,
   updatedAt: true,
+  archivedAt: true,
   keys: { select: { currentGdekVersion: true } },
 } as const;
 
@@ -24,6 +26,7 @@ export interface GroupRow {
   description: string;
   createdAt: Date;
   updatedAt: Date;
+  archivedAt: Date | null;
   keys: { currentGdekVersion: number } | null;
 }
 
@@ -48,19 +51,25 @@ export function toGroupResponse(
     gdekVersion: currentGdekVersion(group),
     createdAt: group.createdAt,
     updatedAt: group.updatedAt,
+    archivedAt: group.archivedAt,
   };
 }
 
 // Only the project admin changes a group. The project is checked first, so
 // someone outside it gets 404 and a member gets 403 whether or not the group exists.
+// With includeArchived, archived groups and groups of an archived project are
+// found too (for archive, un-archive and delete), but never deleted ones.
 export async function findGroupForAdmin(
   projectId: string,
   groupId: string,
   userId: string,
+  options: FindOptions = {},
 ): Promise<{ project: ProjectRow; group: GroupRow }> {
-  const project = await findProjectForAdmin(projectId, userId);
+  const project = await findProjectForAdmin(projectId, userId, options);
   const group = await cipseqPrisma.group.findFirst({
-    where: { id: groupId, projectId, deletedAt: null },
+    where: options.includeArchived
+      ? { id: groupId, projectId, deletedAt: null }
+      : { id: groupId, projectId, archivedAt: null },
     select: GROUP_FIELDS,
   });
   if (!group) {
@@ -85,7 +94,7 @@ export async function findGroupForMember(
 ): Promise<GroupAccess> {
   const project = await findProjectForMember(projectId, userId);
   const group = await cipseqPrisma.group.findFirst({
-    where: { id: groupId, projectId, deletedAt: null },
+    where: { id: groupId, projectId, archivedAt: null },
     select: {
       ...GROUP_FIELDS,
       members: { where: { userId }, select: { role: true } },

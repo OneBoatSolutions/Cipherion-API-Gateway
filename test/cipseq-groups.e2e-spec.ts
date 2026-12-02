@@ -362,7 +362,9 @@ describe('CipSeq groups (e2e)', () => {
       ['PATCH', url, { name: 'Accounts' }],
       ['POST', `${url}/rotate`, passphrase],
       ['PATCH', `${url}/members/${member.id}`, { role: 'ACTING_ADMIN' }],
-      ['DELETE', url, undefined],
+      ['POST', `${url}/archive`, undefined],
+      ['POST', `${url}/unarchive`, undefined],
+      ['DELETE', url, { confirmName: GROUP.name }],
     ];
 
     for (const [method, path, payload] of attempts) {
@@ -552,7 +554,9 @@ describe('CipSeq groups (e2e)', () => {
     await addMember(group.id, member.id);
     const url = `/cipseq/projects/${projectId}`;
 
-    const deleted = await call(admin, 'DELETE', `${url}/groups/${group.id}`);
+    const deleted = await call(admin, 'DELETE', `${url}/groups/${group.id}`, {
+      confirmName: GROUP.name,
+    });
     expect(deleted.statusCode).toBe(204);
 
     expect((await call(admin, 'GET', url)).statusCode).toBe(200);
@@ -560,7 +564,7 @@ describe('CipSeq groups (e2e)', () => {
     expect((await call(member, 'GET', url)).statusCode).toBe(404);
   });
 
-  it('updates, validates and soft deletes a group', async () => {
+  it('updates, validates and permanently deletes a group', async () => {
     const projectId = await createProject();
     const group = await createGroup(projectId);
     const url = `/cipseq/projects/${projectId}/groups/${group.id}`;
@@ -585,13 +589,40 @@ describe('CipSeq groups (e2e)', () => {
     );
     expect(missingDescription.statusCode).toBe(400);
 
-    const deleted = await call(admin, 'DELETE', url);
+    const noName = await call(admin, 'DELETE', url);
+    expect(noName.statusCode).toBe(400);
+    const wrongName = await call(admin, 'DELETE', url, {
+      confirmName: 'finance',
+    });
+    expect(wrongName.statusCode).toBe(400);
+
+    const deleted = await call(admin, 'DELETE', url, {
+      confirmName: GROUP.name,
+    });
     expect(deleted.statusCode).toBe(204);
 
+    // The row stays, with its name, and the keys are gone.
     const row = await cipseqPrisma.group.findUniqueOrThrow({
       where: { id: group.id },
     });
     expect(row.deletedAt).not.toBeNull();
+    expect(row.archivedAt).not.toBeNull();
+    expect(row.name).toBe(GROUP.name);
+    await expect(
+      cipseqPrisma.groupKeys.count({ where: { groupId: group.id } }),
+    ).resolves.toBe(0);
+    await expect(
+      cipseqPrisma.groupMember.count({ where: { groupId: group.id } }),
+    ).resolves.toBe(0);
+
+    // Gone for good: not even archive or a second delete find it.
+    const again = await call(admin, 'DELETE', url, {
+      confirmName: GROUP.name,
+    });
+    expect(again.statusCode).toBe(404);
+    expect((await call(admin, 'POST', `${url}/unarchive`)).statusCode).toBe(
+      404,
+    );
 
     const afterDelete = await call(admin, 'POST', `${url}/rotate`, {
       passphrase: PASSPHRASE,

@@ -31,6 +31,7 @@ export type ProjectMinAggregateOutputType = {
   adminUserId: string | null
   createdAt: Date | null
   updatedAt: Date | null
+  archivedAt: Date | null
   deletedAt: Date | null
 }
 
@@ -41,6 +42,7 @@ export type ProjectMaxAggregateOutputType = {
   adminUserId: string | null
   createdAt: Date | null
   updatedAt: Date | null
+  archivedAt: Date | null
   deletedAt: Date | null
 }
 
@@ -51,6 +53,7 @@ export type ProjectCountAggregateOutputType = {
   adminUserId: number
   createdAt: number
   updatedAt: number
+  archivedAt: number
   deletedAt: number
   _all: number
 }
@@ -63,6 +66,7 @@ export type ProjectMinAggregateInputType = {
   adminUserId?: true
   createdAt?: true
   updatedAt?: true
+  archivedAt?: true
   deletedAt?: true
 }
 
@@ -73,6 +77,7 @@ export type ProjectMaxAggregateInputType = {
   adminUserId?: true
   createdAt?: true
   updatedAt?: true
+  archivedAt?: true
   deletedAt?: true
 }
 
@@ -83,6 +88,7 @@ export type ProjectCountAggregateInputType = {
   adminUserId?: true
   createdAt?: true
   updatedAt?: true
+  archivedAt?: true
   deletedAt?: true
   _all?: true
 }
@@ -166,6 +172,7 @@ export type ProjectGroupByOutputType = {
   adminUserId: string
   createdAt: Date
   updatedAt: Date
+  archivedAt: Date | null
   deletedAt: Date | null
   _count: ProjectCountAggregateOutputType | null
   _min: ProjectMinAggregateOutputType | null
@@ -197,6 +204,7 @@ export type ProjectWhereInput = {
   adminUserId?: Prisma.StringFilter<"Project"> | string
   createdAt?: Prisma.DateTimeFilter<"Project"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Project"> | Date | string
+  archivedAt?: Prisma.DateTimeNullableFilter<"Project"> | Date | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"Project"> | Date | string | null
   keys?: Prisma.XOR<Prisma.ProjectKeysNullableScalarRelationFilter, Prisma.ProjectKeysWhereInput> | null
   keyVersions?: Prisma.ProjectKeyVersionListRelationFilter
@@ -211,6 +219,7 @@ export type ProjectOrderByWithRelationInput = {
   adminUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   keys?: Prisma.ProjectKeysOrderByWithRelationInput
   keyVersions?: Prisma.ProjectKeyVersionOrderByRelationAggregateInput
@@ -228,6 +237,7 @@ export type ProjectWhereUniqueInput = Prisma.AtLeast<{
   adminUserId?: Prisma.StringFilter<"Project"> | string
   createdAt?: Prisma.DateTimeFilter<"Project"> | Date | string
   updatedAt?: Prisma.DateTimeFilter<"Project"> | Date | string
+  archivedAt?: Prisma.DateTimeNullableFilter<"Project"> | Date | string | null
   deletedAt?: Prisma.DateTimeNullableFilter<"Project"> | Date | string | null
   keys?: Prisma.XOR<Prisma.ProjectKeysNullableScalarRelationFilter, Prisma.ProjectKeysWhereInput> | null
   keyVersions?: Prisma.ProjectKeyVersionListRelationFilter
@@ -242,6 +252,7 @@ export type ProjectOrderByWithAggregationInput = {
   adminUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   deletedAt?: Prisma.SortOrderInput | Prisma.SortOrder
   _count?: Prisma.ProjectCountOrderByAggregateInput
   _max?: Prisma.ProjectMaxOrderByAggregateInput
@@ -258,6 +269,7 @@ export type ProjectScalarWhereWithAggregatesInput = {
   adminUserId?: Prisma.StringWithAggregatesFilter<"Project"> | string
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"Project"> | Date | string
   updatedAt?: Prisma.DateTimeWithAggregatesFilter<"Project"> | Date | string
+  archivedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Project"> | Date | string | null
   deletedAt?: Prisma.DateTimeNullableWithAggregatesFilter<"Project"> | Date | string | null
 }
 
@@ -268,6 +280,7 @@ export type ProjectCreateInput = {
   adminUserId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.ProjectKeysCreateNestedOneWithoutProjectInput
   keyVersions?: Prisma.ProjectKeyVersionCreateNestedManyWithoutProjectInput
@@ -282,6 +295,7 @@ export type ProjectUncheckedCreateInput = {
   adminUserId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.ProjectKeysUncheckedCreateNestedOneWithoutProjectInput
   keyVersions?: Prisma.ProjectKeyVersionUncheckedCreateNestedManyWithoutProjectInput
@@ -296,6 +310,7 @@ export type ProjectUpdateInput = {
   adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.ProjectKeysUpdateOneWithoutProjectNestedInput
   keyVersions?: Prisma.ProjectKeyVersionUpdateManyWithoutProjectNestedInput
@@ -310,6 +325,7 @@ export type ProjectUncheckedUpdateInput = {
   adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.ProjectKeysUncheckedUpdateOneWithoutProjectNestedInput
   keyVersions?: Prisma.ProjectKeyVersionUncheckedUpdateManyWithoutProjectNestedInput
@@ -324,6 +340,7 @@ export type ProjectCreateManyInput = {
   adminUserId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
 }
 
@@ -334,6 +351,7 @@ export type ProjectUpdateManyMutationInput = {
   adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
@@ -344,6 +362,7 @@ export type ProjectUncheckedUpdateManyInput = {
   adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
 }
 
@@ -354,6 +373,7 @@ export type ProjectCountOrderByAggregateInput = {
   adminUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
 }
 
@@ -364,6 +384,7 @@ export type ProjectMaxOrderByAggregateInput = {
   adminUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
 }
 
@@ -374,6 +395,7 @@ export type ProjectMinOrderByAggregateInput = {
   adminUserId?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   updatedAt?: Prisma.SortOrder
+  archivedAt?: Prisma.SortOrder
   deletedAt?: Prisma.SortOrder
 }
 
@@ -457,6 +479,7 @@ export type ProjectCreateWithoutKeysInput = {
   adminUserId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keyVersions?: Prisma.ProjectKeyVersionCreateNestedManyWithoutProjectInput
   groups?: Prisma.GroupCreateNestedManyWithoutProjectInput
@@ -470,6 +493,7 @@ export type ProjectUncheckedCreateWithoutKeysInput = {
   adminUserId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keyVersions?: Prisma.ProjectKeyVersionUncheckedCreateNestedManyWithoutProjectInput
   groups?: Prisma.GroupUncheckedCreateNestedManyWithoutProjectInput
@@ -499,6 +523,7 @@ export type ProjectUpdateWithoutKeysInput = {
   adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keyVersions?: Prisma.ProjectKeyVersionUpdateManyWithoutProjectNestedInput
   groups?: Prisma.GroupUpdateManyWithoutProjectNestedInput
@@ -512,6 +537,7 @@ export type ProjectUncheckedUpdateWithoutKeysInput = {
   adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keyVersions?: Prisma.ProjectKeyVersionUncheckedUpdateManyWithoutProjectNestedInput
   groups?: Prisma.GroupUncheckedUpdateManyWithoutProjectNestedInput
@@ -525,6 +551,7 @@ export type ProjectCreateWithoutKeyVersionsInput = {
   adminUserId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.ProjectKeysCreateNestedOneWithoutProjectInput
   groups?: Prisma.GroupCreateNestedManyWithoutProjectInput
@@ -538,6 +565,7 @@ export type ProjectUncheckedCreateWithoutKeyVersionsInput = {
   adminUserId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.ProjectKeysUncheckedCreateNestedOneWithoutProjectInput
   groups?: Prisma.GroupUncheckedCreateNestedManyWithoutProjectInput
@@ -567,6 +595,7 @@ export type ProjectUpdateWithoutKeyVersionsInput = {
   adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.ProjectKeysUpdateOneWithoutProjectNestedInput
   groups?: Prisma.GroupUpdateManyWithoutProjectNestedInput
@@ -580,6 +609,7 @@ export type ProjectUncheckedUpdateWithoutKeyVersionsInput = {
   adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.ProjectKeysUncheckedUpdateOneWithoutProjectNestedInput
   groups?: Prisma.GroupUncheckedUpdateManyWithoutProjectNestedInput
@@ -593,6 +623,7 @@ export type ProjectCreateWithoutGroupsInput = {
   adminUserId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.ProjectKeysCreateNestedOneWithoutProjectInput
   keyVersions?: Prisma.ProjectKeyVersionCreateNestedManyWithoutProjectInput
@@ -606,6 +637,7 @@ export type ProjectUncheckedCreateWithoutGroupsInput = {
   adminUserId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.ProjectKeysUncheckedCreateNestedOneWithoutProjectInput
   keyVersions?: Prisma.ProjectKeyVersionUncheckedCreateNestedManyWithoutProjectInput
@@ -635,6 +667,7 @@ export type ProjectUpdateWithoutGroupsInput = {
   adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.ProjectKeysUpdateOneWithoutProjectNestedInput
   keyVersions?: Prisma.ProjectKeyVersionUpdateManyWithoutProjectNestedInput
@@ -648,6 +681,7 @@ export type ProjectUncheckedUpdateWithoutGroupsInput = {
   adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.ProjectKeysUncheckedUpdateOneWithoutProjectNestedInput
   keyVersions?: Prisma.ProjectKeyVersionUncheckedUpdateManyWithoutProjectNestedInput
@@ -661,6 +695,7 @@ export type ProjectCreateWithoutDeliveriesInput = {
   adminUserId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.ProjectKeysCreateNestedOneWithoutProjectInput
   keyVersions?: Prisma.ProjectKeyVersionCreateNestedManyWithoutProjectInput
@@ -674,6 +709,7 @@ export type ProjectUncheckedCreateWithoutDeliveriesInput = {
   adminUserId: string
   createdAt?: Date | string
   updatedAt?: Date | string
+  archivedAt?: Date | string | null
   deletedAt?: Date | string | null
   keys?: Prisma.ProjectKeysUncheckedCreateNestedOneWithoutProjectInput
   keyVersions?: Prisma.ProjectKeyVersionUncheckedCreateNestedManyWithoutProjectInput
@@ -703,6 +739,7 @@ export type ProjectUpdateWithoutDeliveriesInput = {
   adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.ProjectKeysUpdateOneWithoutProjectNestedInput
   keyVersions?: Prisma.ProjectKeyVersionUpdateManyWithoutProjectNestedInput
@@ -716,6 +753,7 @@ export type ProjectUncheckedUpdateWithoutDeliveriesInput = {
   adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
   keys?: Prisma.ProjectKeysUncheckedUpdateOneWithoutProjectNestedInput
   keyVersions?: Prisma.ProjectKeyVersionUncheckedUpdateManyWithoutProjectNestedInput
@@ -778,6 +816,7 @@ export type ProjectSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   adminUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  archivedAt?: boolean
   deletedAt?: boolean
   keys?: boolean | Prisma.Project$keysArgs<ExtArgs>
   keyVersions?: boolean | Prisma.Project$keyVersionsArgs<ExtArgs>
@@ -793,6 +832,7 @@ export type ProjectSelectCreateManyAndReturn<ExtArgs extends runtime.Types.Exten
   adminUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  archivedAt?: boolean
   deletedAt?: boolean
 }, ExtArgs["result"]["project"]>
 
@@ -803,6 +843,7 @@ export type ProjectSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.Exten
   adminUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  archivedAt?: boolean
   deletedAt?: boolean
 }, ExtArgs["result"]["project"]>
 
@@ -813,10 +854,11 @@ export type ProjectSelectScalar = {
   adminUserId?: boolean
   createdAt?: boolean
   updatedAt?: boolean
+  archivedAt?: boolean
   deletedAt?: boolean
 }
 
-export type ProjectOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "description" | "adminUserId" | "createdAt" | "updatedAt" | "deletedAt", ExtArgs["result"]["project"]>
+export type ProjectOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "name" | "description" | "adminUserId" | "createdAt" | "updatedAt" | "archivedAt" | "deletedAt", ExtArgs["result"]["project"]>
 export type ProjectInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   keys?: boolean | Prisma.Project$keysArgs<ExtArgs>
   keyVersions?: boolean | Prisma.Project$keyVersionsArgs<ExtArgs>
@@ -842,6 +884,7 @@ export type $ProjectPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     adminUserId: string
     createdAt: Date
     updatedAt: Date
+    archivedAt: Date | null
     deletedAt: Date | null
   }, ExtArgs["result"]["project"]>
   composites: {}
@@ -1276,6 +1319,7 @@ export interface ProjectFieldRefs {
   readonly adminUserId: Prisma.FieldRef<"Project", 'String'>
   readonly createdAt: Prisma.FieldRef<"Project", 'DateTime'>
   readonly updatedAt: Prisma.FieldRef<"Project", 'DateTime'>
+  readonly archivedAt: Prisma.FieldRef<"Project", 'DateTime'>
   readonly deletedAt: Prisma.FieldRef<"Project", 'DateTime'>
 }
     

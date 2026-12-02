@@ -19,17 +19,29 @@ const mocks = vi.hoisted(() => ({
   $transaction: vi.fn(),
   project: { findFirst: vi.fn() },
   projectKeys: { findUniqueOrThrow: vi.fn() },
-  group: { create: vi.fn(), findFirst: vi.fn(), update: vi.fn() },
-  groupKeys: { update: vi.fn() },
-  groupKeyVersion: { create: vi.fn(), findFirst: vi.fn() },
+  group: {
+    create: vi.fn(),
+    findFirst: vi.fn(),
+    update: vi.fn(),
+    updateMany: vi.fn(),
+  },
+  groupKeys: { update: vi.fn(), deleteMany: vi.fn() },
+  groupKeyVersion: {
+    create: vi.fn(),
+    findFirst: vi.fn(),
+    deleteMany: vi.fn(),
+  },
   groupMember: {
     delete: vi.fn(),
+    deleteMany: vi.fn(),
     findFirst: vi.fn(),
     update: vi.fn(),
   },
+  groupInvitation: { deleteMany: vi.fn() },
   device: { findMany: vi.fn() },
-  groupDevice: { updateMany: vi.fn() },
-  deviceEnvelope: { updateMany: vi.fn() },
+  groupDevice: { updateMany: vi.fn(), deleteMany: vi.fn() },
+  deviceEnvelope: { updateMany: vi.fn(), deleteMany: vi.fn() },
+  envelopeJob: { findUnique: vi.fn(), deleteMany: vi.fn() },
   auditEvent: { create: vi.fn() },
   countMissingEnvelopes: vi.fn(),
   startEnvelopeJob: vi.fn(),
@@ -55,19 +67,8 @@ const runTransaction = (operations: unknown) =>
     ? (operations as (tx: unknown) => Promise<unknown>)(mocks)
     : Promise.all(operations as unknown[]);
 vi.mock('../lib/cipseq-prisma.js', () => ({
-  cipseqPrisma: {
-    $transaction: mocks.$transaction,
-    project: mocks.project,
-    projectKeys: mocks.projectKeys,
-    group: mocks.group,
-    groupKeys: mocks.groupKeys,
-    groupKeyVersion: mocks.groupKeyVersion,
-    groupMember: mocks.groupMember,
-    device: mocks.device,
-    groupDevice: mocks.groupDevice,
-    deviceEnvelope: mocks.deviceEnvelope,
-    auditEvent: mocks.auditEvent,
-  },
+  // Everything but the hoisted helpers, so deletions.ts finds its models too.
+  cipseqPrisma: mocks,
 }));
 
 const PASSPHRASE = 'correct horse battery staple';
@@ -85,6 +86,7 @@ const projectRow = (currentKeyVersion: number | null = 1) => ({
   adminUserId: admin.id,
   createdAt: date,
   updatedAt: date,
+  archivedAt: null as Date | null,
   keys: { currentKeyVersion },
 });
 
@@ -98,6 +100,7 @@ const groupRow = (
   description: 'Invoices and payroll',
   createdAt: date,
   updatedAt: date,
+  archivedAt: null as Date | null,
   keys: { currentGdekVersion },
   members,
 });
@@ -111,6 +114,7 @@ const groupResponse = (gdekVersion: number) => ({
   gdekVersion,
   createdAt: date,
   updatedAt: date,
+  archivedAt: null,
 });
 
 const projectKeys = {
@@ -176,7 +180,13 @@ describe('GroupsController', () => {
         }),
     ],
     ['update', (user) => controller.update(user, projectId, groupId, {})],
-    ['delete', (user) => controller.delete(user, projectId, groupId)],
+    ['archive', (user) => controller.archive(user, projectId, groupId)],
+    ['unarchive', (user) => controller.unarchive(user, projectId, groupId)],
+    [
+      'delete',
+      (user) =>
+        controller.delete(user, projectId, groupId, { confirmName: 'Finance' }),
+    ],
     [
       'rotate',
       (user) =>
@@ -228,7 +238,7 @@ describe('GroupsController', () => {
       ).rejects.toBeInstanceOf(NotFoundException);
       expect(mocks.group.findFirst).toHaveBeenCalledWith(
         expect.objectContaining({
-          where: { id: groupId, projectId, deletedAt: null },
+          where: { id: groupId, projectId, archivedAt: null },
         }),
       );
     });
@@ -292,7 +302,7 @@ describe('GroupsController', () => {
           userId: admin.id,
           action: 'group.created',
           projectId,
-          metadata: { groupId: data.id },
+          metadata: { groupId: data.id, name: 'Finance' },
         },
       });
       expect(JSON.stringify(mocks.group.create.mock.calls)).not.toContain(
@@ -368,7 +378,7 @@ describe('GroupsController', () => {
           userId: admin.id,
           action: 'group.updated',
           projectId,
-          metadata: { groupId, changed: ['name'] },
+          metadata: { groupId, name: 'Accounts', changed: ['name'] },
         },
       });
     });
@@ -381,22 +391,187 @@ describe('GroupsController', () => {
     });
   });
 
-  describe('delete', () => {
-    it('soft deletes the group', async () => {
-      await controller.delete(admin, projectId, groupId);
+  describe('archive', () => {
+    it('archives the group and keeps its keys', async () => {
+      await controller.archive(admin, projectId, groupId);
 
+      expect(mocks.group.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: groupId, projectId, deletedAt: null },
+        }),
+      );
       expect(mocks.group.update).toHaveBeenCalledWith({
         where: { id: groupId },
-        data: { deletedAt: expect.any(Date) },
+        data: { archivedAt: expect.any(Date) },
+      });
+      expect(mocks.groupKeys.deleteMany).not.toHaveBeenCalled();
+      expect(mocks.auditEvent.create).toHaveBeenCalledWith({
+        data: {
+          userId: admin.id,
+          action: 'group.archived',
+          projectId,
+          metadata: { groupId, name: 'Finance' },
+        },
+      });
+    });
+
+    it('answers 409 when it is already archived', async () => {
+      mocks.group.findFirst.mockResolvedValue({
+        ...groupRow(),
+        archivedAt: date,
+      });
+
+      await expect(
+        controller.archive(admin, projectId, groupId),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(mocks.$transaction).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('unarchive', () => {
+    beforeEach(() => {
+      mocks.group.findFirst.mockResolvedValue({
+        ...groupRow(),
+        archivedAt: date,
+      });
+      mocks.group.updateMany.mockResolvedValue({ count: 1 });
+    });
+
+    it('un-archives it after checking the free plan twice', async () => {
+      await controller.unarchive(admin, projectId, groupId);
+
+      expect(plan.assertGroupAllowed).toHaveBeenNthCalledWith(1, projectRow());
+      expect(plan.assertGroupAllowed).toHaveBeenNthCalledWith(
+        2,
+        projectRow(),
+        mocks,
+      );
+      expect(mocks.group.updateMany).toHaveBeenCalledWith({
+        where: {
+          id: groupId,
+          archivedAt: { not: null },
+          deletedAt: null,
+          project: { archivedAt: null },
+        },
+        data: { archivedAt: null },
+      });
+      expect(mocks.auditEvent.create).toHaveBeenCalledWith({
+        data: {
+          userId: admin.id,
+          action: 'group.unarchived',
+          projectId,
+          metadata: { groupId, name: 'Finance' },
+        },
+      });
+    });
+
+    it('answers 409 while the project is archived', async () => {
+      mocks.project.findFirst.mockResolvedValue({
+        ...projectRow(),
+        archivedAt: date,
+      });
+
+      await expect(
+        controller.unarchive(admin, projectId, groupId),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(plan.assertGroupAllowed).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 when it is not archived', async () => {
+      mocks.group.findFirst.mockResolvedValue(groupRow());
+
+      await expect(
+        controller.unarchive(admin, projectId, groupId),
+      ).rejects.toBeInstanceOf(ConflictException);
+    });
+
+    it('refuses past the free-plan limit', async () => {
+      plan.assertGroupAllowed.mockRejectedValue(new ForbiddenException());
+
+      await expect(
+        controller.unarchive(admin, projectId, groupId),
+      ).rejects.toBeInstanceOf(ForbiddenException);
+      expect(mocks.group.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 when a concurrent request got there first', async () => {
+      mocks.group.updateMany.mockResolvedValue({ count: 0 });
+
+      await expect(
+        controller.unarchive(admin, projectId, groupId),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(mocks.auditEvent.create).not.toHaveBeenCalled();
+    });
+  });
+
+  describe('delete', () => {
+    const confirm = { confirmName: 'Finance' };
+
+    beforeEach(() => {
+      mocks.envelopeJob.findUnique.mockResolvedValue(null);
+    });
+
+    it('destroys the keys and memberships, and keeps the row and its name', async () => {
+      await controller.delete(admin, projectId, groupId, confirm);
+
+      for (const model of [
+        mocks.deviceEnvelope,
+        mocks.groupDevice,
+        mocks.groupInvitation,
+        mocks.groupMember,
+        mocks.envelopeJob,
+        mocks.groupKeyVersion,
+        mocks.groupKeys,
+      ]) {
+        expect(model.deleteMany).toHaveBeenCalledWith({ where: { groupId } });
+      }
+      expect(mocks.group.update).toHaveBeenCalledWith({
+        where: { id: groupId },
+        data: { deletedAt: expect.any(Date), archivedAt: expect.any(Date) },
       });
       expect(mocks.auditEvent.create).toHaveBeenCalledWith({
         data: {
           userId: admin.id,
           action: 'group.deleted',
           projectId,
-          metadata: { groupId },
+          metadata: { groupId, name: 'Finance', permanent: true },
         },
       });
+    });
+
+    it('deletes an archived group too', async () => {
+      mocks.group.findFirst.mockResolvedValue({
+        ...groupRow(),
+        archivedAt: date,
+      });
+
+      await controller.delete(admin, projectId, groupId, confirm);
+
+      expect(mocks.group.update).toHaveBeenCalledWith({
+        where: { id: groupId },
+        data: { deletedAt: expect.any(Date), archivedAt: date },
+      });
+    });
+
+    it('answers 400 when confirmName is not the exact name', async () => {
+      await expect(
+        controller.delete(admin, projectId, groupId, {
+          confirmName: 'Finance ',
+        }),
+      ).rejects.toBeInstanceOf(BadRequestException);
+      expect(mocks.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 while an envelope job is running', async () => {
+      mocks.envelopeJob.findUnique.mockResolvedValue({
+        status: 'RUNNING',
+        lastActiveAt: new Date(),
+      });
+
+      await expect(
+        controller.delete(admin, projectId, groupId, confirm),
+      ).rejects.toBeInstanceOf(ConflictException);
+      expect(mocks.$transaction).not.toHaveBeenCalled();
     });
   });
 

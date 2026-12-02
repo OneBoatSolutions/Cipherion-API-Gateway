@@ -38,6 +38,18 @@ export const DeviceStatus = {
 export type DeviceStatus = (typeof DeviceStatus)[keyof typeof DeviceStatus]
 
 
+export const DeviceOs = {
+  WINDOWS: 'WINDOWS',
+  MACOS: 'MACOS',
+  LINUX: 'LINUX',
+  ANDROID: 'ANDROID',
+  IOS: 'IOS',
+  OTHER: 'OTHER'
+} as const
+
+export type DeviceOs = (typeof DeviceOs)[keyof typeof DeviceOs]
+
+
 export const DeviceCertificateOperation = {
   ENROL: 'ENROL',
   RENEW: 'RENEW'

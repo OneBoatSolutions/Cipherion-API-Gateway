@@ -361,7 +361,7 @@ describe('InvitationResponsesController', () => {
         where: {
           id,
           inviteeEmail: 'new@cipherion.test',
-          group: { deletedAt: null, project: { deletedAt: null } },
+          group: { archivedAt: null, project: { archivedAt: null } },
         },
       }),
     );

@@ -36,7 +36,7 @@ export interface WrappedEnvelope {
 
 function loadGroupKeys(projectId: string, groupId: string) {
   return cipseqPrisma.groupKeys.findFirst({
-    where: { groupId, group: { projectId, deletedAt: null } },
+    where: { groupId, group: { projectId, archivedAt: null } },
   });
 }
 

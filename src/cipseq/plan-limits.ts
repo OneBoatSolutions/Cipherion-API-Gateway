@@ -147,10 +147,10 @@ export const lockPlan = (
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan:${scope}:${id}`}::text, 0))`;
 
 const countProjects = (client: CipSeqClient, userId: string) =>
-  client.project.count({ where: { adminUserId: userId, deletedAt: null } });
+  client.project.count({ where: { adminUserId: userId, archivedAt: null } });
 
 const countGroups = (client: CipSeqClient, projectId: string) =>
-  client.group.count({ where: { projectId, deletedAt: null } });
+  client.group.count({ where: { projectId, archivedAt: null } });
 
 const countDevices = (client: CipSeqClient, userId: string, except?: string) =>
   client.device.count({

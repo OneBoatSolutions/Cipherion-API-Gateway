@@ -9,6 +9,7 @@ export const PROJECT_FIELDS = {
   adminUserId: true,
   createdAt: true,
   updatedAt: true,
+  archivedAt: true,
   keys: { select: { currentKeyVersion: true } },
 } as const;
 
@@ -19,6 +20,7 @@ export interface ProjectRow {
   adminUserId: string;
   createdAt: Date;
   updatedAt: Date;
+  archivedAt: Date | null;
   keys: { currentKeyVersion: number | null } | null;
 }
 
@@ -34,17 +36,19 @@ export function toProjectResponse(
     keyVersion: project.keys?.currentKeyVersion ?? null,
     createdAt: project.createdAt,
     updatedAt: project.updatedAt,
+    archivedAt: project.archivedAt,
   };
 }
 
 // A project has no direct members: it belongs to its admin and to whoever is in
-// one of its live groups.
+// one of its live groups. Live means not archived; a deleted project is archived
+// too.
 export function projectsOf(userId: string) {
   return {
-    deletedAt: null,
+    archivedAt: null,
     OR: [
       { adminUserId: userId },
-      { groups: { some: { deletedAt: null, members: { some: { userId } } } } },
+      { groups: { some: { archivedAt: null, members: { some: { userId } } } } },
     ],
   };
 }
@@ -65,11 +69,31 @@ export async function findProjectForMember(
   return project;
 }
 
+export interface FindOptions {
+  // Also find an archived project, for archive, un-archive and delete. Only its
+  // admin can: anyone else gets 404, so archived projects stay invisible to them.
+  // A permanently deleted project is never found.
+  includeArchived?: boolean;
+}
+
 export async function findProjectForAdmin(
   projectId: string,
   userId: string,
+  { includeArchived = false }: FindOptions = {},
 ): Promise<ProjectRow> {
-  const project = await findProjectForMember(projectId, userId);
+  const project = includeArchived
+    ? await cipseqPrisma.project.findFirst({
+        where: {
+          id: projectId,
+          deletedAt: null,
+          OR: [{ adminUserId: userId }, projectsOf(userId)],
+        },
+        select: PROJECT_FIELDS,
+      })
+    : await findProjectForMember(projectId, userId);
+  if (!project) {
+    throw new NotFoundException();
+  }
   if (project.adminUserId !== userId) {
     throw new ForbiddenException();
   }

@@ -19,8 +19,15 @@ const mocks = vi.hoisted(() => ({
     update: vi.fn(),
   },
   groupMember: { findFirst: vi.fn(), findMany: vi.fn() },
-  groupDevice: { create: vi.fn(), findFirst: vi.fn(), updateMany: vi.fn() },
-  deviceEnvelope: { updateMany: vi.fn() },
+  groupDevice: {
+    create: vi.fn(),
+    findFirst: vi.fn(),
+    updateMany: vi.fn(),
+    deleteMany: vi.fn(),
+  },
+  deviceEnvelope: { updateMany: vi.fn(), deleteMany: vi.fn() },
+  deviceCertificateAttempt: { deleteMany: vi.fn() },
+  deviceCertificateNotice: { deleteMany: vi.fn() },
   auditEvent: { create: vi.fn() },
 }));
 
@@ -34,16 +41,7 @@ const runTransaction = (operations: unknown) =>
     ? (operations as (tx: unknown) => Promise<unknown>)(mocks)
     : Promise.all(operations as unknown[]);
 vi.mock('../lib/cipseq-prisma.js', () => ({
-  cipseqPrisma: {
-    $transaction: mocks.$transaction,
-    $executeRaw: mocks.$executeRaw,
-    deviceCertificate: mocks.deviceCertificate,
-    device: mocks.device,
-    groupMember: mocks.groupMember,
-    groupDevice: mocks.groupDevice,
-    deviceEnvelope: mocks.deviceEnvelope,
-    auditEvent: mocks.auditEvent,
-  },
+  cipseqPrisma: mocks,
 }));
 
 const user = { id: 'user-1' } as AuthUser;
@@ -153,7 +151,7 @@ describe('DevicesController', () => {
         expect.objectContaining({
           where: {
             userId: user.id,
-            group: { deletedAt: null, project: { deletedAt: null } },
+            group: { archivedAt: null, project: { archivedAt: null } },
           },
         }),
       );
@@ -244,7 +242,9 @@ describe('DevicesController', () => {
 
       await expect(request()).rejects.toBeInstanceOf(NotFoundException);
       expect(mocks.device.findFirst).toHaveBeenCalledWith(
-        expect.objectContaining({ where: { id: deviceId, userId: user.id } }),
+        expect.objectContaining({
+          where: { id: deviceId, userId: user.id, deletedAt: null },
+        }),
       );
     });
 
@@ -319,6 +319,82 @@ describe('DevicesController', () => {
       mocks.device.findFirst.mockResolvedValue(deviceRow('REVOKED'));
 
       await expect(controller.revoke(user, deviceId)).rejects.toBeInstanceOf(
+        ConflictException,
+      );
+    });
+  });
+
+  describe('delete', () => {
+    const expectDeleted = () => {
+      for (const model of [
+        mocks.deviceEnvelope,
+        mocks.groupDevice,
+        mocks.deviceCertificateAttempt,
+        mocks.deviceCertificateNotice,
+      ]) {
+        expect(model.deleteMany).toHaveBeenCalledWith({ where: { deviceId } });
+      }
+      expect(mocks.device.update).toHaveBeenCalledWith({
+        where: { id: deviceId, deletedAt: null },
+        data: { deletedAt: expect.any(Date) },
+      });
+      // Certificates stay, revoked, for the operation records.
+      expect(mocks.auditEvent.create).toHaveBeenCalledWith({
+        data: {
+          userId: user.id,
+          action: 'device.deleted',
+          projectId: null,
+          metadata: { deviceId },
+        },
+      });
+    };
+
+    it('revokes an active device everywhere, then deletes it, in one transaction', async () => {
+      mocks.device.findFirst.mockResolvedValue(deviceRow());
+
+      await controller.delete(user, deviceId);
+
+      expect(mocks.$transaction).toHaveBeenCalledTimes(1);
+      expect(mocks.device.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: { id: deviceId, userId: user.id, deletedAt: null },
+        }),
+      );
+      expect(mocks.device.update).toHaveBeenCalledWith({
+        where: { id: deviceId, status: 'ACTIVE' },
+        data: { status: 'REVOKED', revokedAt: expect.any(Date) },
+      });
+      expect(mocks.deviceCertificate.updateMany).toHaveBeenCalledWith({
+        where: { deviceId, revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+      expectDeleted();
+    });
+
+    it('deletes a device that was already revoked, under the device lock', async () => {
+      mocks.device.findFirst.mockResolvedValue(deviceRow('REVOKED'));
+
+      await controller.delete(user, deviceId);
+
+      expect(mocks.$executeRaw).toHaveBeenCalledTimes(1);
+      expect(mocks.deviceCertificate.updateMany).not.toHaveBeenCalled();
+      expectDeleted();
+    });
+
+    it("answers 404 for someone else's device, or one already deleted", async () => {
+      mocks.device.findFirst.mockResolvedValue(null);
+
+      await expect(controller.delete(user, deviceId)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(mocks.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('answers 409 when a concurrent request deleted it first', async () => {
+      mocks.device.findFirst.mockResolvedValue(deviceRow('REVOKED'));
+      mocks.$transaction.mockRejectedValue(prismaError('P2025'));
+
+      await expect(controller.delete(user, deviceId)).rejects.toBeInstanceOf(
         ConflictException,
       );
     });

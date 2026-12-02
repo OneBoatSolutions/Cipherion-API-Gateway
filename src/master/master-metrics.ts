@@ -16,8 +16,10 @@ export const MASTER_METRICS = [
   'accountsCreated',
   'accountsDeleted',
   'projectsCreated',
+  'projectsArchived',
   'projectsDeleted',
   'groupsCreated',
+  'groupsArchived',
   'groupsDeleted',
   'devicesRegistered',
   'membersRevoked',
@@ -135,10 +137,23 @@ export async function masterMetrics(
       periods,
       actionIn(['account.deleted']),
     ),
-    // Created counts include rows deleted since; deletions are soft.
+    // Created counts include rows deleted since: a deleted row stays. Archives
+    // are counted from the audit trail, because un-archiving clears archivedAt.
     projectsCreated: cipseqRows('project', 'createdAt', periods),
+    projectsArchived: cipseqRows(
+      'auditEvent',
+      'createdAt',
+      periods,
+      actionIn(['project.archived']),
+    ),
     projectsDeleted: cipseqRows('project', 'deletedAt', periods),
     groupsCreated: cipseqRows('group', 'createdAt', periods),
+    groupsArchived: cipseqRows(
+      'auditEvent',
+      'createdAt',
+      periods,
+      actionIn(['group.archived']),
+    ),
     groupsDeleted: cipseqRows('group', 'deletedAt', periods),
     devicesRegistered: cipseqRows('device', 'createdAt', periods),
     membersRevoked: cipseqRows(

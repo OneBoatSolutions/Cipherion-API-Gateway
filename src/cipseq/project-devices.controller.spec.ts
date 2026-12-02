@@ -127,7 +127,7 @@ describe('ProjectDevicesController', () => {
         where: {
           deviceId,
           status: 'PENDING_APPROVAL',
-          group: { projectId, deletedAt: null },
+          group: { projectId, archivedAt: null },
           groupId: { in: [groupId, 'group-2'] },
         },
         data: {
@@ -206,7 +206,7 @@ describe('ProjectDevicesController', () => {
         where: {
           deviceId,
           status: 'PENDING_APPROVAL',
-          group: { projectId, deletedAt: null },
+          group: { projectId, archivedAt: null },
         },
         data: {
           status: 'REJECTED',

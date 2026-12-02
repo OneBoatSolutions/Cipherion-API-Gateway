@@ -33,7 +33,9 @@ import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 import { auditEvent } from './audit.js';
 import { isRecordNotFound, isUniqueViolation } from './cipseq-errors.js';
+import { confirmsName, groupDeletionWrites } from './deletions.js';
 import { countMissingEnvelopes, startEnvelopeJob } from './device-envelopes.js';
+import { isEnvelopeJobRunning } from './envelope-jobs.js';
 import { createGroupKeys } from './group-keys.js';
 import {
   currentGdekVersion,
@@ -52,6 +54,7 @@ import {
   UpdateGroupMemberDto,
 } from './groups.dto.js';
 import { assertGroupAllowed } from './plan-limits.js';
+import { ConfirmNameDto } from './projects.dto.js';
 import { findProjectForAdmin } from './project-access.js';
 import { assertMayRevokeMember, memberFromGroupWrites } from './revocations.js';
 import { withPassphraseAttempt } from './with-passphrase-attempt.js';
@@ -128,7 +131,7 @@ export class GroupsController {
           user.id,
           'group.created',
           projectId,
-          { groupId: id },
+          { groupId: id, name },
           tx,
         );
         return created;
@@ -167,18 +170,124 @@ export class GroupsController {
         data: changes,
         select: GROUP_FIELDS,
       }),
-      auditEvent(user.id, 'group.updated', projectId, { groupId, changed }),
+      auditEvent(user.id, 'group.updated', projectId, {
+        groupId,
+        name: name ?? group.name,
+        changed,
+      }),
     ]);
     return toGroupResponse(updated, 'ADMIN');
   }
 
-  // A soft delete: the rows and wrapped keys stay, but the API no longer serves
-  // the group.
-  @ApiOperation({ summary: 'Delete a group' })
-  @ApiNoContentResponse({ description: 'Deleted' })
+  // The keys, members and devices stay, so un-archiving brings the group back as
+  // it was. Members lose access meanwhile, and engines can't fetch its envelopes.
+  @ApiOperation({ summary: 'Archive a group' })
+  @ApiNoContentResponse({ description: 'Archived' })
   @ApiBadRequestResponse({ description: 'Invalid id' })
   @ApiForbiddenResponse({ description: 'Not the project admin' })
   @ApiNotFoundResponse({ description: 'No such project or group' })
+  @ApiConflictResponse({ description: 'Already archived' })
+  @HttpCode(204)
+  @RateLimit()
+  @Post(':groupId/archive')
+  async archive(
+    @CurrentUser() user: AuthUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+  ): Promise<void> {
+    const { group } = await findGroupForAdmin(projectId, groupId, user.id, {
+      includeArchived: true,
+    });
+    if (group.archivedAt) {
+      throw new ConflictException('The group is already archived');
+    }
+
+    await cipseqPrisma.$transaction([
+      cipseqPrisma.group.update({
+        where: { id: groupId },
+        data: { archivedAt: new Date() },
+      }),
+      auditEvent(user.id, 'group.archived', projectId, {
+        groupId,
+        name: group.name,
+      }),
+    ]);
+  }
+
+  // An archived group doesn't count towards the free plan, so un-archiving checks
+  // it again, the same way creating one does. The project must be live: its groups
+  // come back with it, not on their own.
+  @ApiOperation({ summary: 'Un-archive a group' })
+  @ApiNoContentResponse({ description: 'Un-archived' })
+  @ApiBadRequestResponse({ description: 'Invalid id' })
+  @ApiForbiddenResponse({
+    description:
+      'Not the project admin, or PLAN_LIMIT_REACHED (the free plan allows no more groups in this project)',
+  })
+  @ApiNotFoundResponse({ description: 'No such project or group' })
+  @ApiConflictResponse({
+    description: 'Not archived, or the project is archived',
+  })
+  @HttpCode(204)
+  @RateLimit()
+  @Post(':groupId/unarchive')
+  async unarchive(
+    @CurrentUser() user: AuthUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+  ): Promise<void> {
+    const { project, group } = await findGroupForAdmin(
+      projectId,
+      groupId,
+      user.id,
+      { includeArchived: true },
+    );
+    if (project.archivedAt) {
+      throw new ConflictException(
+        'The project is archived. Un-archive the project first',
+      );
+    }
+    if (!group.archivedAt) {
+      throw new ConflictException('The group is not archived');
+    }
+    await assertGroupAllowed(project);
+
+    await cipseqPrisma.$transaction(async (tx) => {
+      await assertGroupAllowed(project, tx);
+      const { count } = await tx.group.updateMany({
+        where: {
+          id: groupId,
+          archivedAt: { not: null },
+          deletedAt: null,
+          project: { archivedAt: null },
+        },
+        data: { archivedAt: null },
+      });
+      // Changed by a concurrent request.
+      if (count === 0) {
+        throw new ConflictException('The group is not archived');
+      }
+      await auditEvent(
+        user.id,
+        'group.unarchived',
+        projectId,
+        { groupId, name: group.name },
+        tx,
+      );
+    });
+  }
+
+  // Permanent: the wrapped keys are destroyed, so nothing encrypted in this group
+  // can ever be decrypted again. The row stays, with its name, for the operation
+  // records and the audit trail (src/cipseq/deletions.ts).
+  @ApiOperation({ summary: 'Permanently delete a group' })
+  @ApiNoContentResponse({ description: 'Deleted' })
+  @ApiBadRequestResponse({
+    description: 'Invalid id, or confirmName is not the exact name',
+  })
+  @ApiForbiddenResponse({ description: 'Not the project admin' })
+  @ApiNotFoundResponse({ description: 'No such project or group' })
+  @ApiConflictResponse({ description: 'An envelope job is running' })
   @HttpCode(204)
   @RateLimit()
   @Delete(':groupId')
@@ -186,15 +295,31 @@ export class GroupsController {
     @CurrentUser() user: AuthUser,
     @Param('projectId', ParseUUIDPipe) projectId: string,
     @Param('groupId', ParseUUIDPipe) groupId: string,
+    @Body() { confirmName }: ConfirmNameDto,
   ): Promise<void> {
-    await findGroupForAdmin(projectId, groupId, user.id);
+    const { group } = await findGroupForAdmin(projectId, groupId, user.id, {
+      includeArchived: true,
+    });
+    if (!confirmsName(group.name, confirmName)) {
+      throw new BadRequestException('confirmName must be the exact name');
+    }
+    const job = await cipseqPrisma.envelopeJob.findUnique({
+      where: { groupId },
+      select: { status: true, lastActiveAt: true },
+    });
+    if (isEnvelopeJobRunning(job)) {
+      throw new ConflictException(
+        'An envelope job is running in this group. Try again when it finishes',
+      );
+    }
 
     await cipseqPrisma.$transaction([
-      cipseqPrisma.group.update({
-        where: { id: groupId },
-        data: { deletedAt: new Date() },
+      ...groupDeletionWrites(group),
+      auditEvent(user.id, 'group.deleted', projectId, {
+        groupId,
+        name: group.name,
+        permanent: true,
       }),
-      auditEvent(user.id, 'group.deleted', projectId, { groupId }),
     ]);
   }
 
