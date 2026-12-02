@@ -41,6 +41,7 @@ import {
   currentGdekVersion,
   findGroupForAdmin,
   findGroupForGroupAdmin,
+  findGroupForMember,
   GROUP_FIELDS,
   toGroupResponse,
 } from './group-access.js';
@@ -512,5 +513,49 @@ export class GroupsController {
     }
 
     return toGroupResponse(group, isProjectAdmin ? 'ADMIN' : 'ACTING_ADMIN');
+  }
+
+  // The same as being revoked, by the member themselves: their devices lose this
+  // group's envelopes, and the keys don't rotate. An acting admin can leave too,
+  // which leaves the group without one. The project admin can't: a project has
+  // exactly one admin.
+  @ApiOperation({ summary: 'Leave a group' })
+  @ApiNoContentResponse({ description: 'Left' })
+  @ApiBadRequestResponse({ description: 'The caller is the project admin' })
+  @ApiNotFoundResponse({
+    description: 'No such project or group, or not in it',
+  })
+  @HttpCode(204)
+  @RateLimit()
+  @Post(':groupId/leave')
+  async leave(
+    @CurrentUser() user: AuthUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+  ): Promise<void> {
+    const { group, isProjectAdmin } = await findGroupForMember(
+      projectId,
+      groupId,
+      user.id,
+    );
+    if (isProjectAdmin) {
+      throw new BadRequestException("The project admin can't leave a group");
+    }
+
+    try {
+      await cipseqPrisma.$transaction([
+        ...memberFromGroupWrites(user.id, groupId, user.id),
+        auditEvent(user.id, 'group.member_left', projectId, {
+          groupId,
+          name: group.name,
+        }),
+      ]);
+    } catch (error) {
+      // Left or was revoked by a concurrent request.
+      if (isRecordNotFound(error)) {
+        throw new NotFoundException();
+      }
+      throw error;
+    }
   }
 }

@@ -1,5 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  DEVICE_OS_VALUES,
+  type DeviceOs,
   DeviceResponse,
   GROUP_DEVICE_STATUSES,
   type GroupDeviceStatus,
@@ -32,6 +34,15 @@ export class WorkspaceMember extends GroupMemberResponse {
     example: 'ada@cipherion.com',
   })
   email!: string | null;
+
+  @ApiProperty({
+    type: 'string',
+    nullable: true,
+    description:
+      'A link to their profile image, which the frontend loads. Null if they have none',
+    example: 'https://cdn.example.com/avatars/ada.png',
+  })
+  image!: string | null;
 }
 
 export class WorkspaceGroupDevice {
@@ -40,6 +51,14 @@ export class WorkspaceGroupDevice {
 
   @ApiProperty({ type: 'string', nullable: true, example: 'Work laptop' })
   name!: string | null;
+
+  @ApiProperty({
+    enum: DEVICE_OS_VALUES,
+    nullable: true,
+    description: 'Null if the device registered without it',
+    example: 'WINDOWS',
+  })
+  os!: DeviceOs | null;
 
   @ApiProperty({ example: 'y7GQvKJgV0mOa6vS1kq0nZ3d' })
   userId!: string;

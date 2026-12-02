@@ -190,7 +190,9 @@ async function loadCipSeq(
             status: true,
             createdAt: true,
             reviewedAt: true,
-            device: { select: { id: true, name: true, userId: true } },
+            device: {
+              select: { id: true, name: true, os: true, userId: true },
+            },
           },
         }),
     managedGroupIds.length === 0
@@ -206,6 +208,7 @@ async function loadCipSeq(
       select: {
         id: true,
         name: true,
+        os: true,
         status: true,
         createdAt: true,
         groups: {
@@ -269,7 +272,7 @@ async function loadCipSeq(
       ? []
       : await prisma.user.findMany({
           where: { id: { in: userIds } },
-          select: { id: true, name: true, email: true },
+          select: { id: true, name: true, email: true, image: true },
         });
   const usersById = new Map(users.map((found) => [found.id, found]));
   const nameOf = (userId: string) => usersById.get(userId)?.name ?? null;
@@ -376,6 +379,7 @@ async function loadCipSeq(
               ...member,
               name: usersById.get(member.userId)?.name ?? null,
               email: usersById.get(member.userId)?.email ?? null,
+              image: usersById.get(member.userId)?.image ?? null,
             })),
             pendingInvitations: invitations.map((invitation) =>
               toInvitationResponse(invitation, project.id),
@@ -383,6 +387,7 @@ async function loadCipSeq(
             devices: devices.map(({ device, status }) => ({
               deviceId: device.id,
               name: device.name,
+              os: device.os,
               userId: device.userId,
               status,
               latestEnvelopeVersion: latestEnvelopeVersion(group.id, device.id),
@@ -450,6 +455,7 @@ async function loadCipSeq(
     return {
       id: device.id,
       name: device.name,
+      os: device.os,
       status: device.status,
       createdAt: device.createdAt,
       certificate: certificate

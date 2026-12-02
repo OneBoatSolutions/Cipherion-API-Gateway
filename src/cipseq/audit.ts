@@ -20,6 +20,7 @@ export type AuditAction =
   | 'group.key_rotated'
   | 'group.member_role_changed'
   | 'group.member_revoked'
+  | 'group.member_left'
   | 'invitation.created'
   | 'invitation.approved'
   | 'invitation.rejected'

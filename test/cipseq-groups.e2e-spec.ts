@@ -548,6 +548,42 @@ describe('CipSeq groups (e2e)', () => {
     expect(gone.statusCode).toBe(404);
   });
 
+  it('lets a member or acting admin leave a group, but not the project admin', async () => {
+    const projectId = await createProject();
+    const group = await createGroup(projectId);
+    await addMember(group.id, acting.id, 'ACTING_ADMIN');
+    await addMember(group.id, member.id);
+    const project = `/cipseq/projects/${projectId}`;
+    const url = `${project}/groups/${group.id}`;
+    const before = await storedKeys(group.id);
+
+    expect((await call(admin, 'POST', `${url}/leave`)).statusCode).toBe(400);
+    expect((await call(outsider, 'POST', `${url}/leave`)).statusCode).toBe(404);
+
+    expect((await call(member, 'POST', `${url}/leave`)).statusCode).toBe(204);
+    expect((await call(member, 'POST', `${url}/leave`)).statusCode).toBe(404);
+    // Their only group is gone, so the project is too.
+    expect((await call(member, 'GET', project)).statusCode).toBe(404);
+
+    expect((await call(acting, 'POST', `${url}/leave`)).statusCode).toBe(204);
+    await expect(
+      cipseqPrisma.groupMember.findMany({
+        where: { groupId: group.id },
+        select: { userId: true },
+      }),
+    ).resolves.toEqual([{ userId: admin.id }]);
+
+    // Leaving never rotates the keys.
+    const after = await storedKeys(group.id);
+    expect(after.currentGdekVersion).toBe(before.currentGdekVersion);
+    const left = await cipseqPrisma.auditEvent.findMany({
+      where: { projectId, action: 'group.member_left' },
+      select: { userId: true, metadata: true },
+    });
+    expect(left).toHaveLength(2);
+    expect(left[0].metadata).toEqual({ groupId: group.id, name: GROUP.name });
+  });
+
   it('keeps a project for its admin, even with no groups left', async () => {
     const projectId = await createProject();
     const group = await createGroup(projectId);

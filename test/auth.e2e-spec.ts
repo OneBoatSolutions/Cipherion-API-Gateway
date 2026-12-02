@@ -265,7 +265,7 @@ describe('Auth (e2e)', () => {
     expect((await getSession(cookie)).json()).toBeNull();
   });
 
-  it('rejects a profile image on sign-up and update-user', async () => {
+  it('takes a profile image link on update-user only, and only https', async () => {
     const image = 'https://example.com/avatar.png';
 
     const signUp = await post('/sign-up/email', {
@@ -277,8 +277,26 @@ describe('Auth (e2e)', () => {
     expect(signUp.statusCode).toBe(400);
 
     const cookie = cookieOf(await signIn(email));
-    const update = await post('/update-user', { image }, { cookie });
-    expect(update.statusCode).toBe(400);
+    for (const bad of [
+      'http://example.com/avatar.png',
+      'javascript:alert(1)',
+      `https://example.com/${'a'.repeat(2048)}`,
+    ]) {
+      const refused = await post('/update-user', { image: bad }, { cookie });
+      expect(refused.statusCode).toBe(400);
+    }
+
+    const set = await post('/update-user', { image }, { cookie });
+    expect(set.statusCode).toBe(200);
+    expect((await getSession(cookie)).json()).toMatchObject({
+      user: { image },
+    });
+
+    const removed = await post('/update-user', { image: null }, { cookie });
+    expect(removed.statusCode).toBe(200);
+    expect((await getSession(cookie)).json()).toMatchObject({
+      user: { image: null },
+    });
   });
 
   describe('password reset', () => {
@@ -328,9 +346,9 @@ describe('Auth (e2e)', () => {
       const code = codeIn();
 
       const newPassword = 'e2e-new-password-456';
-      expect((await reset(resetEmail, wrong(code), newPassword)).statusCode).toBe(
-        400,
-      );
+      expect(
+        (await reset(resetEmail, wrong(code), newPassword)).statusCode,
+      ).toBe(400);
       // Still unchanged after a wrong code.
       expect((await getSession(before)).json()).not.toBeNull();
 

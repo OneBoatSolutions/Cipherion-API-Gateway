@@ -576,6 +576,7 @@ describe('WorkspaceController', () => {
         name: 'Ada',
         email: 'ada@cipherion.test',
         emailVerified: true,
+        image: null,
         createdAt: date,
       },
       settings: { timezone: 'UTC', locale: 'en', securityAlerts: true },
@@ -698,14 +699,19 @@ describe('WorkspaceController', () => {
       ]),
     ]);
     mocks.user.findMany.mockResolvedValue([
-      { id: user.id, name: 'Ada', email: 'ada@cipherion.test' },
+      {
+        id: user.id,
+        name: 'Ada',
+        email: 'ada@cipherion.test',
+        image: 'https://cdn.example.com/ada.png',
+      },
     ]);
 
     const { projects } = await controller.get(user);
 
     expect(mocks.user.findMany).toHaveBeenCalledWith({
       where: { id: { in: [user.id, 'gone'] } },
-      select: { id: true, name: true, email: true },
+      select: { id: true, name: true, email: true, image: true },
     });
     expect(projects[0].role).toBe('MEMBER');
     expect(projects[0].keyVersion).toBe(2);
@@ -719,8 +725,15 @@ describe('WorkspaceController', () => {
           role: 'MEMBER',
           name: 'Ada',
           email: 'ada@cipherion.test',
+          image: 'https://cdn.example.com/ada.png',
         },
-        { userId: 'gone', role: 'ADMIN', name: null, email: null },
+        {
+          userId: 'gone',
+          role: 'ADMIN',
+          name: null,
+          email: null,
+          image: null,
+        },
       ],
     });
   });

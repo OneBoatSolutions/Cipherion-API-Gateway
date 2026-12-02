@@ -735,6 +735,58 @@ describe('GroupsController', () => {
     });
   });
 
+  describe('leave', () => {
+    const leave = (user: AuthUser = member) =>
+      controller.leave(user, projectId, groupId);
+
+    it.each(['MEMBER', 'ACTING_ADMIN'])(
+      'lets a %s leave: membership and their envelopes go, keys stay',
+      async (role) => {
+        mocks.group.findFirst.mockResolvedValue(groupRow(1, [{ role }]));
+
+        await leave();
+
+        expect(mocks.groupMember.delete).toHaveBeenCalledWith({
+          where: { groupId_userId: { groupId, userId: member.id } },
+        });
+        expect(mocks.deviceEnvelope.updateMany).toHaveBeenCalledWith({
+          where: { device: { userId: member.id }, groupId, deletedAt: null },
+          data: { deletedAt: expect.any(Date) },
+        });
+        expect(mocks.kmsCall).not.toHaveBeenCalled();
+        expect(mocks.auditEvent.create).toHaveBeenCalledWith({
+          data: {
+            userId: member.id,
+            action: 'group.member_left',
+            projectId,
+            metadata: { groupId, name: 'Finance' },
+          },
+        });
+      },
+    );
+
+    it('answers 400 to the project admin', async () => {
+      await expect(leave(admin)).rejects.toBeInstanceOf(BadRequestException);
+      expect(mocks.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("answers 404 to someone who isn't in the group", async () => {
+      mocks.group.findFirst.mockResolvedValue(groupRow(1, []));
+
+      await expect(leave()).rejects.toBeInstanceOf(NotFoundException);
+      expect(mocks.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 when they were removed meanwhile', async () => {
+      mocks.group.findFirst.mockResolvedValue(
+        groupRow(1, [{ role: 'MEMBER' }]),
+      );
+      mocks.$transaction.mockRejectedValue(prismaError('P2025'));
+
+      await expect(leave()).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
   describe('revoke', () => {
     const revoke = (user: AuthUser = admin, userId = target) =>
       controller.revoke(user, projectId, groupId, userId);

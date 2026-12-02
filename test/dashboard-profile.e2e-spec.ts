@@ -62,10 +62,40 @@ describe('Dashboard profile (e2e)', () => {
       'email',
       'emailVerified',
       'id',
+      'image',
       'name',
     ]);
     // Not chosen yet.
-    expect(profile).toMatchObject({ accountType: null, companyName: null });
+    expect(profile).toMatchObject({
+      accountType: null,
+      companyName: null,
+      image: null,
+    });
+  });
+
+  it('sets and removes the profile image link, and the session sees it', async () => {
+    const image = 'https://cdn.example.com/avatars/e2e.png';
+    const patch = (payload: object) =>
+      app.inject({ method: 'PATCH', url, headers: { cookie }, payload });
+    const get = async () =>
+      (await app.inject({ method: 'GET', url, headers: { cookie } })).json<{
+        image: string | null;
+        name: string;
+      }>();
+
+    const set = await patch({ image });
+    expect(set.statusCode).toBe(200);
+    expect(set.json()).toMatchObject({ image });
+    expect((await get()).image).toBe(image);
+
+    expect(
+      (await patch({ image: 'http://cdn.example.com/a.png' })).statusCode,
+    ).toBe(400);
+    expect((await get()).image).toBe(image);
+
+    const removed = await patch({ image: null });
+    expect(removed.statusCode).toBe(200);
+    expect((await get()).image).toBeNull();
   });
 
   it('renames the user, and the session sees the new name', async () => {

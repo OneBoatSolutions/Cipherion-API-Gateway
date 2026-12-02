@@ -35,6 +35,7 @@ const PROFILE_FIELDS = {
   name: true,
   email: true,
   emailVerified: true,
+  image: true,
   createdAt: true,
 } as const;
 
@@ -56,7 +57,9 @@ export class ProfileController {
 
   // Goes through Better Auth rather than Prisma so the user cached with the
   // session in Redis is refreshed too.
-  @ApiOperation({ summary: "Update the signed-in user's name" })
+  @ApiOperation({
+    summary: "Update the signed-in user's name or profile image link",
+  })
   @ApiOkResponse({ type: ProfileWithAccountResponse })
   @ApiBadRequestResponse({ description: 'Validation failed' })
   @RateLimit()
@@ -64,14 +67,20 @@ export class ProfileController {
   async update(
     @Req() request: FastifyRequest,
     @CurrentUser() user: AuthUser,
-    @Body() { name }: UpdateProfileDto,
+    @Body() { name, image }: UpdateProfileDto,
   ): Promise<ProfileWithAccountResponse> {
-    if (name === undefined) {
+    if (name === undefined && image === undefined) {
       return this.get(user);
     }
 
     await auth.api
-      .updateUser({ headers: fromNodeHeaders(request.headers), body: { name } })
+      .updateUser({
+        headers: fromNodeHeaders(request.headers),
+        body: {
+          ...(name !== undefined && { name }),
+          ...(image !== undefined && { image }),
+        },
+      })
       .catch((error: unknown) => {
         if (error instanceof APIError) {
           throw new HttpException(

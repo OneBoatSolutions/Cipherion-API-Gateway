@@ -54,6 +54,7 @@ const publicKey = Buffer.alloc(1568, 7).toString('base64');
 const deviceRow = (status = 'ACTIVE') => ({
   id: deviceId,
   name: 'Work laptop',
+  os: null as string | null,
   status,
   createdAt: date,
 });
@@ -137,6 +138,20 @@ describe('DevicesController', () => {
           metadata: { deviceId },
         },
       });
+    });
+
+    it('stores the operating system when the device sends it', async () => {
+      mocks.device.create.mockResolvedValue({ ...deviceRow(), os: 'MACOS' });
+
+      await expect(
+        controller.register(user, { deviceId, publicKey, os: 'MACOS' }),
+      ).resolves.toMatchObject({ os: 'MACOS' });
+      expect(mocks.device.create).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ os: 'MACOS' }),
+          select: expect.objectContaining({ os: true }),
+        }),
+      );
     });
 
     it('asks for approval in every live group the user is in', async () => {
