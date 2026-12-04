@@ -202,6 +202,7 @@ describe('WorkspaceController', () => {
       groupId,
       status,
       createdAt: date,
+      reviewedAt: status === 'APPROVED' ? date : null,
       device: { id: deviceId, name: 'Laptop', userId: 'owner' },
     });
     mocks.project.findMany.mockResolvedValue([
@@ -266,8 +267,16 @@ describe('WorkspaceController', () => {
       name: 'Laptop',
       userId: 'owner',
       status: 'APPROVED',
+      approvedAt: date,
       latestEnvelopeVersion: 3,
     });
+    expect(projects[0].groups[0].devices).toContainEqual(
+      expect.objectContaining({
+        deviceId: 'dvc_1',
+        status: 'PENDING_APPROVAL',
+        approvedAt: null,
+      }),
+    );
   });
 
   describe('envelope job notifications', () => {
@@ -423,15 +432,20 @@ describe('WorkspaceController', () => {
         name: 'Laptop',
         status: 'ACTIVE',
         createdAt: date,
+        revokedAt: null,
         groups: [
           {
             groupId: 'group-1',
             status: 'PENDING_APPROVAL',
+            reviewedAt: null,
+            revokedAt: null,
             group: { name: 'Finance', projectId: 'project-1' },
           },
           {
             groupId: 'group-1',
             status: 'REVOKED',
+            reviewedAt: date,
+            revokedAt: date,
             group: { name: 'Finance', projectId: 'project-1' },
           },
         ],
@@ -450,9 +464,56 @@ describe('WorkspaceController', () => {
         groupId: 'group-1',
         groupName: 'Finance',
         status: 'PENDING_APPROVAL',
+        approvedAt: null,
+        revokedAt: null,
       },
     ]);
+    expect(devices[0].revokedAt).toBeNull();
     expect(devices[0].certificate).toBeNull();
+  });
+
+  it('gives when a device was approved and revoked, per group and everywhere', async () => {
+    const approved = new Date('2026-11-01T00:00:00.000Z');
+    const revoked = new Date('2026-11-05T00:00:00.000Z');
+    const row = (groupId: string, status: string, reviewedAt: Date | null) => ({
+      groupId,
+      status,
+      reviewedAt,
+      revokedAt: status === 'REVOKED' ? revoked : null,
+      group: { name: groupId, projectId: 'project-1' },
+    });
+    mocks.device.findMany.mockResolvedValue([
+      {
+        id: 'dvc_1',
+        name: 'Laptop',
+        status: 'REVOKED',
+        createdAt: date,
+        revokedAt: revoked,
+        groups: [
+          row('approved', 'APPROVED', approved),
+          row('revoked-after-approval', 'REVOKED', approved),
+          row('revoked-while-pending', 'REVOKED', null),
+          row('rejected', 'REJECTED', approved),
+        ],
+        certificates: [],
+      },
+    ]);
+
+    const { devices } = await controller.get(user);
+
+    expect(devices[0].revokedAt).toEqual(revoked);
+    expect(
+      devices[0].groups.map(({ groupId, approvedAt, revokedAt }) => [
+        groupId,
+        approvedAt,
+        revokedAt,
+      ]),
+    ).toEqual([
+      ['approved', approved, null],
+      ['revoked-after-approval', approved, revoked],
+      ['revoked-while-pending', null, revoked],
+      ['rejected', null, null],
+    ]);
   });
 
   it.each([

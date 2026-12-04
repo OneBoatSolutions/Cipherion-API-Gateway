@@ -66,6 +66,12 @@ function certificateState(certificate: {
   return certificate.supersededAt ? 'SUPERSEDED' : 'ACTIVE';
 }
 
+// reviewedAt is set by an approval or a rejection. A REVOKED row has it only
+// if it was approved before, since revoking a pending row doesn't review it.
+function approvedAt(status: string, reviewedAt: Date | null): Date | null {
+  return status === 'APPROVED' || status === 'REVOKED' ? reviewedAt : null;
+}
+
 // Everything the signed-in user is a part of. Scoped in the queries themselves,
 // so rows the user can't see never leave the database.
 async function loadCipSeq(
@@ -213,6 +219,7 @@ async function loadCipSeq(
         os: true,
         status: true,
         createdAt: true,
+        revokedAt: true,
         groups: {
           where: { group: { archivedAt: null, project: { archivedAt: null } } },
           // Newest first: a group's earlier rows are history.
@@ -220,6 +227,8 @@ async function loadCipSeq(
           select: {
             groupId: true,
             status: true,
+            reviewedAt: true,
+            revokedAt: true,
             group: { select: { name: true, projectId: true } },
           },
         },
@@ -450,12 +459,13 @@ async function loadCipSeq(
             pendingInvitations: invitations.map((invitation) =>
               toInvitationResponse(invitation, project.id),
             ),
-            devices: devices.map(({ device, status }) => ({
+            devices: devices.map(({ device, status, reviewedAt }) => ({
               deviceId: device.id,
               name: device.name,
               os: device.os,
               userId: device.userId,
               status,
+              approvedAt: approvedAt(status, reviewedAt),
               latestEnvelopeVersion: latestEnvelopeVersion(group.id, device.id),
             })),
           });
@@ -573,6 +583,7 @@ async function loadCipSeq(
       os: device.os,
       status: device.status,
       createdAt: device.createdAt,
+      revokedAt: device.revokedAt,
       certificate: certificate
         ? {
             serialNumber: certificate.serialNumber,
@@ -591,6 +602,8 @@ async function loadCipSeq(
             groupId: row.groupId,
             groupName: row.group.name,
             status: row.status,
+            approvedAt: approvedAt(row.status, row.reviewedAt),
+            revokedAt: row.revokedAt,
           },
         ];
       }),

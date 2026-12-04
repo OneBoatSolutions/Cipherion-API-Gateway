@@ -128,6 +128,7 @@
 - [x] Leave a group (member or acting admin)
 - [x] Device operating system on registration, returned on the device and in the workspace
 - [x] Profile image link on update-user, returned in the profile and workspace
+- [x] Device approval and revoke times (`approvedAt`, `revokedAt`) in the workspace
 - [ ] Decide whether the gateway should host profile images itself, so viewing a member's picture doesn't reveal the viewer's IP to a third-party host
 - [ ] Engine team: confirm the gateway can compute `itemHash` from a `CIP:` token, and make the encrypt result report mandatory, so a token can be traced to its operation
 - [ ] Statistics from the operation records (by data kind, size, outcome, MIME type, device, member and group), once the views are agreed
