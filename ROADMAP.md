@@ -131,6 +131,7 @@
 - [ ] Decide whether the gateway should host profile images itself, so viewing a member's picture doesn't reveal the viewer's IP to a third-party host
 - [ ] Engine team: confirm the gateway can compute `itemHash` from a `CIP:` token, and make the encrypt result report mandatory, so a token can be traced to its operation
 - [ ] Statistics from the operation records (by data kind, size, outcome, MIME type, device, member and group), once the views are agreed
+- [x] Platform statistics for management: `/admin/metrics` with admin API keys (created, listed and revoked by master accounts with their password), custom date ranges, and API and engine calls, success rates, errors, latency and data by OS, a leaderboard, top endpoints, and active and inactive users and projects
 - [ ] Admin dashboard statistics and admin changes to plans and limits (with billing tiers)
 - [ ] Project admin handover and a plan for lost passphrases (one admin per project, no recovery today)
 - [ ] Confirm with the KMS: where the master key lives and how it is backed up and rotated (the proto has no RPC to re-wrap root keys), and whether wrapped keys are bound to their project id

@@ -53,6 +53,10 @@ export type AuditAction =
   // written after the change commits (src/dashboard/account-type.ts).
   | 'account.type_set'
   | 'account.company_renamed'
+  // Keys for GET /admin/metrics, managed by master accounts
+  // (src/master/admin-keys.ts). Never the key itself.
+  | 'admin_key.created'
+  | 'admin_key.revoked'
   // Not written yet: deleting an account isn't possible. Named now because the
   // master metrics count it; the delete-account work must write it.
   | 'account.deleted';
@@ -97,6 +101,7 @@ type AuditMetadata =
   | { deviceId: string; operation: string }
   | { noticeId: string }
   | { accountType: 'INDIVIDUAL' | 'COMPANY' }
+  | { keyId: string; name: string }
   | {
       deviceId: string;
       groupId: string;

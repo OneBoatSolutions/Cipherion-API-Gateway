@@ -627,3 +627,48 @@ model MasterMetricsSnapshot {
 
   @@map("masterMetricsSnapshot")
 }
+
+// A key for GET /admin/metrics, for management dashboards with no CipSeQ
+// account. Master accounts create, list and revoke keys, entering their
+// password each time (src/master/admin-keys.ts). The key itself is shown once
+// and never stored: only its SHA-256, which is enough for 32 random bytes.
+model AdminApiKey {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  name            String
+  // Hex SHA-256 of the whole key.
+  keyHash         String    @unique
+  // The key's first characters, so a list can show which key is which.
+  keyPrefix       String
+  // Better Auth user ids.
+  createdByUserId String
+  createdAt       DateTime  @default(now())
+  // Updated at most once a minute.
+  lastUsedAt      DateTime?
+  revokedAt       DateTime?
+  revokedByUserId String?
+
+  @@map("adminApiKey")
+}
+
+enum RequestListener {
+  MAIN
+  ENGINE
+}
+
+// Requests per hour, route template and status, for the platform statistics.
+// Counted in memory and added here every minute (src/lib/request-stats.ts).
+// The route is the template, never the path, so it holds no ids.
+model ApiRequestStat {
+  hour     DateTime
+  listener RequestListener
+  method   String
+  route    String
+  status   Int
+  count    BigInt          @default(0)
+  // The gateway's own handling time, summed.
+  totalMs  BigInt          @default(0)
+
+  // Starts with the hour, so it also serves the range queries.
+  @@id([hour, listener, method, route, status])
+  @@map("apiRequestStat")
+}

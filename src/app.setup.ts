@@ -6,6 +6,7 @@ import {
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { trustedOrigins } from './config/env.js';
 import { ipRateLimitHook } from './lib/ip-rate-limit.js';
+import { requestStatsHook } from './lib/request-stats.js';
 
 export const API_PREFIX = 'api/v1';
 
@@ -25,7 +26,10 @@ export function configureApp(app: NestFastifyApplication): void {
   app.useGlobalPipes(validationPipe());
 
   // Per client IP, before any route or session lookup (src/lib/ip-rate-limit.ts).
-  app.getHttpAdapter().getInstance().addHook('onRequest', ipRateLimitHook);
+  const fastify = app.getHttpAdapter().getInstance();
+  fastify.addHook('onRequest', ipRateLimitHook);
+  // Counted for the platform statistics (src/lib/request-stats.ts).
+  fastify.addHook('onResponse', requestStatsHook('MAIN'));
 }
 
 // Shared with the engine listener, which doesn't use the rest of configureApp().

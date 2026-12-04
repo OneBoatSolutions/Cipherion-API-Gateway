@@ -83,7 +83,8 @@ The console app sits behind Traefik on `PORT`. The [engine listener](#engine-lis
 │   ├── cipseq/              # CipSeq routes (projects, groups, invitations, devices), envelope jobs, access checks, audit events, device certificates, envelope delivery and metrics
 │   ├── engine/              # Engine listener on :3443: TLS setup, device identity, guards, enrol/renew and encrypt/decrypt controllers
 │   ├── workspace/           # GET /api/v1/workspace: everything the signed-in user is a part of
-│   ├── master/              # GET /api/v1/master/metrics: platform totals, for master accounts only
+│   ├── master/              # GET /api/v1/master/metrics (platform totals and statistics) and admin API keys, for master accounts only
+│   ├── admin/               # GET /api/v1/admin/metrics, with an admin API key instead of a session
 │   ├── health/              # Liveness (/api/v1/health) and readiness (/api/v1/ready) endpoints
 │   ├── lib/prisma.ts        # Shared pg pool and PrismaClient for the auth database
 │   ├── lib/cipseq-prisma.ts # Shared pg pool and PrismaClient for the CipSeq database
@@ -871,7 +872,8 @@ The monthly limits add `resetsAt`, the 1st of next month in UTC. `limit` is one 
 
 | Method | Path | Description |
 | --- | --- | --- |
-| `GET` | `/api/v1/master/metrics` | Platform-wide counts for `today`, `week`, `month` and `year`, each with totals and a time series. Served from a snapshot taken at 00:00, 06:00, 12:00 and 18:00 UTC (and at startup if the stored one is older), so the counts are at most 6 hours old; `generatedAt` says when. Anyone else gets `404` |
+| `GET` | `/api/v1/master/metrics` | Platform-wide counts for `today`, `week`, `month` and `year`, each with totals, a time series and the [platform statistics](#platform-statistics). Served from a snapshot taken at 00:00, 06:00, 12:00 and 18:00 UTC (and at startup if the stored one is older or from an older version), so the figures are at most 6 hours old; `generatedAt` says when. With `from` and `to`, a [custom range](#platform-statistics) computed live. Anyone else gets `404` |
+| `POST`, `DELETE` | `/api/v1/master/admin-keys…` | Create, list and revoke [admin API keys](#admin-api-keys), entering the password each time |
 
 ```json
 {
@@ -914,6 +916,51 @@ The monthly limits add `resetsAt`, the 1st of next month in UTC. `limit` is one 
 - **Sources:** encryptions and decryptions from `envelopeDelivery`; accounts from the auth database's `user` table; projects, groups and devices from their `createdAt`, and permanent deletes from `deletedAt` (a deleted row stays, so created counts include ones deleted since); archives from `project.archived` and `group.archived` audit rows; revocations from audit rows (`group.member_revoked` and `project.member_revoked`; `device.revoked` from a group, a project or everywhere), one per revocation.
 - **Accounts deleted:** always `0` for now. Deleting an account isn't possible yet, and that work must write an `account.deleted` audit row.
 
+### Platform statistics
+
+Each period, and a custom range, also carries these sections, for the whole period (`src/master/platform-stats.ts`):
+
+| Field | What it is | Source |
+| --- | --- | --- |
+| `apiCalls` | Requests to the main API, `total` and `byArea` (`cipseq` with `/workspace`, `dashboard`, `auth`, `master`, `other`), plus `unmatched` (requests for no route, mostly scanners, not in `total`) | Request counter |
+| `engineCalls` | Requests on the engine port, `total` and `byCall`: `register`, `enrol`, `renew`, `encrypt`, `decrypt` (refused fetches included), `result`, `other` | Request counter |
+| `successRate` | For `encrypt` and `decrypt`: `succeeded`, `failed`, `unknown` (no result 10 minutes after the fetch) and `rate` = succeeded / (succeeded + failed + unknown), or `null` with none. Results still due, and engines that report none, are left out | `envelopeDelivery` |
+| `errors` | `engine`: failed operations by the `errorCode` the engine reported. `gateway`: answers of 400 or more, by route and status. Each with `distinct` and `items`, most frequent first | Both |
+| `latencyByOs` | Average `durationMs` per device OS and operation, over the operations that reported one. A device that never sent its OS is `UNKNOWN` | `envelopeDelivery` |
+| `bytesByOs` | Plaintext bytes per device OS and operation | `envelopeDelivery` |
+| `leaderboard` | The 100 users with the most operations: name, email, `plan` (`FREE`, or `MASTER`), operations, success rate, bytes encrypted and decrypted, average encrypt and decrypt time, live `projects` they administer or are in a group of (as of now), and `lastOperationAt` | Both databases |
+| `topEndpoints` | The 10 most called routes on both ports, with `avgMs`, the gateway's own handling time | Request counter |
+| `users`, `projects` | `active` (an operation in the 14 days before the period's end, or now if sooner), `inactive` (operations, none in those 14 days) and `never`. Only accounts, and projects not deleted, that existed at the end | Both databases |
+
+- **The request counter** (`src/lib/request-stats.ts`) counts every request on both ports by hour, method, route template and status, in memory, and adds the counts to `apiRequestStat` every minute and at shutdown, so a crash loses at most a minute. Only the route template is kept (`/api/v1/cipseq/projects/:id`), never the path, so no id or token is stored. Not counted: `GET /api/v1`, `/health`, `/ready`, the API docs, both metrics routes and CORS preflights. **Counts start when the counter was deployed**: earlier periods show `0` for `apiCalls`, `engineCalls`, gateway errors and `topEndpoints`. A custom range is matched by the hours it starts and ends in.
+- **Engine claims:** durations, sizes and error codes come from the engines. They're fine for statistics and never used for billing or limits.
+
+**Custom ranges:** `GET /api/v1/master/metrics?from=<ISO 8601>&to=<ISO 8601>` (and the same on `/admin/metrics`) computes one range live, instead of the snapshot, and answers `{ "generatedAt": "...", "range": { "start", "end", "totals", "series", "apiCalls", "...": "every section" } }`.
+
+- **Rules:** `from` before `to`, at most 366 days, `to` not in the future; otherwise `400`. Send both or neither.
+- **Buckets:** UTC hours up to 2 days, days up to 92 days, calendar months after that. The first and last can be partial.
+- **Limits:** 5 custom ranges a minute per master account or admin key. The queries stop after 30 seconds, answering `503`.
+
+### Admin API keys
+
+Management dashboards read the same figures without an account, with an admin API key:
+
+| Method | Path | Who | Description |
+| --- | --- | --- | --- |
+| `GET` | `/api/v1/admin/metrics` | An admin API key | The same response as `/master/metrics`, snapshot or custom range. 30 requests a minute per key. A missing, wrong or revoked key gets `404` |
+| `POST` | `/api/v1/master/admin-keys` | Master accounts | `{ "name", "password" }`: creates a key and returns it once, as `key`, with `id`, `name` and `keyPrefix`. `409` past 10 active keys |
+| `POST` | `/api/v1/master/admin-keys/list` | Master accounts | `{ "password" }`: every key, revoked ones included, newest first, without the key. A POST so the password stays out of URLs |
+| `DELETE` | `/api/v1/master/admin-keys/:keyId` | Master accounts | `{ "password" }`: revokes the key, which stops working on its next request. `204`, again if already revoked; `404` for an unknown id |
+
+```bash
+curl -H "Authorization: Bearer cip_admin_…" https://<gateway>/api/v1/admin/metrics
+```
+
+- **Password each time:** every key route needs the master account's password, so a stolen session cookie alone can't make a key that outlives it. A wrong password answers `403`; 5 wrong passwords in 15 minutes answer `429`. An account that signs in only with Google or GitHub gets `403` until it sets a password.
+- **Storage:** a key is `cip_admin_` and 43 random base64url characters. Only its SHA-256 is stored, with its first 16 characters to tell keys apart, its name, who created and revoked it, and when it was last used (to the minute). It's never logged.
+- **Records:** creating and revoking are audited as `admin_key.created` and `admin_key.revoked`, and every master account is emailed each time.
+- **From a server only:** call `/admin/metrics` from the dashboard's backend. A key in browser code can be copied by anyone who opens the page, and the route isn't open to other sites' browsers (CORS).
+
 ## Protecting routes
 
 A global `AuthGuard` runs before every route. Without a valid session cookie the request is rejected with `401 Unauthorized`, so **new routes are protected by default**.
@@ -951,6 +998,9 @@ Every limit is counted in Redis, per 60-second window. Over a limit, the answer 
 | 600 requests a minute | every route except `/api/v1/auth/*`, `/health`, `/ready` and `OPTIONS` preflights, before the session lookup | client IP | not enforced (logged once) |
 | 60 writes a minute | every `POST`, `PATCH`, `PUT` and `DELETE` in CipSeq and the Dashboard (`@RateLimit()`) | signed-in user | `503` |
 | 100 requests a minute, tighter for email codes, the desktop code and desktop starts | `/api/v1/auth/*` (Better Auth's limiter, plus the desktop starts) | client IP | `503` |
+| 30 requests a minute | `GET /api/v1/admin/metrics` | admin API key | `503` |
+| 5 custom ranges a minute | `?from=&to=` on both metrics routes | admin API key, or master account | `503` |
+| 5 wrong passwords in 15 minutes | the admin key routes | master account | `503` |
 
 The client IP is a single-value `X-Forwarded-For` that is an IP address, otherwise the socket's address (`clientIp()`, `src/lib/client-ip.ts`). In production, Coolify's Traefik replaces any `X-Forwarded-For` a client sends with the client's real address. The engine listener (port 3443) has its own limits and uses the socket address.
 

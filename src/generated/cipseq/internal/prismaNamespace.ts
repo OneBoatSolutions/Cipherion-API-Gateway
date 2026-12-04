@@ -417,7 +417,9 @@ export const ModelName = {
   AccessRefusal: 'AccessRefusal',
   AccessRefusalNotice: 'AccessRefusalNotice',
   DeviceFormerGroup: 'DeviceFormerGroup',
-  MasterMetricsSnapshot: 'MasterMetricsSnapshot'
+  MasterMetricsSnapshot: 'MasterMetricsSnapshot',
+  AdminApiKey: 'AdminApiKey',
+  ApiRequestStat: 'ApiRequestStat'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -433,7 +435,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "project" | "projectKeys" | "projectKeyVersion" | "group" | "groupKeys" | "groupKeyVersion" | "groupMember" | "groupInvitation" | "device" | "deviceCertificate" | "deviceCertificateAttempt" | "deviceCertificateNotice" | "groupDevice" | "deviceEnvelope" | "envelopeJob" | "auditEvent" | "envelopeDelivery" | "accessRefusal" | "accessRefusalNotice" | "deviceFormerGroup" | "masterMetricsSnapshot"
+    modelProps: "project" | "projectKeys" | "projectKeyVersion" | "group" | "groupKeys" | "groupKeyVersion" | "groupMember" | "groupInvitation" | "device" | "deviceCertificate" | "deviceCertificateAttempt" | "deviceCertificateNotice" | "groupDevice" | "deviceEnvelope" | "envelopeJob" | "auditEvent" | "envelopeDelivery" | "accessRefusal" | "accessRefusalNotice" | "deviceFormerGroup" | "masterMetricsSnapshot" | "adminApiKey" | "apiRequestStat"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1991,6 +1993,154 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    AdminApiKey: {
+      payload: Prisma.$AdminApiKeyPayload<ExtArgs>
+      fields: Prisma.AdminApiKeyFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AdminApiKeyFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminApiKeyPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AdminApiKeyFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminApiKeyPayload>
+        }
+        findFirst: {
+          args: Prisma.AdminApiKeyFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminApiKeyPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AdminApiKeyFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminApiKeyPayload>
+        }
+        findMany: {
+          args: Prisma.AdminApiKeyFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminApiKeyPayload>[]
+        }
+        create: {
+          args: Prisma.AdminApiKeyCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminApiKeyPayload>
+        }
+        createMany: {
+          args: Prisma.AdminApiKeyCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AdminApiKeyCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminApiKeyPayload>[]
+        }
+        delete: {
+          args: Prisma.AdminApiKeyDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminApiKeyPayload>
+        }
+        update: {
+          args: Prisma.AdminApiKeyUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminApiKeyPayload>
+        }
+        deleteMany: {
+          args: Prisma.AdminApiKeyDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AdminApiKeyUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AdminApiKeyUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminApiKeyPayload>[]
+        }
+        upsert: {
+          args: Prisma.AdminApiKeyUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AdminApiKeyPayload>
+        }
+        aggregate: {
+          args: Prisma.AdminApiKeyAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAdminApiKey>
+        }
+        groupBy: {
+          args: Prisma.AdminApiKeyGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AdminApiKeyGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AdminApiKeyCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AdminApiKeyCountAggregateOutputType> | number
+        }
+      }
+    }
+    ApiRequestStat: {
+      payload: Prisma.$ApiRequestStatPayload<ExtArgs>
+      fields: Prisma.ApiRequestStatFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.ApiRequestStatFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApiRequestStatPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.ApiRequestStatFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApiRequestStatPayload>
+        }
+        findFirst: {
+          args: Prisma.ApiRequestStatFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApiRequestStatPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.ApiRequestStatFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApiRequestStatPayload>
+        }
+        findMany: {
+          args: Prisma.ApiRequestStatFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApiRequestStatPayload>[]
+        }
+        create: {
+          args: Prisma.ApiRequestStatCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApiRequestStatPayload>
+        }
+        createMany: {
+          args: Prisma.ApiRequestStatCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.ApiRequestStatCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApiRequestStatPayload>[]
+        }
+        delete: {
+          args: Prisma.ApiRequestStatDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApiRequestStatPayload>
+        }
+        update: {
+          args: Prisma.ApiRequestStatUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApiRequestStatPayload>
+        }
+        deleteMany: {
+          args: Prisma.ApiRequestStatDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.ApiRequestStatUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.ApiRequestStatUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApiRequestStatPayload>[]
+        }
+        upsert: {
+          args: Prisma.ApiRequestStatUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$ApiRequestStatPayload>
+        }
+        aggregate: {
+          args: Prisma.ApiRequestStatAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateApiRequestStat>
+        }
+        groupBy: {
+          args: Prisma.ApiRequestStatGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ApiRequestStatGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.ApiRequestStatCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.ApiRequestStatCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -2335,6 +2485,34 @@ export const MasterMetricsSnapshotScalarFieldEnum = {
 export type MasterMetricsSnapshotScalarFieldEnum = (typeof MasterMetricsSnapshotScalarFieldEnum)[keyof typeof MasterMetricsSnapshotScalarFieldEnum]
 
 
+export const AdminApiKeyScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  keyHash: 'keyHash',
+  keyPrefix: 'keyPrefix',
+  createdByUserId: 'createdByUserId',
+  createdAt: 'createdAt',
+  lastUsedAt: 'lastUsedAt',
+  revokedAt: 'revokedAt',
+  revokedByUserId: 'revokedByUserId'
+} as const
+
+export type AdminApiKeyScalarFieldEnum = (typeof AdminApiKeyScalarFieldEnum)[keyof typeof AdminApiKeyScalarFieldEnum]
+
+
+export const ApiRequestStatScalarFieldEnum = {
+  hour: 'hour',
+  listener: 'listener',
+  method: 'method',
+  route: 'route',
+  status: 'status',
+  count: 'count',
+  totalMs: 'totalMs'
+} as const
+
+export type ApiRequestStatScalarFieldEnum = (typeof ApiRequestStatScalarFieldEnum)[keyof typeof ApiRequestStatScalarFieldEnum]
+
+
 export const SortOrder = {
   asc: 'asc',
   desc: 'desc'
@@ -2656,6 +2834,20 @@ export type ListEnumAccessRefusalReasonFieldRefInput<$PrismaModel> = FieldRefInp
 
 
 /**
+ * Reference to a field of type 'RequestListener'
+ */
+export type EnumRequestListenerFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RequestListener'>
+    
+
+
+/**
+ * Reference to a field of type 'RequestListener[]'
+ */
+export type ListEnumRequestListenerFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RequestListener[]'>
+    
+
+
+/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -2840,6 +3032,8 @@ export type GlobalOmitConfig = {
   accessRefusalNotice?: Prisma.AccessRefusalNoticeOmit
   deviceFormerGroup?: Prisma.DeviceFormerGroupOmit
   masterMetricsSnapshot?: Prisma.MasterMetricsSnapshotOmit
+  adminApiKey?: Prisma.AdminApiKeyOmit
+  apiRequestStat?: Prisma.ApiRequestStatOmit
 }
 
 /* Types for Logging */

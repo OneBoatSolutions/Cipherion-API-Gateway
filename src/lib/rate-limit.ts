@@ -1,3 +1,4 @@
+import { HttpException, ServiceUnavailableException } from '@nestjs/common';
 import { redis } from './redis.js';
 
 // Rate limits on the main app (src/lib/rate-limit.guard.ts and
@@ -10,6 +11,11 @@ export const RATE_LIMIT_DEFAULTS = Object.freeze({
   // like the engine listener's, because offices, VPNs and mobile networks
   // share one IP: this only stops floods.
   ipRequestsPerMinute: 600,
+  // GET /admin/metrics, per admin API key.
+  adminKeyRequestsPerMinute: 30,
+  // Custom metrics ranges, which query the databases live: per admin API key,
+  // or per master account.
+  metricsRangesPerMinute: 5,
 });
 export const RATE_LIMITS: {
   -readonly [K in keyof typeof RATE_LIMIT_DEFAULTS]: number;
@@ -38,4 +44,29 @@ export async function countInWindow(
   windowSeconds: number,
 ): Promise<number> {
   return Number(await redis.eval(COUNT_SCRIPT, 1, key, windowSeconds));
+}
+
+// For a limit checked inside a route rather than by @RateLimit(). Fails
+// closed, like RateLimitGuard: 503 while Redis is down, 429 over the limit.
+export async function enforceLimit(
+  key: string,
+  limit: number,
+  windowSeconds: number,
+  reply?: { header(name: string, value: string): unknown },
+): Promise<void> {
+  let count: number;
+  try {
+    count = await countInWindow(key, windowSeconds);
+  } catch {
+    throw new ServiceUnavailableException(
+      'Unavailable. Please try again shortly.',
+    );
+  }
+  if (count > limit) {
+    reply?.header('Retry-After', String(windowSeconds));
+    throw new HttpException(
+      { statusCode: 429, message: TOO_MANY_REQUESTS_MESSAGE },
+      429,
+    );
+  }
 }
