@@ -3,10 +3,13 @@ import {
   ConflictException,
   ForbiddenException,
   NotFoundException,
+  ServiceUnavailableException,
 } from '@nestjs/common';
+import type { FastifyRequest } from 'fastify';
 import type { AuthUser } from '../auth/auth.types.js';
 import { Prisma } from '../generated/cipseq/client.js';
 import { DevicesController } from './devices.controller.js';
+import type { DeleteDeviceDto } from './devices.dto.js';
 
 const mocks = vi.hoisted(() => ({
   $transaction: vi.fn(),
@@ -22,13 +25,35 @@ const mocks = vi.hoisted(() => ({
   groupDevice: {
     create: vi.fn(),
     findFirst: vi.fn(),
+    findMany: vi.fn(),
     updateMany: vi.fn(),
     deleteMany: vi.fn(),
   },
-  deviceEnvelope: { updateMany: vi.fn(), deleteMany: vi.fn() },
+  deviceEnvelope: {
+    updateMany: vi.fn(),
+    deleteMany: vi.fn(),
+    groupBy: vi.fn(),
+  },
   deviceCertificateAttempt: { deleteMany: vi.fn() },
   deviceCertificateNotice: { deleteMany: vi.fn() },
+  deviceFormerGroup: { createMany: vi.fn() },
+  group: { findMany: vi.fn() },
+  accessRefusalNotice: {
+    findFirst: vi.fn(),
+    create: vi.fn(),
+    update: vi.fn(),
+  },
   auditEvent: { create: vi.fn() },
+}));
+
+const sessions = vi.hoisted(() => ({ signOutOtherSessions: vi.fn() }));
+vi.mock('../auth/sessions.js', () => sessions);
+
+// Emails go out after the commit; here only what was handed over is checked.
+const alerts = vi.hoisted(() => ({ sendAccessAlerts: vi.fn() }));
+vi.mock('./access-refusals.js', async (importOriginal) => ({
+  ...(await importOriginal<object>()),
+  sendAccessAlerts: alerts.sendAccessAlerts,
 }));
 
 const plan = vi.hoisted(() => ({ assertDeviceAllowed: vi.fn() }));
@@ -81,6 +106,10 @@ describe('DevicesController', () => {
     mocks.groupMember.findMany.mockResolvedValue([]);
     mocks.device.create.mockResolvedValue(deviceRow());
     mocks.device.findFirst.mockResolvedValue(deviceRow());
+    mocks.groupDevice.findMany.mockResolvedValue([]);
+    mocks.deviceEnvelope.groupBy.mockResolvedValue([]);
+    mocks.group.findMany.mockResolvedValue([]);
+    mocks.accessRefusalNotice.findFirst.mockResolvedValue(null);
   });
 
   describe('register', () => {
@@ -340,7 +369,12 @@ describe('DevicesController', () => {
   });
 
   describe('delete', () => {
-    const expectDeleted = () => {
+    const session = { token: 'current-token' };
+    const request = { session } as unknown as FastifyRequest;
+    const remove = (body: DeleteDeviceDto = {}) =>
+      controller.delete(user, request, deviceId, body);
+
+    const expectDeleted = (lost = false) => {
       for (const model of [
         mocks.deviceEnvelope,
         mocks.groupDevice,
@@ -351,7 +385,9 @@ describe('DevicesController', () => {
       }
       expect(mocks.device.update).toHaveBeenCalledWith({
         where: { id: deviceId, deletedAt: null },
-        data: { deletedAt: expect.any(Date) },
+        data: lost
+          ? { deletedAt: expect.any(Date), lostAt: expect.any(Date) }
+          : { deletedAt: expect.any(Date) },
       });
       // Certificates stay, revoked, for the operation records.
       expect(mocks.auditEvent.create).toHaveBeenCalledWith({
@@ -359,7 +395,7 @@ describe('DevicesController', () => {
           userId: user.id,
           action: 'device.deleted',
           projectId: null,
-          metadata: { deviceId },
+          metadata: { deviceId, lost },
         },
       });
     };
@@ -367,7 +403,7 @@ describe('DevicesController', () => {
     it('revokes an active device everywhere, then deletes it, in one transaction', async () => {
       mocks.device.findFirst.mockResolvedValue(deviceRow());
 
-      await controller.delete(user, deviceId);
+      await remove();
 
       expect(mocks.$transaction).toHaveBeenCalledTimes(1);
       expect(mocks.device.findFirst).toHaveBeenCalledWith(
@@ -384,34 +420,146 @@ describe('DevicesController', () => {
         data: { revokedAt: expect.any(Date) },
       });
       expectDeleted();
+      expect(sessions.signOutOtherSessions).not.toHaveBeenCalled();
+      expect(alerts.sendAccessAlerts).toHaveBeenCalledWith([]);
     });
 
     it('deletes a device that was already revoked, under the device lock', async () => {
       mocks.device.findFirst.mockResolvedValue(deviceRow('REVOKED'));
 
-      await controller.delete(user, deviceId);
+      await remove();
 
       expect(mocks.$executeRaw).toHaveBeenCalledTimes(1);
       expect(mocks.deviceCertificate.updateMany).not.toHaveBeenCalled();
       expectDeleted();
     });
 
+    it('saves the groups it was approved for, with the key version it had, before its approvals go', async () => {
+      mocks.groupDevice.findMany.mockResolvedValue([
+        { groupId, group: { projectId } },
+        { groupId: 'never-keyed', group: { projectId } },
+      ]);
+      mocks.deviceEnvelope.groupBy.mockResolvedValue([
+        { groupId, _max: { envelopeVersion: 3 } },
+      ]);
+
+      await remove();
+
+      expect(mocks.groupDevice.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            deviceId,
+            OR: [
+              { status: 'APPROVED' },
+              { status: 'REVOKED', reviewedAt: { not: null } },
+            ],
+            group: { deletedAt: null },
+          },
+        }),
+      );
+      expect(mocks.deviceFormerGroup.createMany).toHaveBeenCalledWith({
+        data: [
+          { deviceId, groupId, projectId, keyVersion: 3 },
+          { deviceId, groupId: 'never-keyed', projectId, keyVersion: null },
+        ],
+        skipDuplicates: true,
+      });
+      const saved =
+        mocks.deviceFormerGroup.createMany.mock.invocationCallOrder[0];
+      const removed = mocks.groupDevice.deleteMany.mock.invocationCallOrder[0];
+      expect(saved).toBeLessThan(removed);
+      // Not lost: nobody is alerted until it's used.
+      expect(mocks.accessRefusalNotice.create).not.toHaveBeenCalled();
+    });
+
+    it("alerts the former groups' admins at once when it was lost, but not the owner", async () => {
+      mocks.groupDevice.findMany.mockResolvedValue([
+        { groupId, group: { projectId } },
+      ]);
+      mocks.group.findMany.mockResolvedValue([
+        {
+          id: groupId,
+          project: { adminUserId: 'admin-1' },
+          members: [{ userId: 'acting-1' }, { userId: user.id }],
+        },
+      ]);
+
+      await remove({ lost: true });
+
+      expectDeleted(true);
+      for (const recipientUserId of ['admin-1', 'acting-1']) {
+        expect(mocks.accessRefusalNotice.create).toHaveBeenCalledWith({
+          data: {
+            recipientUserId,
+            reason: 'DEVICE_LOST',
+            deviceId,
+            groupId,
+            projectId,
+            attemptCount: 0,
+            lastAttemptAt: null,
+            createdAt: expect.any(Date),
+          },
+        });
+      }
+      expect(mocks.accessRefusalNotice.create).toHaveBeenCalledTimes(2);
+      expect(alerts.sendAccessAlerts).toHaveBeenCalledWith([
+        expect.objectContaining({
+          recipientUserId: 'admin-1',
+          attempt: false,
+          reason: 'DEVICE_LOST',
+        }),
+        expect.objectContaining({ recipientUserId: 'acting-1' }),
+      ]);
+    });
+
+    it('signs out every other session first, and audits it', async () => {
+      sessions.signOutOtherSessions.mockResolvedValue(2);
+
+      await remove({ signOutEverywhere: true });
+
+      expect(sessions.signOutOtherSessions).toHaveBeenCalledWith(
+        user.id,
+        'current-token',
+      );
+      expect(
+        sessions.signOutOtherSessions.mock.invocationCallOrder[0],
+      ).toBeLessThan(mocks.$transaction.mock.invocationCallOrder[0]);
+      expect(mocks.auditEvent.create).toHaveBeenCalledWith({
+        data: {
+          userId: user.id,
+          action: 'auth.sessions_revoked',
+          projectId: null,
+          metadata: { count: 2, reason: 'device_deleted', deviceId },
+        },
+      });
+      expectDeleted();
+    });
+
+    it('deletes nothing when the other sessions could not be signed out', async () => {
+      sessions.signOutOtherSessions.mockRejectedValue(new Error('down'));
+
+      await expect(remove({ signOutEverywhere: true })).rejects.toBeInstanceOf(
+        ServiceUnavailableException,
+      );
+      expect(mocks.$transaction).not.toHaveBeenCalled();
+    });
+
     it("answers 404 for someone else's device, or one already deleted", async () => {
       mocks.device.findFirst.mockResolvedValue(null);
 
-      await expect(controller.delete(user, deviceId)).rejects.toBeInstanceOf(
+      await expect(remove({ signOutEverywhere: true })).rejects.toBeInstanceOf(
         NotFoundException,
       );
       expect(mocks.$transaction).not.toHaveBeenCalled();
+      expect(sessions.signOutOtherSessions).not.toHaveBeenCalled();
     });
 
     it('answers 409 when a concurrent request deleted it first', async () => {
       mocks.device.findFirst.mockResolvedValue(deviceRow('REVOKED'));
       mocks.$transaction.mockRejectedValue(prismaError('P2025'));
 
-      await expect(controller.delete(user, deviceId)).rejects.toBeInstanceOf(
-        ConflictException,
-      );
+      await expect(remove()).rejects.toBeInstanceOf(ConflictException);
+      expect(alerts.sendAccessAlerts).not.toHaveBeenCalled();
     });
   });
 });

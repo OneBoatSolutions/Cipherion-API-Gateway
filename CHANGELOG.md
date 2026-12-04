@@ -23,6 +23,40 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Refused access is recorded, and admins are alerted (`src/cipseq/access-refusals.ts`, README "Refused access"). This is the government proposal's "unauthorised attempts are recorded and the administrators alerted".
+  - **What's recorded:** two kinds of refused attempt by a known device.
+    - A device asks for a live group it isn't approved for. This is recorded in `deliver()`'s transaction, and the answer is still `404`.
+    - A revoked, deleted or lost device is used again. The engine listener's `onResponse` hook catches it on `401`, `403` and `495`, because the session guard answers before the certificate is looked at. It is recorded at most once a minute per device.
+  - **Where it's stored:** in the new `accessRefusal` table, never in `envelopeDelivery`, so usage and metrics don't change. It's written under the device lock and audited as `device.access_refused`. The audit row never carries the `itemHash`.
+  - **Who is alerted:**
+    - for a group refusal: the project admin and the group's acting admin;
+    - for a removed device: its owner, plus the admins of the groups it was in. A deleted device's groups are saved in the new `deviceFormerGroup` table when it's deleted.
+  - **How:**
+    - a workspace notification, `ACCESS_REFUSED`. Each recipient, device and group has one open notice, which counts the attempts (`attemptCount`, `lastAttemptAt`);
+    - an email, at most one an hour per recipient, device and group (`countInWindow()`), sent only after the commit. The email is skipped while Redis is down. It contains no links. Admins are advised to rotate the group's key, and the owner to change their password.
+  - **New routes:**
+    - `POST /cipseq/access-refusals/notices/:noticeId/dismiss` (`204`);
+    - `GET /cipseq/projects/:projectId/groups/:groupId/access-refusals`, for the project admin and the acting admin: newest first, at most 500, with `truncated`, and never the `itemHash`.
+  - **Item history** now also returns `refusals[]`: the refused attempts on that item in that group.
+- Device delete takes an optional body, `{ "lost": true, "signOutEverywhere": true }`. No body keeps the old behaviour.
+  - **`lost`:**
+    - sets `device.lostAt`;
+    - alerts the admins of every group the device was in at once, as a `DEVICE_LOST` notification plus an email;
+    - recommends a key rotation to the project admin for each group the device had a key for (`KEY_ROTATION_RECOMMENDED`). The recommendation disappears when the group's key is rotated, or through `POST /cipseq/projects/:projectId/groups/:groupId/rotation-recommendations/:deviceId/dismiss`, audited as `group.rotation_recommendation_dismissed`;
+    - later attempts from the device are recorded as `DEVICE_LOST`.
+  - **`signOutEverywhere`:**
+    - ends every other session of the user first, in both the database and Redis (`src/auth/sessions.ts`);
+    - if that fails, the answer is `503` and nothing is deleted;
+    - audited as `auth.sessions_revoked`.
+  - `device.deleted` audit rows now carry `lost`.
+- Migration `cipseq_access_refusals`:
+  - the enum `AccessRefusalReason` (`NOT_APPROVED_FOR_GROUP`, `DEVICE_REMOVED`, `DEVICE_LOST`);
+  - the tables `accessRefusal`, `accessRefusalNotice` and `deviceFormerGroup`;
+  - `device.lostAt`;
+  - a hand-written partial unique index that allows one open notice per recipient, device and group.
+
+  A group or project delete clears its notices and former-group rows. It keeps the refusal records.
+- Unit tests in `src/cipseq/access-refusals.spec.ts`, `src/cipseq/envelope-delivery.spec.ts` and `src/engine/removed-device-hook.spec.ts`, and e2e tests in `test/device-certificates.e2e-spec.ts`, under "refused access".
 - `POST /cipseq/projects/:projectId/groups/:groupId/leave`: a member or the acting admin leaves a group, answering `204`. It works like being revoked (`memberFromGroupWrites()`): their devices lose the group's envelopes and the keys don't rotate. The project admin gets `400`, and someone not in the group `404`. Audited as `group.member_left` with the group's name.
 - Device operating system: `POST /cipseq/devices` takes an optional `os` (`WINDOWS`, `MACOS`, `LINUX`, `ANDROID`, `IOS` or `OTHER`), stored in `device.os` and returned on the device, in workspace `devices` and on a group's pending devices (`null` when not sent). Engines that don't send it keep working.
 - Profile image link: `PATCH /dashboard/profile` and Better Auth's `/auth/update-user` accept `image`, an `https` URL without credentials of at most 2048 characters, or `null` to remove it (`src/lib/profile-image.ts`). It's returned in the profile, the workspace profile and each workspace group member. The gateway never fetches it; the frontend loads it. Sign-up still refuses an image.

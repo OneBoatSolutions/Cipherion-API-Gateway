@@ -127,3 +127,12 @@ export const CryptoOutcome = {
 } as const
 
 export type CryptoOutcome = (typeof CryptoOutcome)[keyof typeof CryptoOutcome]
+
+
+export const AccessRefusalReason = {
+  NOT_APPROVED_FOR_GROUP: 'NOT_APPROVED_FOR_GROUP',
+  DEVICE_REMOVED: 'DEVICE_REMOVED',
+  DEVICE_LOST: 'DEVICE_LOST'
+} as const
+
+export type AccessRefusalReason = (typeof AccessRefusalReason)[keyof typeof AccessRefusalReason]

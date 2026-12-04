@@ -10,6 +10,8 @@ const mocks = vi.hoisted(() => ({
   deviceEnvelope: { groupBy: vi.fn() },
   device: { findMany: vi.fn() },
   deviceCertificateNotice: { findMany: vi.fn() },
+  accessRefusalNotice: { findMany: vi.fn() },
+  deviceFormerGroup: { findMany: vi.fn() },
   userSettings: { findUnique: vi.fn() },
   accountProfile: { findUnique: vi.fn() },
   user: { findMany: vi.fn() },
@@ -23,6 +25,8 @@ vi.mock('../lib/cipseq-prisma.js', () => ({
     groupDevice: mocks.groupDevice,
     deviceEnvelope: mocks.deviceEnvelope,
     deviceCertificateNotice: mocks.deviceCertificateNotice,
+    accessRefusalNotice: mocks.accessRefusalNotice,
+    deviceFormerGroup: mocks.deviceFormerGroup,
     device: mocks.device,
   },
 }));
@@ -99,6 +103,8 @@ describe('WorkspaceController', () => {
     mocks.groupDevice.findMany.mockResolvedValue([]);
     mocks.deviceEnvelope.groupBy.mockResolvedValue([]);
     mocks.deviceCertificateNotice.findMany.mockResolvedValue([]);
+    mocks.accessRefusalNotice.findMany.mockResolvedValue([]);
+    mocks.deviceFormerGroup.findMany.mockResolvedValue([]);
     mocks.device.findMany.mockResolvedValue([]);
     mocks.user.findMany.mockResolvedValue([]);
   });
@@ -479,6 +485,190 @@ describe('WorkspaceController', () => {
 
     expect(devices[0].certificate?.state).toBe(state);
     expect(JSON.stringify(devices)).not.toMatch(/PRIVATE KEY|certificatePem/);
+  });
+
+  describe('refused access', () => {
+    const later = new Date('2026-11-06T08:00:00.000Z');
+    const device = { name: 'Old laptop', os: 'WINDOWS', userId: 'user-2' };
+    const group = {
+      name: 'Finance',
+      project: { id: 'project-1', name: 'Payments' },
+    };
+
+    beforeEach(() => {
+      mocks.user.findMany.mockResolvedValue([
+        { id: 'user-2', name: 'Grace', email: 'g@x.test', image: null },
+      ]);
+    });
+
+    it('shows open alerts for live groups and about own devices, with the attempt count', async () => {
+      mocks.accessRefusalNotice.findMany.mockResolvedValue([
+        {
+          id: 'notice-1',
+          reason: 'NOT_APPROVED_FOR_GROUP',
+          deviceId: 'dvc_2',
+          groupId: 'group-1',
+          attemptCount: 3,
+          createdAt: date,
+          lastAttemptAt: later,
+          device,
+          group,
+        },
+        {
+          id: 'notice-2',
+          reason: 'DEVICE_REMOVED',
+          deviceId: 'dvc_1',
+          groupId: null,
+          attemptCount: 1,
+          createdAt: date,
+          lastAttemptAt: date,
+          device: { ...device, userId: user.id },
+          group: null,
+        },
+      ]);
+
+      const { notifications } = await controller.get(user);
+
+      expect(mocks.accessRefusalNotice.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            recipientUserId: user.id,
+            dismissedAt: null,
+            OR: [
+              { groupId: null },
+              { group: { archivedAt: null, project: { archivedAt: null } } },
+            ],
+          },
+        }),
+      );
+      expect(notifications).toEqual(
+        expect.arrayContaining([
+          {
+            type: 'ACCESS_REFUSED',
+            id: 'notice-1',
+            refusalReason: 'NOT_APPROVED_FOR_GROUP',
+            deviceId: 'dvc_2',
+            deviceName: 'Old laptop',
+            deviceOs: 'WINDOWS',
+            deviceUserName: 'Grace',
+            projectId: 'project-1',
+            projectName: 'Payments',
+            groupId: 'group-1',
+            groupName: 'Finance',
+            attemptCount: 3,
+            lastAttemptAt: later,
+            createdAt: date,
+          },
+          expect.objectContaining({
+            type: 'ACCESS_REFUSED',
+            id: 'notice-2',
+            refusalReason: 'DEVICE_REMOVED',
+            attemptCount: 1,
+          }),
+        ]),
+      );
+      expect(
+        notifications.find(({ id }) => id === 'notice-2'),
+      ).not.toHaveProperty('groupId');
+    });
+
+    it('shows a lost-device report nobody has acted on as DEVICE_LOST, with no count', async () => {
+      mocks.accessRefusalNotice.findMany.mockResolvedValue([
+        {
+          id: 'notice-3',
+          reason: 'DEVICE_LOST',
+          deviceId: 'dvc_2',
+          groupId: 'group-1',
+          attemptCount: 0,
+          createdAt: date,
+          lastAttemptAt: null,
+          device,
+          group,
+        },
+      ]);
+
+      const { notifications } = await controller.get(user);
+
+      expect(notifications).toEqual([
+        expect.objectContaining({
+          type: 'DEVICE_LOST',
+          id: 'notice-3',
+          refusalReason: 'DEVICE_LOST',
+          groupId: 'group-1',
+        }),
+      ]);
+      expect(notifications[0]).not.toHaveProperty('attemptCount');
+    });
+
+    it('recommends a rotation to the project admin while the key is still the lost device’s', async () => {
+      mocks.project.findMany.mockResolvedValue([
+        projectRow('project-1', user.id),
+      ]);
+      mocks.group.findMany.mockResolvedValue([
+        groupRow('group-1', 'project-1', []),
+      ]);
+      const candidate = (
+        groupId: string,
+        keyVersion: number,
+        current: number,
+      ) => ({
+        deviceId: 'dvc_2',
+        groupId,
+        keyVersion,
+        device: { ...device, lostAt: later },
+        group: {
+          name: 'Finance',
+          projectId: 'project-1',
+          keys: { currentGdekVersion: current },
+        },
+      });
+      mocks.deviceFormerGroup.findMany.mockResolvedValue([
+        candidate('group-1', 3, 3),
+        // Rotated since: nothing to recommend.
+        candidate('group-2', 3, 4),
+      ]);
+
+      const { notifications } = await controller.get(user);
+
+      expect(mocks.deviceFormerGroup.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            keyVersion: { not: null },
+            rotationDismissedAt: null,
+            device: { lostAt: { not: null } },
+            group: {
+              projectId: { in: ['project-1'] },
+              archivedAt: null,
+              project: { archivedAt: null },
+            },
+          },
+        }),
+      );
+      expect(
+        notifications.filter(({ type }) => type === 'KEY_ROTATION_RECOMMENDED'),
+      ).toEqual([
+        {
+          type: 'KEY_ROTATION_RECOMMENDED',
+          id: 'dvc_2',
+          projectId: 'project-1',
+          projectName: 'Payments',
+          groupId: 'group-1',
+          groupName: 'Finance',
+          deviceId: 'dvc_2',
+          deviceName: 'Old laptop',
+          deviceOs: 'WINDOWS',
+          deviceUserName: 'Grace',
+          keyVersion: 3,
+          createdAt: later,
+        },
+      ]);
+    });
+
+    it('asks for no rotation candidates when the user admins no project', async () => {
+      await controller.get(user);
+
+      expect(mocks.deviceFormerGroup.findMany).not.toHaveBeenCalled();
+    });
   });
 
   it('shows an issued certificate notice, without reading the settings for it', async () => {

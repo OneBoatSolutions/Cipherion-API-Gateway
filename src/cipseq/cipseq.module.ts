@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { AccessRefusalsController } from './access-refusals.controller.js';
 import { DevicesController } from './devices.controller.js';
 import { GroupsController } from './groups.controller.js';
 import { InvitationResponsesController } from './invitation-responses.controller.js';
@@ -18,6 +19,7 @@ import { ProjectsController } from './projects.controller.js';
     ProjectDevicesController,
     MetricsController,
     ItemHistoryController,
+    AccessRefusalsController,
   ],
 })
 export class CipSeqModule {}

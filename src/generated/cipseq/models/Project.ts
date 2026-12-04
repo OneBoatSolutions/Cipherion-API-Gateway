@@ -210,6 +210,7 @@ export type ProjectWhereInput = {
   keyVersions?: Prisma.ProjectKeyVersionListRelationFilter
   groups?: Prisma.GroupListRelationFilter
   deliveries?: Prisma.EnvelopeDeliveryListRelationFilter
+  accessRefusals?: Prisma.AccessRefusalListRelationFilter
 }
 
 export type ProjectOrderByWithRelationInput = {
@@ -225,6 +226,7 @@ export type ProjectOrderByWithRelationInput = {
   keyVersions?: Prisma.ProjectKeyVersionOrderByRelationAggregateInput
   groups?: Prisma.GroupOrderByRelationAggregateInput
   deliveries?: Prisma.EnvelopeDeliveryOrderByRelationAggregateInput
+  accessRefusals?: Prisma.AccessRefusalOrderByRelationAggregateInput
 }
 
 export type ProjectWhereUniqueInput = Prisma.AtLeast<{
@@ -243,6 +245,7 @@ export type ProjectWhereUniqueInput = Prisma.AtLeast<{
   keyVersions?: Prisma.ProjectKeyVersionListRelationFilter
   groups?: Prisma.GroupListRelationFilter
   deliveries?: Prisma.EnvelopeDeliveryListRelationFilter
+  accessRefusals?: Prisma.AccessRefusalListRelationFilter
 }, "id">
 
 export type ProjectOrderByWithAggregationInput = {
@@ -286,6 +289,7 @@ export type ProjectCreateInput = {
   keyVersions?: Prisma.ProjectKeyVersionCreateNestedManyWithoutProjectInput
   groups?: Prisma.GroupCreateNestedManyWithoutProjectInput
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutProjectInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutProjectInput
 }
 
 export type ProjectUncheckedCreateInput = {
@@ -301,6 +305,7 @@ export type ProjectUncheckedCreateInput = {
   keyVersions?: Prisma.ProjectKeyVersionUncheckedCreateNestedManyWithoutProjectInput
   groups?: Prisma.GroupUncheckedCreateNestedManyWithoutProjectInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutProjectInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutProjectInput
 }
 
 export type ProjectUpdateInput = {
@@ -316,6 +321,7 @@ export type ProjectUpdateInput = {
   keyVersions?: Prisma.ProjectKeyVersionUpdateManyWithoutProjectNestedInput
   groups?: Prisma.GroupUpdateManyWithoutProjectNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutProjectNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutProjectNestedInput
 }
 
 export type ProjectUncheckedUpdateInput = {
@@ -331,6 +337,7 @@ export type ProjectUncheckedUpdateInput = {
   keyVersions?: Prisma.ProjectKeyVersionUncheckedUpdateManyWithoutProjectNestedInput
   groups?: Prisma.GroupUncheckedUpdateManyWithoutProjectNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutProjectNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutProjectNestedInput
 }
 
 export type ProjectCreateManyInput = {
@@ -404,6 +411,11 @@ export type ProjectScalarRelationFilter = {
   isNot?: Prisma.ProjectWhereInput
 }
 
+export type ProjectNullableScalarRelationFilter = {
+  is?: Prisma.ProjectWhereInput | null
+  isNot?: Prisma.ProjectWhereInput | null
+}
+
 export type StringFieldUpdateOperationsInput = {
   set?: string
 }
@@ -472,6 +484,22 @@ export type ProjectUpdateOneRequiredWithoutDeliveriesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.ProjectUpdateToOneWithWhereWithoutDeliveriesInput, Prisma.ProjectUpdateWithoutDeliveriesInput>, Prisma.ProjectUncheckedUpdateWithoutDeliveriesInput>
 }
 
+export type ProjectCreateNestedOneWithoutAccessRefusalsInput = {
+  create?: Prisma.XOR<Prisma.ProjectCreateWithoutAccessRefusalsInput, Prisma.ProjectUncheckedCreateWithoutAccessRefusalsInput>
+  connectOrCreate?: Prisma.ProjectCreateOrConnectWithoutAccessRefusalsInput
+  connect?: Prisma.ProjectWhereUniqueInput
+}
+
+export type ProjectUpdateOneWithoutAccessRefusalsNestedInput = {
+  create?: Prisma.XOR<Prisma.ProjectCreateWithoutAccessRefusalsInput, Prisma.ProjectUncheckedCreateWithoutAccessRefusalsInput>
+  connectOrCreate?: Prisma.ProjectCreateOrConnectWithoutAccessRefusalsInput
+  upsert?: Prisma.ProjectUpsertWithoutAccessRefusalsInput
+  disconnect?: Prisma.ProjectWhereInput | boolean
+  delete?: Prisma.ProjectWhereInput | boolean
+  connect?: Prisma.ProjectWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.ProjectUpdateToOneWithWhereWithoutAccessRefusalsInput, Prisma.ProjectUpdateWithoutAccessRefusalsInput>, Prisma.ProjectUncheckedUpdateWithoutAccessRefusalsInput>
+}
+
 export type ProjectCreateWithoutKeysInput = {
   id: string
   name: string
@@ -484,6 +512,7 @@ export type ProjectCreateWithoutKeysInput = {
   keyVersions?: Prisma.ProjectKeyVersionCreateNestedManyWithoutProjectInput
   groups?: Prisma.GroupCreateNestedManyWithoutProjectInput
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutProjectInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutProjectInput
 }
 
 export type ProjectUncheckedCreateWithoutKeysInput = {
@@ -498,6 +527,7 @@ export type ProjectUncheckedCreateWithoutKeysInput = {
   keyVersions?: Prisma.ProjectKeyVersionUncheckedCreateNestedManyWithoutProjectInput
   groups?: Prisma.GroupUncheckedCreateNestedManyWithoutProjectInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutProjectInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutProjectInput
 }
 
 export type ProjectCreateOrConnectWithoutKeysInput = {
@@ -528,6 +558,7 @@ export type ProjectUpdateWithoutKeysInput = {
   keyVersions?: Prisma.ProjectKeyVersionUpdateManyWithoutProjectNestedInput
   groups?: Prisma.GroupUpdateManyWithoutProjectNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutProjectNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutProjectNestedInput
 }
 
 export type ProjectUncheckedUpdateWithoutKeysInput = {
@@ -542,6 +573,7 @@ export type ProjectUncheckedUpdateWithoutKeysInput = {
   keyVersions?: Prisma.ProjectKeyVersionUncheckedUpdateManyWithoutProjectNestedInput
   groups?: Prisma.GroupUncheckedUpdateManyWithoutProjectNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutProjectNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutProjectNestedInput
 }
 
 export type ProjectCreateWithoutKeyVersionsInput = {
@@ -556,6 +588,7 @@ export type ProjectCreateWithoutKeyVersionsInput = {
   keys?: Prisma.ProjectKeysCreateNestedOneWithoutProjectInput
   groups?: Prisma.GroupCreateNestedManyWithoutProjectInput
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutProjectInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutProjectInput
 }
 
 export type ProjectUncheckedCreateWithoutKeyVersionsInput = {
@@ -570,6 +603,7 @@ export type ProjectUncheckedCreateWithoutKeyVersionsInput = {
   keys?: Prisma.ProjectKeysUncheckedCreateNestedOneWithoutProjectInput
   groups?: Prisma.GroupUncheckedCreateNestedManyWithoutProjectInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutProjectInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutProjectInput
 }
 
 export type ProjectCreateOrConnectWithoutKeyVersionsInput = {
@@ -600,6 +634,7 @@ export type ProjectUpdateWithoutKeyVersionsInput = {
   keys?: Prisma.ProjectKeysUpdateOneWithoutProjectNestedInput
   groups?: Prisma.GroupUpdateManyWithoutProjectNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutProjectNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutProjectNestedInput
 }
 
 export type ProjectUncheckedUpdateWithoutKeyVersionsInput = {
@@ -614,6 +649,7 @@ export type ProjectUncheckedUpdateWithoutKeyVersionsInput = {
   keys?: Prisma.ProjectKeysUncheckedUpdateOneWithoutProjectNestedInput
   groups?: Prisma.GroupUncheckedUpdateManyWithoutProjectNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutProjectNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutProjectNestedInput
 }
 
 export type ProjectCreateWithoutGroupsInput = {
@@ -628,6 +664,7 @@ export type ProjectCreateWithoutGroupsInput = {
   keys?: Prisma.ProjectKeysCreateNestedOneWithoutProjectInput
   keyVersions?: Prisma.ProjectKeyVersionCreateNestedManyWithoutProjectInput
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutProjectInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutProjectInput
 }
 
 export type ProjectUncheckedCreateWithoutGroupsInput = {
@@ -642,6 +679,7 @@ export type ProjectUncheckedCreateWithoutGroupsInput = {
   keys?: Prisma.ProjectKeysUncheckedCreateNestedOneWithoutProjectInput
   keyVersions?: Prisma.ProjectKeyVersionUncheckedCreateNestedManyWithoutProjectInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutProjectInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutProjectInput
 }
 
 export type ProjectCreateOrConnectWithoutGroupsInput = {
@@ -672,6 +710,7 @@ export type ProjectUpdateWithoutGroupsInput = {
   keys?: Prisma.ProjectKeysUpdateOneWithoutProjectNestedInput
   keyVersions?: Prisma.ProjectKeyVersionUpdateManyWithoutProjectNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutProjectNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutProjectNestedInput
 }
 
 export type ProjectUncheckedUpdateWithoutGroupsInput = {
@@ -686,6 +725,7 @@ export type ProjectUncheckedUpdateWithoutGroupsInput = {
   keys?: Prisma.ProjectKeysUncheckedUpdateOneWithoutProjectNestedInput
   keyVersions?: Prisma.ProjectKeyVersionUncheckedUpdateManyWithoutProjectNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutProjectNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutProjectNestedInput
 }
 
 export type ProjectCreateWithoutDeliveriesInput = {
@@ -700,6 +740,7 @@ export type ProjectCreateWithoutDeliveriesInput = {
   keys?: Prisma.ProjectKeysCreateNestedOneWithoutProjectInput
   keyVersions?: Prisma.ProjectKeyVersionCreateNestedManyWithoutProjectInput
   groups?: Prisma.GroupCreateNestedManyWithoutProjectInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutProjectInput
 }
 
 export type ProjectUncheckedCreateWithoutDeliveriesInput = {
@@ -714,6 +755,7 @@ export type ProjectUncheckedCreateWithoutDeliveriesInput = {
   keys?: Prisma.ProjectKeysUncheckedCreateNestedOneWithoutProjectInput
   keyVersions?: Prisma.ProjectKeyVersionUncheckedCreateNestedManyWithoutProjectInput
   groups?: Prisma.GroupUncheckedCreateNestedManyWithoutProjectInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutProjectInput
 }
 
 export type ProjectCreateOrConnectWithoutDeliveriesInput = {
@@ -744,6 +786,7 @@ export type ProjectUpdateWithoutDeliveriesInput = {
   keys?: Prisma.ProjectKeysUpdateOneWithoutProjectNestedInput
   keyVersions?: Prisma.ProjectKeyVersionUpdateManyWithoutProjectNestedInput
   groups?: Prisma.GroupUpdateManyWithoutProjectNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutProjectNestedInput
 }
 
 export type ProjectUncheckedUpdateWithoutDeliveriesInput = {
@@ -758,6 +801,83 @@ export type ProjectUncheckedUpdateWithoutDeliveriesInput = {
   keys?: Prisma.ProjectKeysUncheckedUpdateOneWithoutProjectNestedInput
   keyVersions?: Prisma.ProjectKeyVersionUncheckedUpdateManyWithoutProjectNestedInput
   groups?: Prisma.GroupUncheckedUpdateManyWithoutProjectNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutProjectNestedInput
+}
+
+export type ProjectCreateWithoutAccessRefusalsInput = {
+  id: string
+  name: string
+  description: string
+  adminUserId: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  archivedAt?: Date | string | null
+  deletedAt?: Date | string | null
+  keys?: Prisma.ProjectKeysCreateNestedOneWithoutProjectInput
+  keyVersions?: Prisma.ProjectKeyVersionCreateNestedManyWithoutProjectInput
+  groups?: Prisma.GroupCreateNestedManyWithoutProjectInput
+  deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutProjectInput
+}
+
+export type ProjectUncheckedCreateWithoutAccessRefusalsInput = {
+  id: string
+  name: string
+  description: string
+  adminUserId: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  archivedAt?: Date | string | null
+  deletedAt?: Date | string | null
+  keys?: Prisma.ProjectKeysUncheckedCreateNestedOneWithoutProjectInput
+  keyVersions?: Prisma.ProjectKeyVersionUncheckedCreateNestedManyWithoutProjectInput
+  groups?: Prisma.GroupUncheckedCreateNestedManyWithoutProjectInput
+  deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutProjectInput
+}
+
+export type ProjectCreateOrConnectWithoutAccessRefusalsInput = {
+  where: Prisma.ProjectWhereUniqueInput
+  create: Prisma.XOR<Prisma.ProjectCreateWithoutAccessRefusalsInput, Prisma.ProjectUncheckedCreateWithoutAccessRefusalsInput>
+}
+
+export type ProjectUpsertWithoutAccessRefusalsInput = {
+  update: Prisma.XOR<Prisma.ProjectUpdateWithoutAccessRefusalsInput, Prisma.ProjectUncheckedUpdateWithoutAccessRefusalsInput>
+  create: Prisma.XOR<Prisma.ProjectCreateWithoutAccessRefusalsInput, Prisma.ProjectUncheckedCreateWithoutAccessRefusalsInput>
+  where?: Prisma.ProjectWhereInput
+}
+
+export type ProjectUpdateToOneWithWhereWithoutAccessRefusalsInput = {
+  where?: Prisma.ProjectWhereInput
+  data: Prisma.XOR<Prisma.ProjectUpdateWithoutAccessRefusalsInput, Prisma.ProjectUncheckedUpdateWithoutAccessRefusalsInput>
+}
+
+export type ProjectUpdateWithoutAccessRefusalsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.StringFieldUpdateOperationsInput | string
+  adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  keys?: Prisma.ProjectKeysUpdateOneWithoutProjectNestedInput
+  keyVersions?: Prisma.ProjectKeyVersionUpdateManyWithoutProjectNestedInput
+  groups?: Prisma.GroupUpdateManyWithoutProjectNestedInput
+  deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutProjectNestedInput
+}
+
+export type ProjectUncheckedUpdateWithoutAccessRefusalsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.StringFieldUpdateOperationsInput | string
+  adminUserId?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  keys?: Prisma.ProjectKeysUncheckedUpdateOneWithoutProjectNestedInput
+  keyVersions?: Prisma.ProjectKeyVersionUncheckedUpdateManyWithoutProjectNestedInput
+  groups?: Prisma.GroupUncheckedUpdateManyWithoutProjectNestedInput
+  deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutProjectNestedInput
 }
 
 
@@ -769,12 +889,14 @@ export type ProjectCountOutputType = {
   keyVersions: number
   groups: number
   deliveries: number
+  accessRefusals: number
 }
 
 export type ProjectCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   keyVersions?: boolean | ProjectCountOutputTypeCountKeyVersionsArgs
   groups?: boolean | ProjectCountOutputTypeCountGroupsArgs
   deliveries?: boolean | ProjectCountOutputTypeCountDeliveriesArgs
+  accessRefusals?: boolean | ProjectCountOutputTypeCountAccessRefusalsArgs
 }
 
 /**
@@ -808,6 +930,13 @@ export type ProjectCountOutputTypeCountDeliveriesArgs<ExtArgs extends runtime.Ty
   where?: Prisma.EnvelopeDeliveryWhereInput
 }
 
+/**
+ * ProjectCountOutputType without action
+ */
+export type ProjectCountOutputTypeCountAccessRefusalsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AccessRefusalWhereInput
+}
+
 
 export type ProjectSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -822,6 +951,7 @@ export type ProjectSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   keyVersions?: boolean | Prisma.Project$keyVersionsArgs<ExtArgs>
   groups?: boolean | Prisma.Project$groupsArgs<ExtArgs>
   deliveries?: boolean | Prisma.Project$deliveriesArgs<ExtArgs>
+  accessRefusals?: boolean | Prisma.Project$accessRefusalsArgs<ExtArgs>
   _count?: boolean | Prisma.ProjectCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["project"]>
 
@@ -864,6 +994,7 @@ export type ProjectInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs
   keyVersions?: boolean | Prisma.Project$keyVersionsArgs<ExtArgs>
   groups?: boolean | Prisma.Project$groupsArgs<ExtArgs>
   deliveries?: boolean | Prisma.Project$deliveriesArgs<ExtArgs>
+  accessRefusals?: boolean | Prisma.Project$accessRefusalsArgs<ExtArgs>
   _count?: boolean | Prisma.ProjectCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type ProjectIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -876,6 +1007,7 @@ export type $ProjectPayload<ExtArgs extends runtime.Types.Extensions.InternalArg
     keyVersions: Prisma.$ProjectKeyVersionPayload<ExtArgs>[]
     groups: Prisma.$GroupPayload<ExtArgs>[]
     deliveries: Prisma.$EnvelopeDeliveryPayload<ExtArgs>[]
+    accessRefusals: Prisma.$AccessRefusalPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -1284,6 +1416,7 @@ export interface Prisma__ProjectClient<T, Null = never, ExtArgs extends runtime.
   keyVersions<T extends Prisma.Project$keyVersionsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Project$keyVersionsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$ProjectKeyVersionPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   groups<T extends Prisma.Project$groupsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Project$groupsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$GroupPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   deliveries<T extends Prisma.Project$deliveriesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Project$deliveriesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$EnvelopeDeliveryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  accessRefusals<T extends Prisma.Project$accessRefusalsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Project$accessRefusalsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AccessRefusalPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -1802,6 +1935,30 @@ export type Project$deliveriesArgs<ExtArgs extends runtime.Types.Extensions.Inte
   take?: number
   skip?: number
   distinct?: Prisma.EnvelopeDeliveryScalarFieldEnum | Prisma.EnvelopeDeliveryScalarFieldEnum[]
+}
+
+/**
+ * Project.accessRefusals
+ */
+export type Project$accessRefusalsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AccessRefusal
+   */
+  select?: Prisma.AccessRefusalSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AccessRefusal
+   */
+  omit?: Prisma.AccessRefusalOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AccessRefusalInclude<ExtArgs> | null
+  where?: Prisma.AccessRefusalWhereInput
+  orderBy?: Prisma.AccessRefusalOrderByWithRelationInput | Prisma.AccessRefusalOrderByWithRelationInput[]
+  cursor?: Prisma.AccessRefusalWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AccessRefusalScalarFieldEnum | Prisma.AccessRefusalScalarFieldEnum[]
 }
 
 /**

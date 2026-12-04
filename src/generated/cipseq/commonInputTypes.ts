@@ -542,6 +542,40 @@ export type EnumCryptoOutcomeNullableWithAggregatesFilter<$PrismaModel = never> 
   _max?: Prisma.NestedEnumCryptoOutcomeNullableFilter<$PrismaModel>
 }
 
+export type EnumAccessRefusalReasonFilter<$PrismaModel = never> = {
+  equals?: $Enums.AccessRefusalReason | Prisma.EnumAccessRefusalReasonFieldRefInput<$PrismaModel>
+  in?: $Enums.AccessRefusalReason[] | Prisma.ListEnumAccessRefusalReasonFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AccessRefusalReason[] | Prisma.ListEnumAccessRefusalReasonFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAccessRefusalReasonFilter<$PrismaModel> | $Enums.AccessRefusalReason
+}
+
+export type EnumCryptoOperationNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.CryptoOperation | Prisma.EnumCryptoOperationFieldRefInput<$PrismaModel> | null
+  in?: $Enums.CryptoOperation[] | Prisma.ListEnumCryptoOperationFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.CryptoOperation[] | Prisma.ListEnumCryptoOperationFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumCryptoOperationNullableFilter<$PrismaModel> | $Enums.CryptoOperation | null
+}
+
+export type EnumAccessRefusalReasonWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AccessRefusalReason | Prisma.EnumAccessRefusalReasonFieldRefInput<$PrismaModel>
+  in?: $Enums.AccessRefusalReason[] | Prisma.ListEnumAccessRefusalReasonFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AccessRefusalReason[] | Prisma.ListEnumAccessRefusalReasonFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAccessRefusalReasonWithAggregatesFilter<$PrismaModel> | $Enums.AccessRefusalReason
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAccessRefusalReasonFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAccessRefusalReasonFilter<$PrismaModel>
+}
+
+export type EnumCryptoOperationNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CryptoOperation | Prisma.EnumCryptoOperationFieldRefInput<$PrismaModel> | null
+  in?: $Enums.CryptoOperation[] | Prisma.ListEnumCryptoOperationFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.CryptoOperation[] | Prisma.ListEnumCryptoOperationFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumCryptoOperationNullableWithAggregatesFilter<$PrismaModel> | $Enums.CryptoOperation | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCryptoOperationNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCryptoOperationNullableFilter<$PrismaModel>
+}
+
 export type JsonFilter<$PrismaModel = never> =
 | Prisma.PatchUndefined<
     Prisma.Either<Required<JsonFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonFilterBase<$PrismaModel>>, 'path'>>,
@@ -1101,6 +1135,40 @@ export type NestedEnumCryptoOutcomeNullableWithAggregatesFilter<$PrismaModel = n
   _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
   _min?: Prisma.NestedEnumCryptoOutcomeNullableFilter<$PrismaModel>
   _max?: Prisma.NestedEnumCryptoOutcomeNullableFilter<$PrismaModel>
+}
+
+export type NestedEnumAccessRefusalReasonFilter<$PrismaModel = never> = {
+  equals?: $Enums.AccessRefusalReason | Prisma.EnumAccessRefusalReasonFieldRefInput<$PrismaModel>
+  in?: $Enums.AccessRefusalReason[] | Prisma.ListEnumAccessRefusalReasonFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AccessRefusalReason[] | Prisma.ListEnumAccessRefusalReasonFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAccessRefusalReasonFilter<$PrismaModel> | $Enums.AccessRefusalReason
+}
+
+export type NestedEnumCryptoOperationNullableFilter<$PrismaModel = never> = {
+  equals?: $Enums.CryptoOperation | Prisma.EnumCryptoOperationFieldRefInput<$PrismaModel> | null
+  in?: $Enums.CryptoOperation[] | Prisma.ListEnumCryptoOperationFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.CryptoOperation[] | Prisma.ListEnumCryptoOperationFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumCryptoOperationNullableFilter<$PrismaModel> | $Enums.CryptoOperation | null
+}
+
+export type NestedEnumAccessRefusalReasonWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.AccessRefusalReason | Prisma.EnumAccessRefusalReasonFieldRefInput<$PrismaModel>
+  in?: $Enums.AccessRefusalReason[] | Prisma.ListEnumAccessRefusalReasonFieldRefInput<$PrismaModel>
+  notIn?: $Enums.AccessRefusalReason[] | Prisma.ListEnumAccessRefusalReasonFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumAccessRefusalReasonWithAggregatesFilter<$PrismaModel> | $Enums.AccessRefusalReason
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumAccessRefusalReasonFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumAccessRefusalReasonFilter<$PrismaModel>
+}
+
+export type NestedEnumCryptoOperationNullableWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.CryptoOperation | Prisma.EnumCryptoOperationFieldRefInput<$PrismaModel> | null
+  in?: $Enums.CryptoOperation[] | Prisma.ListEnumCryptoOperationFieldRefInput<$PrismaModel> | null
+  notIn?: $Enums.CryptoOperation[] | Prisma.ListEnumCryptoOperationFieldRefInput<$PrismaModel> | null
+  not?: Prisma.NestedEnumCryptoOperationNullableWithAggregatesFilter<$PrismaModel> | $Enums.CryptoOperation | null
+  _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumCryptoOperationNullableFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumCryptoOperationNullableFilter<$PrismaModel>
 }
 
 export type NestedJsonFilter<$PrismaModel = never> =

@@ -215,6 +215,9 @@ export type GroupWhereInput = {
   envelopes?: Prisma.DeviceEnvelopeListRelationFilter
   envelopeJob?: Prisma.XOR<Prisma.EnvelopeJobNullableScalarRelationFilter, Prisma.EnvelopeJobWhereInput> | null
   deliveries?: Prisma.EnvelopeDeliveryListRelationFilter
+  accessRefusals?: Prisma.AccessRefusalListRelationFilter
+  refusalNotices?: Prisma.AccessRefusalNoticeListRelationFilter
+  formerDevices?: Prisma.DeviceFormerGroupListRelationFilter
 }
 
 export type GroupOrderByWithRelationInput = {
@@ -235,6 +238,9 @@ export type GroupOrderByWithRelationInput = {
   envelopes?: Prisma.DeviceEnvelopeOrderByRelationAggregateInput
   envelopeJob?: Prisma.EnvelopeJobOrderByWithRelationInput
   deliveries?: Prisma.EnvelopeDeliveryOrderByRelationAggregateInput
+  accessRefusals?: Prisma.AccessRefusalOrderByRelationAggregateInput
+  refusalNotices?: Prisma.AccessRefusalNoticeOrderByRelationAggregateInput
+  formerDevices?: Prisma.DeviceFormerGroupOrderByRelationAggregateInput
 }
 
 export type GroupWhereUniqueInput = Prisma.AtLeast<{
@@ -258,6 +264,9 @@ export type GroupWhereUniqueInput = Prisma.AtLeast<{
   envelopes?: Prisma.DeviceEnvelopeListRelationFilter
   envelopeJob?: Prisma.XOR<Prisma.EnvelopeJobNullableScalarRelationFilter, Prisma.EnvelopeJobWhereInput> | null
   deliveries?: Prisma.EnvelopeDeliveryListRelationFilter
+  accessRefusals?: Prisma.AccessRefusalListRelationFilter
+  refusalNotices?: Prisma.AccessRefusalNoticeListRelationFilter
+  formerDevices?: Prisma.DeviceFormerGroupListRelationFilter
 }, "id">
 
 export type GroupOrderByWithAggregationInput = {
@@ -305,6 +314,9 @@ export type GroupCreateInput = {
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupCreateNestedManyWithoutGroupInput
 }
 
 export type GroupUncheckedCreateInput = {
@@ -324,6 +336,9 @@ export type GroupUncheckedCreateInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutGroupInput
 }
 
 export type GroupUpdateInput = {
@@ -343,6 +358,9 @@ export type GroupUpdateInput = {
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupUncheckedUpdateInput = {
@@ -362,6 +380,9 @@ export type GroupUncheckedUpdateInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupCreateManyInput = {
@@ -442,6 +463,11 @@ export type GroupMinOrderByAggregateInput = {
 export type GroupScalarRelationFilter = {
   is?: Prisma.GroupWhereInput
   isNot?: Prisma.GroupWhereInput
+}
+
+export type GroupNullableScalarRelationFilter = {
+  is?: Prisma.GroupWhereInput | null
+  isNot?: Prisma.GroupWhereInput | null
 }
 
 export type GroupCreateNestedManyWithoutProjectInput = {
@@ -598,6 +624,52 @@ export type GroupUpdateOneRequiredWithoutDeliveriesNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.GroupUpdateToOneWithWhereWithoutDeliveriesInput, Prisma.GroupUpdateWithoutDeliveriesInput>, Prisma.GroupUncheckedUpdateWithoutDeliveriesInput>
 }
 
+export type GroupCreateNestedOneWithoutAccessRefusalsInput = {
+  create?: Prisma.XOR<Prisma.GroupCreateWithoutAccessRefusalsInput, Prisma.GroupUncheckedCreateWithoutAccessRefusalsInput>
+  connectOrCreate?: Prisma.GroupCreateOrConnectWithoutAccessRefusalsInput
+  connect?: Prisma.GroupWhereUniqueInput
+}
+
+export type GroupUpdateOneWithoutAccessRefusalsNestedInput = {
+  create?: Prisma.XOR<Prisma.GroupCreateWithoutAccessRefusalsInput, Prisma.GroupUncheckedCreateWithoutAccessRefusalsInput>
+  connectOrCreate?: Prisma.GroupCreateOrConnectWithoutAccessRefusalsInput
+  upsert?: Prisma.GroupUpsertWithoutAccessRefusalsInput
+  disconnect?: Prisma.GroupWhereInput | boolean
+  delete?: Prisma.GroupWhereInput | boolean
+  connect?: Prisma.GroupWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.GroupUpdateToOneWithWhereWithoutAccessRefusalsInput, Prisma.GroupUpdateWithoutAccessRefusalsInput>, Prisma.GroupUncheckedUpdateWithoutAccessRefusalsInput>
+}
+
+export type GroupCreateNestedOneWithoutRefusalNoticesInput = {
+  create?: Prisma.XOR<Prisma.GroupCreateWithoutRefusalNoticesInput, Prisma.GroupUncheckedCreateWithoutRefusalNoticesInput>
+  connectOrCreate?: Prisma.GroupCreateOrConnectWithoutRefusalNoticesInput
+  connect?: Prisma.GroupWhereUniqueInput
+}
+
+export type GroupUpdateOneWithoutRefusalNoticesNestedInput = {
+  create?: Prisma.XOR<Prisma.GroupCreateWithoutRefusalNoticesInput, Prisma.GroupUncheckedCreateWithoutRefusalNoticesInput>
+  connectOrCreate?: Prisma.GroupCreateOrConnectWithoutRefusalNoticesInput
+  upsert?: Prisma.GroupUpsertWithoutRefusalNoticesInput
+  disconnect?: Prisma.GroupWhereInput | boolean
+  delete?: Prisma.GroupWhereInput | boolean
+  connect?: Prisma.GroupWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.GroupUpdateToOneWithWhereWithoutRefusalNoticesInput, Prisma.GroupUpdateWithoutRefusalNoticesInput>, Prisma.GroupUncheckedUpdateWithoutRefusalNoticesInput>
+}
+
+export type GroupCreateNestedOneWithoutFormerDevicesInput = {
+  create?: Prisma.XOR<Prisma.GroupCreateWithoutFormerDevicesInput, Prisma.GroupUncheckedCreateWithoutFormerDevicesInput>
+  connectOrCreate?: Prisma.GroupCreateOrConnectWithoutFormerDevicesInput
+  connect?: Prisma.GroupWhereUniqueInput
+}
+
+export type GroupUpdateOneRequiredWithoutFormerDevicesNestedInput = {
+  create?: Prisma.XOR<Prisma.GroupCreateWithoutFormerDevicesInput, Prisma.GroupUncheckedCreateWithoutFormerDevicesInput>
+  connectOrCreate?: Prisma.GroupCreateOrConnectWithoutFormerDevicesInput
+  upsert?: Prisma.GroupUpsertWithoutFormerDevicesInput
+  connect?: Prisma.GroupWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.GroupUpdateToOneWithWhereWithoutFormerDevicesInput, Prisma.GroupUpdateWithoutFormerDevicesInput>, Prisma.GroupUncheckedUpdateWithoutFormerDevicesInput>
+}
+
 export type GroupCreateWithoutProjectInput = {
   id: string
   name: string
@@ -614,6 +686,9 @@ export type GroupCreateWithoutProjectInput = {
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupCreateNestedManyWithoutGroupInput
 }
 
 export type GroupUncheckedCreateWithoutProjectInput = {
@@ -632,6 +707,9 @@ export type GroupUncheckedCreateWithoutProjectInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutGroupInput
 }
 
 export type GroupCreateOrConnectWithoutProjectInput = {
@@ -690,6 +768,9 @@ export type GroupCreateWithoutKeysInput = {
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupCreateNestedManyWithoutGroupInput
 }
 
 export type GroupUncheckedCreateWithoutKeysInput = {
@@ -708,6 +789,9 @@ export type GroupUncheckedCreateWithoutKeysInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutGroupInput
 }
 
 export type GroupCreateOrConnectWithoutKeysInput = {
@@ -742,6 +826,9 @@ export type GroupUpdateWithoutKeysInput = {
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupUncheckedUpdateWithoutKeysInput = {
@@ -760,6 +847,9 @@ export type GroupUncheckedUpdateWithoutKeysInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupCreateWithoutKeyVersionsInput = {
@@ -778,6 +868,9 @@ export type GroupCreateWithoutKeyVersionsInput = {
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupCreateNestedManyWithoutGroupInput
 }
 
 export type GroupUncheckedCreateWithoutKeyVersionsInput = {
@@ -796,6 +889,9 @@ export type GroupUncheckedCreateWithoutKeyVersionsInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutGroupInput
 }
 
 export type GroupCreateOrConnectWithoutKeyVersionsInput = {
@@ -830,6 +926,9 @@ export type GroupUpdateWithoutKeyVersionsInput = {
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupUncheckedUpdateWithoutKeyVersionsInput = {
@@ -848,6 +947,9 @@ export type GroupUncheckedUpdateWithoutKeyVersionsInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupCreateWithoutMembersInput = {
@@ -866,6 +968,9 @@ export type GroupCreateWithoutMembersInput = {
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupCreateNestedManyWithoutGroupInput
 }
 
 export type GroupUncheckedCreateWithoutMembersInput = {
@@ -884,6 +989,9 @@ export type GroupUncheckedCreateWithoutMembersInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutGroupInput
 }
 
 export type GroupCreateOrConnectWithoutMembersInput = {
@@ -918,6 +1026,9 @@ export type GroupUpdateWithoutMembersInput = {
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupUncheckedUpdateWithoutMembersInput = {
@@ -936,6 +1047,9 @@ export type GroupUncheckedUpdateWithoutMembersInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupCreateWithoutInvitationsInput = {
@@ -954,6 +1068,9 @@ export type GroupCreateWithoutInvitationsInput = {
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupCreateNestedManyWithoutGroupInput
 }
 
 export type GroupUncheckedCreateWithoutInvitationsInput = {
@@ -972,6 +1089,9 @@ export type GroupUncheckedCreateWithoutInvitationsInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutGroupInput
 }
 
 export type GroupCreateOrConnectWithoutInvitationsInput = {
@@ -1006,6 +1126,9 @@ export type GroupUpdateWithoutInvitationsInput = {
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupUncheckedUpdateWithoutInvitationsInput = {
@@ -1024,6 +1147,9 @@ export type GroupUncheckedUpdateWithoutInvitationsInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupCreateWithoutDevicesInput = {
@@ -1042,6 +1168,9 @@ export type GroupCreateWithoutDevicesInput = {
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupCreateNestedManyWithoutGroupInput
 }
 
 export type GroupUncheckedCreateWithoutDevicesInput = {
@@ -1060,6 +1189,9 @@ export type GroupUncheckedCreateWithoutDevicesInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutGroupInput
 }
 
 export type GroupCreateOrConnectWithoutDevicesInput = {
@@ -1094,6 +1226,9 @@ export type GroupUpdateWithoutDevicesInput = {
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupUncheckedUpdateWithoutDevicesInput = {
@@ -1112,6 +1247,9 @@ export type GroupUncheckedUpdateWithoutDevicesInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupCreateWithoutEnvelopesInput = {
@@ -1130,6 +1268,9 @@ export type GroupCreateWithoutEnvelopesInput = {
   devices?: Prisma.GroupDeviceCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupCreateNestedManyWithoutGroupInput
 }
 
 export type GroupUncheckedCreateWithoutEnvelopesInput = {
@@ -1148,6 +1289,9 @@ export type GroupUncheckedCreateWithoutEnvelopesInput = {
   devices?: Prisma.GroupDeviceUncheckedCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedCreateNestedOneWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutGroupInput
 }
 
 export type GroupCreateOrConnectWithoutEnvelopesInput = {
@@ -1182,6 +1326,9 @@ export type GroupUpdateWithoutEnvelopesInput = {
   devices?: Prisma.GroupDeviceUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupUncheckedUpdateWithoutEnvelopesInput = {
@@ -1200,6 +1347,9 @@ export type GroupUncheckedUpdateWithoutEnvelopesInput = {
   devices?: Prisma.GroupDeviceUncheckedUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupCreateWithoutEnvelopeJobInput = {
@@ -1218,6 +1368,9 @@ export type GroupCreateWithoutEnvelopeJobInput = {
   devices?: Prisma.GroupDeviceCreateNestedManyWithoutGroupInput
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupCreateNestedManyWithoutGroupInput
 }
 
 export type GroupUncheckedCreateWithoutEnvelopeJobInput = {
@@ -1236,6 +1389,9 @@ export type GroupUncheckedCreateWithoutEnvelopeJobInput = {
   devices?: Prisma.GroupDeviceUncheckedCreateNestedManyWithoutGroupInput
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutGroupInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutGroupInput
 }
 
 export type GroupCreateOrConnectWithoutEnvelopeJobInput = {
@@ -1270,6 +1426,9 @@ export type GroupUpdateWithoutEnvelopeJobInput = {
   devices?: Prisma.GroupDeviceUpdateManyWithoutGroupNestedInput
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupUncheckedUpdateWithoutEnvelopeJobInput = {
@@ -1288,6 +1447,9 @@ export type GroupUncheckedUpdateWithoutEnvelopeJobInput = {
   devices?: Prisma.GroupDeviceUncheckedUpdateManyWithoutGroupNestedInput
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupCreateWithoutDeliveriesInput = {
@@ -1306,6 +1468,9 @@ export type GroupCreateWithoutDeliveriesInput = {
   devices?: Prisma.GroupDeviceCreateNestedManyWithoutGroupInput
   envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobCreateNestedOneWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupCreateNestedManyWithoutGroupInput
 }
 
 export type GroupUncheckedCreateWithoutDeliveriesInput = {
@@ -1324,6 +1489,9 @@ export type GroupUncheckedCreateWithoutDeliveriesInput = {
   devices?: Prisma.GroupDeviceUncheckedCreateNestedManyWithoutGroupInput
   envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutGroupInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedCreateNestedOneWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutGroupInput
 }
 
 export type GroupCreateOrConnectWithoutDeliveriesInput = {
@@ -1358,6 +1526,9 @@ export type GroupUpdateWithoutDeliveriesInput = {
   devices?: Prisma.GroupDeviceUpdateManyWithoutGroupNestedInput
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUpdateOneWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupUncheckedUpdateWithoutDeliveriesInput = {
@@ -1376,6 +1547,309 @@ export type GroupUncheckedUpdateWithoutDeliveriesInput = {
   devices?: Prisma.GroupDeviceUncheckedUpdateManyWithoutGroupNestedInput
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedUpdateOneWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutGroupNestedInput
+}
+
+export type GroupCreateWithoutAccessRefusalsInput = {
+  id: string
+  name: string
+  description: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  archivedAt?: Date | string | null
+  deletedAt?: Date | string | null
+  project: Prisma.ProjectCreateNestedOneWithoutGroupsInput
+  keys?: Prisma.GroupKeysCreateNestedOneWithoutGroupInput
+  keyVersions?: Prisma.GroupKeyVersionCreateNestedManyWithoutGroupInput
+  members?: Prisma.GroupMemberCreateNestedManyWithoutGroupInput
+  invitations?: Prisma.GroupInvitationCreateNestedManyWithoutGroupInput
+  devices?: Prisma.GroupDeviceCreateNestedManyWithoutGroupInput
+  envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutGroupInput
+  envelopeJob?: Prisma.EnvelopeJobCreateNestedOneWithoutGroupInput
+  deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupCreateNestedManyWithoutGroupInput
+}
+
+export type GroupUncheckedCreateWithoutAccessRefusalsInput = {
+  id: string
+  projectId: string
+  name: string
+  description: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  archivedAt?: Date | string | null
+  deletedAt?: Date | string | null
+  keys?: Prisma.GroupKeysUncheckedCreateNestedOneWithoutGroupInput
+  keyVersions?: Prisma.GroupKeyVersionUncheckedCreateNestedManyWithoutGroupInput
+  members?: Prisma.GroupMemberUncheckedCreateNestedManyWithoutGroupInput
+  invitations?: Prisma.GroupInvitationUncheckedCreateNestedManyWithoutGroupInput
+  devices?: Prisma.GroupDeviceUncheckedCreateNestedManyWithoutGroupInput
+  envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutGroupInput
+  envelopeJob?: Prisma.EnvelopeJobUncheckedCreateNestedOneWithoutGroupInput
+  deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutGroupInput
+}
+
+export type GroupCreateOrConnectWithoutAccessRefusalsInput = {
+  where: Prisma.GroupWhereUniqueInput
+  create: Prisma.XOR<Prisma.GroupCreateWithoutAccessRefusalsInput, Prisma.GroupUncheckedCreateWithoutAccessRefusalsInput>
+}
+
+export type GroupUpsertWithoutAccessRefusalsInput = {
+  update: Prisma.XOR<Prisma.GroupUpdateWithoutAccessRefusalsInput, Prisma.GroupUncheckedUpdateWithoutAccessRefusalsInput>
+  create: Prisma.XOR<Prisma.GroupCreateWithoutAccessRefusalsInput, Prisma.GroupUncheckedCreateWithoutAccessRefusalsInput>
+  where?: Prisma.GroupWhereInput
+}
+
+export type GroupUpdateToOneWithWhereWithoutAccessRefusalsInput = {
+  where?: Prisma.GroupWhereInput
+  data: Prisma.XOR<Prisma.GroupUpdateWithoutAccessRefusalsInput, Prisma.GroupUncheckedUpdateWithoutAccessRefusalsInput>
+}
+
+export type GroupUpdateWithoutAccessRefusalsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  project?: Prisma.ProjectUpdateOneRequiredWithoutGroupsNestedInput
+  keys?: Prisma.GroupKeysUpdateOneWithoutGroupNestedInput
+  keyVersions?: Prisma.GroupKeyVersionUpdateManyWithoutGroupNestedInput
+  members?: Prisma.GroupMemberUpdateManyWithoutGroupNestedInput
+  invitations?: Prisma.GroupInvitationUpdateManyWithoutGroupNestedInput
+  devices?: Prisma.GroupDeviceUpdateManyWithoutGroupNestedInput
+  envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutGroupNestedInput
+  envelopeJob?: Prisma.EnvelopeJobUpdateOneWithoutGroupNestedInput
+  deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUpdateManyWithoutGroupNestedInput
+}
+
+export type GroupUncheckedUpdateWithoutAccessRefusalsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  projectId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  keys?: Prisma.GroupKeysUncheckedUpdateOneWithoutGroupNestedInput
+  keyVersions?: Prisma.GroupKeyVersionUncheckedUpdateManyWithoutGroupNestedInput
+  members?: Prisma.GroupMemberUncheckedUpdateManyWithoutGroupNestedInput
+  invitations?: Prisma.GroupInvitationUncheckedUpdateManyWithoutGroupNestedInput
+  devices?: Prisma.GroupDeviceUncheckedUpdateManyWithoutGroupNestedInput
+  envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutGroupNestedInput
+  envelopeJob?: Prisma.EnvelopeJobUncheckedUpdateOneWithoutGroupNestedInput
+  deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutGroupNestedInput
+}
+
+export type GroupCreateWithoutRefusalNoticesInput = {
+  id: string
+  name: string
+  description: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  archivedAt?: Date | string | null
+  deletedAt?: Date | string | null
+  project: Prisma.ProjectCreateNestedOneWithoutGroupsInput
+  keys?: Prisma.GroupKeysCreateNestedOneWithoutGroupInput
+  keyVersions?: Prisma.GroupKeyVersionCreateNestedManyWithoutGroupInput
+  members?: Prisma.GroupMemberCreateNestedManyWithoutGroupInput
+  invitations?: Prisma.GroupInvitationCreateNestedManyWithoutGroupInput
+  devices?: Prisma.GroupDeviceCreateNestedManyWithoutGroupInput
+  envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutGroupInput
+  envelopeJob?: Prisma.EnvelopeJobCreateNestedOneWithoutGroupInput
+  deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupCreateNestedManyWithoutGroupInput
+}
+
+export type GroupUncheckedCreateWithoutRefusalNoticesInput = {
+  id: string
+  projectId: string
+  name: string
+  description: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  archivedAt?: Date | string | null
+  deletedAt?: Date | string | null
+  keys?: Prisma.GroupKeysUncheckedCreateNestedOneWithoutGroupInput
+  keyVersions?: Prisma.GroupKeyVersionUncheckedCreateNestedManyWithoutGroupInput
+  members?: Prisma.GroupMemberUncheckedCreateNestedManyWithoutGroupInput
+  invitations?: Prisma.GroupInvitationUncheckedCreateNestedManyWithoutGroupInput
+  devices?: Prisma.GroupDeviceUncheckedCreateNestedManyWithoutGroupInput
+  envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutGroupInput
+  envelopeJob?: Prisma.EnvelopeJobUncheckedCreateNestedOneWithoutGroupInput
+  deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutGroupInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutGroupInput
+}
+
+export type GroupCreateOrConnectWithoutRefusalNoticesInput = {
+  where: Prisma.GroupWhereUniqueInput
+  create: Prisma.XOR<Prisma.GroupCreateWithoutRefusalNoticesInput, Prisma.GroupUncheckedCreateWithoutRefusalNoticesInput>
+}
+
+export type GroupUpsertWithoutRefusalNoticesInput = {
+  update: Prisma.XOR<Prisma.GroupUpdateWithoutRefusalNoticesInput, Prisma.GroupUncheckedUpdateWithoutRefusalNoticesInput>
+  create: Prisma.XOR<Prisma.GroupCreateWithoutRefusalNoticesInput, Prisma.GroupUncheckedCreateWithoutRefusalNoticesInput>
+  where?: Prisma.GroupWhereInput
+}
+
+export type GroupUpdateToOneWithWhereWithoutRefusalNoticesInput = {
+  where?: Prisma.GroupWhereInput
+  data: Prisma.XOR<Prisma.GroupUpdateWithoutRefusalNoticesInput, Prisma.GroupUncheckedUpdateWithoutRefusalNoticesInput>
+}
+
+export type GroupUpdateWithoutRefusalNoticesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  project?: Prisma.ProjectUpdateOneRequiredWithoutGroupsNestedInput
+  keys?: Prisma.GroupKeysUpdateOneWithoutGroupNestedInput
+  keyVersions?: Prisma.GroupKeyVersionUpdateManyWithoutGroupNestedInput
+  members?: Prisma.GroupMemberUpdateManyWithoutGroupNestedInput
+  invitations?: Prisma.GroupInvitationUpdateManyWithoutGroupNestedInput
+  devices?: Prisma.GroupDeviceUpdateManyWithoutGroupNestedInput
+  envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutGroupNestedInput
+  envelopeJob?: Prisma.EnvelopeJobUpdateOneWithoutGroupNestedInput
+  deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUpdateManyWithoutGroupNestedInput
+}
+
+export type GroupUncheckedUpdateWithoutRefusalNoticesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  projectId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  keys?: Prisma.GroupKeysUncheckedUpdateOneWithoutGroupNestedInput
+  keyVersions?: Prisma.GroupKeyVersionUncheckedUpdateManyWithoutGroupNestedInput
+  members?: Prisma.GroupMemberUncheckedUpdateManyWithoutGroupNestedInput
+  invitations?: Prisma.GroupInvitationUncheckedUpdateManyWithoutGroupNestedInput
+  devices?: Prisma.GroupDeviceUncheckedUpdateManyWithoutGroupNestedInput
+  envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutGroupNestedInput
+  envelopeJob?: Prisma.EnvelopeJobUncheckedUpdateOneWithoutGroupNestedInput
+  deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutGroupNestedInput
+}
+
+export type GroupCreateWithoutFormerDevicesInput = {
+  id: string
+  name: string
+  description: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  archivedAt?: Date | string | null
+  deletedAt?: Date | string | null
+  project: Prisma.ProjectCreateNestedOneWithoutGroupsInput
+  keys?: Prisma.GroupKeysCreateNestedOneWithoutGroupInput
+  keyVersions?: Prisma.GroupKeyVersionCreateNestedManyWithoutGroupInput
+  members?: Prisma.GroupMemberCreateNestedManyWithoutGroupInput
+  invitations?: Prisma.GroupInvitationCreateNestedManyWithoutGroupInput
+  devices?: Prisma.GroupDeviceCreateNestedManyWithoutGroupInput
+  envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutGroupInput
+  envelopeJob?: Prisma.EnvelopeJobCreateNestedOneWithoutGroupInput
+  deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutGroupInput
+}
+
+export type GroupUncheckedCreateWithoutFormerDevicesInput = {
+  id: string
+  projectId: string
+  name: string
+  description: string
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  archivedAt?: Date | string | null
+  deletedAt?: Date | string | null
+  keys?: Prisma.GroupKeysUncheckedCreateNestedOneWithoutGroupInput
+  keyVersions?: Prisma.GroupKeyVersionUncheckedCreateNestedManyWithoutGroupInput
+  members?: Prisma.GroupMemberUncheckedCreateNestedManyWithoutGroupInput
+  invitations?: Prisma.GroupInvitationUncheckedCreateNestedManyWithoutGroupInput
+  devices?: Prisma.GroupDeviceUncheckedCreateNestedManyWithoutGroupInput
+  envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutGroupInput
+  envelopeJob?: Prisma.EnvelopeJobUncheckedCreateNestedOneWithoutGroupInput
+  deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutGroupInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutGroupInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutGroupInput
+}
+
+export type GroupCreateOrConnectWithoutFormerDevicesInput = {
+  where: Prisma.GroupWhereUniqueInput
+  create: Prisma.XOR<Prisma.GroupCreateWithoutFormerDevicesInput, Prisma.GroupUncheckedCreateWithoutFormerDevicesInput>
+}
+
+export type GroupUpsertWithoutFormerDevicesInput = {
+  update: Prisma.XOR<Prisma.GroupUpdateWithoutFormerDevicesInput, Prisma.GroupUncheckedUpdateWithoutFormerDevicesInput>
+  create: Prisma.XOR<Prisma.GroupCreateWithoutFormerDevicesInput, Prisma.GroupUncheckedCreateWithoutFormerDevicesInput>
+  where?: Prisma.GroupWhereInput
+}
+
+export type GroupUpdateToOneWithWhereWithoutFormerDevicesInput = {
+  where?: Prisma.GroupWhereInput
+  data: Prisma.XOR<Prisma.GroupUpdateWithoutFormerDevicesInput, Prisma.GroupUncheckedUpdateWithoutFormerDevicesInput>
+}
+
+export type GroupUpdateWithoutFormerDevicesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  project?: Prisma.ProjectUpdateOneRequiredWithoutGroupsNestedInput
+  keys?: Prisma.GroupKeysUpdateOneWithoutGroupNestedInput
+  keyVersions?: Prisma.GroupKeyVersionUpdateManyWithoutGroupNestedInput
+  members?: Prisma.GroupMemberUpdateManyWithoutGroupNestedInput
+  invitations?: Prisma.GroupInvitationUpdateManyWithoutGroupNestedInput
+  devices?: Prisma.GroupDeviceUpdateManyWithoutGroupNestedInput
+  envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutGroupNestedInput
+  envelopeJob?: Prisma.EnvelopeJobUpdateOneWithoutGroupNestedInput
+  deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutGroupNestedInput
+}
+
+export type GroupUncheckedUpdateWithoutFormerDevicesInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  projectId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  description?: Prisma.StringFieldUpdateOperationsInput | string
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  archivedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  keys?: Prisma.GroupKeysUncheckedUpdateOneWithoutGroupNestedInput
+  keyVersions?: Prisma.GroupKeyVersionUncheckedUpdateManyWithoutGroupNestedInput
+  members?: Prisma.GroupMemberUncheckedUpdateManyWithoutGroupNestedInput
+  invitations?: Prisma.GroupInvitationUncheckedUpdateManyWithoutGroupNestedInput
+  devices?: Prisma.GroupDeviceUncheckedUpdateManyWithoutGroupNestedInput
+  envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutGroupNestedInput
+  envelopeJob?: Prisma.EnvelopeJobUncheckedUpdateOneWithoutGroupNestedInput
+  deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupCreateManyProjectInput = {
@@ -1404,6 +1878,9 @@ export type GroupUpdateWithoutProjectInput = {
   envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupUncheckedUpdateWithoutProjectInput = {
@@ -1422,6 +1899,9 @@ export type GroupUncheckedUpdateWithoutProjectInput = {
   envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutGroupNestedInput
   envelopeJob?: Prisma.EnvelopeJobUncheckedUpdateOneWithoutGroupNestedInput
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutGroupNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutGroupNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutGroupNestedInput
+  formerDevices?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutGroupNestedInput
 }
 
 export type GroupUncheckedUpdateManyWithoutProjectInput = {
@@ -1446,6 +1926,9 @@ export type GroupCountOutputType = {
   devices: number
   envelopes: number
   deliveries: number
+  accessRefusals: number
+  refusalNotices: number
+  formerDevices: number
 }
 
 export type GroupCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1455,6 +1938,9 @@ export type GroupCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.
   devices?: boolean | GroupCountOutputTypeCountDevicesArgs
   envelopes?: boolean | GroupCountOutputTypeCountEnvelopesArgs
   deliveries?: boolean | GroupCountOutputTypeCountDeliveriesArgs
+  accessRefusals?: boolean | GroupCountOutputTypeCountAccessRefusalsArgs
+  refusalNotices?: boolean | GroupCountOutputTypeCountRefusalNoticesArgs
+  formerDevices?: boolean | GroupCountOutputTypeCountFormerDevicesArgs
 }
 
 /**
@@ -1509,6 +1995,27 @@ export type GroupCountOutputTypeCountDeliveriesArgs<ExtArgs extends runtime.Type
   where?: Prisma.EnvelopeDeliveryWhereInput
 }
 
+/**
+ * GroupCountOutputType without action
+ */
+export type GroupCountOutputTypeCountAccessRefusalsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AccessRefusalWhereInput
+}
+
+/**
+ * GroupCountOutputType without action
+ */
+export type GroupCountOutputTypeCountRefusalNoticesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.AccessRefusalNoticeWhereInput
+}
+
+/**
+ * GroupCountOutputType without action
+ */
+export type GroupCountOutputTypeCountFormerDevicesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.DeviceFormerGroupWhereInput
+}
+
 
 export type GroupSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1528,6 +2035,9 @@ export type GroupSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   envelopes?: boolean | Prisma.Group$envelopesArgs<ExtArgs>
   envelopeJob?: boolean | Prisma.Group$envelopeJobArgs<ExtArgs>
   deliveries?: boolean | Prisma.Group$deliveriesArgs<ExtArgs>
+  accessRefusals?: boolean | Prisma.Group$accessRefusalsArgs<ExtArgs>
+  refusalNotices?: boolean | Prisma.Group$refusalNoticesArgs<ExtArgs>
+  formerDevices?: boolean | Prisma.Group$formerDevicesArgs<ExtArgs>
   _count?: boolean | Prisma.GroupCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["group"]>
 
@@ -1577,6 +2087,9 @@ export type GroupInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   envelopes?: boolean | Prisma.Group$envelopesArgs<ExtArgs>
   envelopeJob?: boolean | Prisma.Group$envelopeJobArgs<ExtArgs>
   deliveries?: boolean | Prisma.Group$deliveriesArgs<ExtArgs>
+  accessRefusals?: boolean | Prisma.Group$accessRefusalsArgs<ExtArgs>
+  refusalNotices?: boolean | Prisma.Group$refusalNoticesArgs<ExtArgs>
+  formerDevices?: boolean | Prisma.Group$formerDevicesArgs<ExtArgs>
   _count?: boolean | Prisma.GroupCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type GroupIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1598,6 +2111,9 @@ export type $GroupPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs 
     envelopes: Prisma.$DeviceEnvelopePayload<ExtArgs>[]
     envelopeJob: Prisma.$EnvelopeJobPayload<ExtArgs> | null
     deliveries: Prisma.$EnvelopeDeliveryPayload<ExtArgs>[]
+    accessRefusals: Prisma.$AccessRefusalPayload<ExtArgs>[]
+    refusalNotices: Prisma.$AccessRefusalNoticePayload<ExtArgs>[]
+    formerDevices: Prisma.$DeviceFormerGroupPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -2011,6 +2527,9 @@ export interface Prisma__GroupClient<T, Null = never, ExtArgs extends runtime.Ty
   envelopes<T extends Prisma.Group$envelopesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Group$envelopesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DeviceEnvelopePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   envelopeJob<T extends Prisma.Group$envelopeJobArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Group$envelopeJobArgs<ExtArgs>>): Prisma.Prisma__EnvelopeJobClient<runtime.Types.Result.GetResult<Prisma.$EnvelopeJobPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   deliveries<T extends Prisma.Group$deliveriesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Group$deliveriesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$EnvelopeDeliveryPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  accessRefusals<T extends Prisma.Group$accessRefusalsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Group$accessRefusalsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AccessRefusalPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  refusalNotices<T extends Prisma.Group$refusalNoticesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Group$refusalNoticesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AccessRefusalNoticePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  formerDevices<T extends Prisma.Group$formerDevicesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Group$formerDevicesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DeviceFormerGroupPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2628,6 +3147,78 @@ export type Group$deliveriesArgs<ExtArgs extends runtime.Types.Extensions.Intern
   take?: number
   skip?: number
   distinct?: Prisma.EnvelopeDeliveryScalarFieldEnum | Prisma.EnvelopeDeliveryScalarFieldEnum[]
+}
+
+/**
+ * Group.accessRefusals
+ */
+export type Group$accessRefusalsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AccessRefusal
+   */
+  select?: Prisma.AccessRefusalSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AccessRefusal
+   */
+  omit?: Prisma.AccessRefusalOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AccessRefusalInclude<ExtArgs> | null
+  where?: Prisma.AccessRefusalWhereInput
+  orderBy?: Prisma.AccessRefusalOrderByWithRelationInput | Prisma.AccessRefusalOrderByWithRelationInput[]
+  cursor?: Prisma.AccessRefusalWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AccessRefusalScalarFieldEnum | Prisma.AccessRefusalScalarFieldEnum[]
+}
+
+/**
+ * Group.refusalNotices
+ */
+export type Group$refusalNoticesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the AccessRefusalNotice
+   */
+  select?: Prisma.AccessRefusalNoticeSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the AccessRefusalNotice
+   */
+  omit?: Prisma.AccessRefusalNoticeOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.AccessRefusalNoticeInclude<ExtArgs> | null
+  where?: Prisma.AccessRefusalNoticeWhereInput
+  orderBy?: Prisma.AccessRefusalNoticeOrderByWithRelationInput | Prisma.AccessRefusalNoticeOrderByWithRelationInput[]
+  cursor?: Prisma.AccessRefusalNoticeWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.AccessRefusalNoticeScalarFieldEnum | Prisma.AccessRefusalNoticeScalarFieldEnum[]
+}
+
+/**
+ * Group.formerDevices
+ */
+export type Group$formerDevicesArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the DeviceFormerGroup
+   */
+  select?: Prisma.DeviceFormerGroupSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the DeviceFormerGroup
+   */
+  omit?: Prisma.DeviceFormerGroupOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.DeviceFormerGroupInclude<ExtArgs> | null
+  where?: Prisma.DeviceFormerGroupWhereInput
+  orderBy?: Prisma.DeviceFormerGroupOrderByWithRelationInput | Prisma.DeviceFormerGroupOrderByWithRelationInput[]
+  cursor?: Prisma.DeviceFormerGroupWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.DeviceFormerGroupScalarFieldEnum | Prisma.DeviceFormerGroupScalarFieldEnum[]
 }
 
 /**

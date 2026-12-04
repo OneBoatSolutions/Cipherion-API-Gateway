@@ -12,10 +12,13 @@ import { configureApp } from './../src/app.setup.js';
 import { lockDevice } from './../src/cipseq/device-lock.js';
 import { closeEngine, createEngineApp } from './../src/engine/engine-app.js';
 import { engineTlsOptions } from './../src/engine/engine-tls.js';
+import { trustedOrigins } from './../src/config/env.js';
 import { cipseqPrisma } from './../src/lib/cipseq-prisma.js';
+import { mailer } from './../src/lib/mailer.js';
+import { uniqueClientIp } from './helpers/client-ip.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { pinOf, TestPki } from './helpers/test-pki.js';
-import { signUpVerified } from './helpers/users.js';
+import { cookieOf, signUpVerified, TEST_PASSWORD } from './helpers/users.js';
 
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
@@ -76,6 +79,7 @@ describe('Device certificates (e2e)', () => {
   let serverCert: string;
   let owner: TestUser;
   let stranger: TestUser;
+  const extraUsers: TestUser[] = [];
 
   const send = (
     method: string,
@@ -133,6 +137,27 @@ describe('Device certificates (e2e)', () => {
       `E2E ${name}`,
       `e2e-cert-${name}-${stamp}@cipherion.test`,
     );
+
+  // Another session for a user who already has one.
+  const signIn = async (email: string): Promise<TestUser> => {
+    const response = await console_.inject({
+      method: 'POST',
+      url: '/api/v1/auth/sign-in/email',
+      headers: {
+        origin: trustedOrigins[0],
+        'x-forwarded-for': uniqueClientIp(),
+      },
+      payload: { email, password: TEST_PASSWORD },
+    });
+    expect(response.statusCode).toBe(200);
+    const { id } = response.json<{ user: { id: string } }>().user;
+    return {
+      id,
+      email,
+      cookie: cookieOf(response),
+      token: String(response.headers['set-auth-token']),
+    };
+  };
 
   const consoleCall = (
     user: TestUser,
@@ -236,8 +261,12 @@ describe('Device certificates (e2e)', () => {
 
   afterAll(async () => {
     const where = { deviceId: { in: deviceIds } };
-    // First: deliveries point at devices, groups, projects and audit rows.
+    // First: deliveries and refusals point at devices, groups, projects and
+    // audit rows.
     await cipseqPrisma.envelopeDelivery.deleteMany({ where });
+    await cipseqPrisma.accessRefusal.deleteMany({ where });
+    await cipseqPrisma.accessRefusalNotice.deleteMany({ where });
+    await cipseqPrisma.deviceFormerGroup.deleteMany({ where });
     await cipseqPrisma.deviceEnvelope.deleteMany({ where });
     await cipseqPrisma.groupDevice.deleteMany({ where });
     await cipseqPrisma.deviceCertificateNotice.deleteMany({ where });
@@ -256,11 +285,13 @@ describe('Device certificates (e2e)', () => {
     await cipseqPrisma.project.deleteMany({
       where: { id: { in: projectIds } },
     });
+    const users = [owner, stranger, ...extraUsers];
     await cipseqPrisma.auditEvent.deleteMany({
-      where: { userId: { in: [owner.id, stranger.id] } },
+      where: { userId: { in: users.map(({ id }) => id) } },
     });
-    await deleteTestUser(owner.email);
-    await deleteTestUser(stranger.email);
+    for (const user of users) {
+      await deleteTestUser(user.email);
+    }
     await closeEngine(engine, 1000);
     await console_.close();
     pki.cleanup();
@@ -1676,6 +1707,275 @@ describe('Device certificates (e2e)', () => {
         const logs = written.join('');
         expect(logs).not.toContain(itemHash);
         expect(logs).not.toContain('x-secret-marker');
+      });
+    });
+
+    describe('refused access', () => {
+      interface Notification {
+        type: string;
+        id: string;
+        deviceId?: string;
+        [field: string]: unknown;
+      }
+
+      const emailsTo = (userId: string) =>
+        vi.mocked(mailer.send).mock.calls.filter(([, to]) => to === userId)
+          .length;
+      const notificationsOf = async (user: TestUser) =>
+        (await consoleCall(user, 'GET', '/workspace')).json<{
+          notifications: Notification[];
+        }>().notifications;
+      const refusalsOf = (deviceId: string) =>
+        cipseqPrisma.accessRefusal.count({ where: { deviceId } });
+      // The removed-device record and every email are written after the answer.
+      const settle = () => new Promise((resolve) => setTimeout(resolve, 300));
+
+      it('records a device asking for a group it is not approved for, alerts the admin once an hour, and lists it for them', async () => {
+        const { projectId, groupId } = await createGroup();
+        const deviceId = await register(stranger);
+        const credentials = await enrol(deviceId, stranger);
+        const session = {
+          token: stranger.token,
+          key: credentials.key,
+          cert: credentials.cert,
+        };
+        const before = emailsTo(owner.id);
+
+        const opened = await send('POST', '/cipseq/crypto/decrypt', {
+          ...session,
+          body: { groupId, gdekVersion: 1 },
+        });
+        expect(opened.status).toBe(404);
+        expect((await encrypt(groupId, session)).status).toBe(404);
+
+        expect(
+          await cipseqPrisma.accessRefusal.findMany({
+            where: { deviceId },
+            orderBy: { createdAt: 'asc' },
+          }),
+        ).toMatchObject([
+          {
+            reason: 'NOT_APPROVED_FOR_GROUP',
+            userId: stranger.id,
+            groupId,
+            projectId,
+            operation: 'DECRYPT',
+          },
+          { reason: 'NOT_APPROVED_FOR_GROUP', operation: 'ENCRYPT' },
+        ]);
+        await vi.waitFor(() => expect(emailsTo(owner.id)).toBe(before + 1));
+        await settle();
+        expect(emailsTo(owner.id)).toBe(before + 1);
+
+        const notice = (await notificationsOf(owner)).find(
+          (item) =>
+            item.type === 'ACCESS_REFUSED' && item.deviceId === deviceId,
+        );
+        expect(notice).toMatchObject({
+          refusalReason: 'NOT_APPROVED_FOR_GROUP',
+          attemptCount: 2,
+          projectId,
+          groupId,
+          deviceUserName: 'E2E stranger',
+        });
+
+        const listPath = `/cipseq/projects/${projectId}/groups/${groupId}/access-refusals`;
+        const list = await consoleCall(owner, 'GET', listPath);
+        expect(list.statusCode).toBe(200);
+        expect(list.body).not.toMatch(/itemHash/);
+        expect(
+          list
+            .json<{ refusals: { deviceId: string; reason: string }[] }>()
+            .refusals.map(({ deviceId: id }) => id),
+        ).toEqual([deviceId, deviceId]);
+        expect((await consoleCall(stranger, 'GET', listPath)).statusCode).toBe(
+          404,
+        );
+
+        // Only its recipient can dismiss it.
+        const dismiss = (user: TestUser) =>
+          consoleCall(
+            user,
+            'POST',
+            `/cipseq/access-refusals/notices/${notice?.id}/dismiss`,
+          );
+        expect((await dismiss(stranger)).statusCode).toBe(204);
+        expect(
+          (await notificationsOf(owner)).some(({ id }) => id === notice?.id),
+        ).toBe(true);
+        expect((await dismiss(owner)).statusCode).toBe(204);
+        expect(
+          (await notificationsOf(owner)).some(({ id }) => id === notice?.id),
+        ).toBe(false);
+      });
+
+      it('records a revoked device used again, even with no session, at most once a minute', async () => {
+        const { groupId, deviceId, credentials } = await approvedDevice();
+        const revoked = await consoleCall(
+          owner,
+          'POST',
+          `/cipseq/devices/${deviceId}/revoke`,
+        );
+        expect(revoked.statusCode).toBe(204);
+        const certificate = { key: credentials.key, cert: credentials.cert };
+        const before = emailsTo(owner.id);
+
+        // A stolen device's session has usually ended: the session guard
+        // refuses it before its certificate is looked at.
+        expect((await encrypt(groupId, certificate)).status).toBe(401);
+        await vi.waitFor(async () =>
+          expect(await refusalsOf(deviceId)).toBe(1),
+        );
+        expect(
+          (await encrypt(groupId, { token: owner.token, ...certificate }))
+            .status,
+        ).toBe(495);
+        await settle();
+        expect(await refusalsOf(deviceId)).toBe(1);
+
+        expect(
+          await cipseqPrisma.accessRefusal.findFirst({ where: { deviceId } }),
+        ).toMatchObject({
+          reason: 'DEVICE_REMOVED',
+          userId: owner.id,
+          groupId,
+        });
+        await vi.waitFor(() => expect(emailsTo(owner.id)).toBe(before + 1));
+        // The owner admins the group too, so one alert, about their own device.
+        const notice = (await notificationsOf(owner)).find(
+          (item) =>
+            item.type === 'ACCESS_REFUSED' && item.deviceId === deviceId,
+        );
+        expect(notice).toMatchObject({
+          refusalReason: 'DEVICE_REMOVED',
+          attemptCount: 1,
+        });
+        expect(notice).not.toHaveProperty('groupId');
+      });
+
+      it("alerts the former groups' admins when a device is deleted as lost, recommends a rotation until the key changes, and flags later attempts", async () => {
+        const { projectId, groupId, deviceId, credentials } =
+          await approvedDevice();
+        // The stranger as the group's acting admin, straight in the database.
+        await cipseqPrisma.groupMember.create({
+          data: { groupId, userId: stranger.id, role: 'ACTING_ADMIN' },
+        });
+        const before = emailsTo(stranger.id);
+
+        const deleted = await consoleCall(
+          owner,
+          'DELETE',
+          `/cipseq/devices/${deviceId}`,
+          { lost: true },
+        );
+        expect(deleted.statusCode, deleted.body).toBe(204);
+
+        expect(
+          await cipseqPrisma.deviceFormerGroup.findMany({
+            where: { deviceId },
+          }),
+        ).toMatchObject([{ groupId, projectId, keyVersion: 1 }]);
+        const reported = (await notificationsOf(stranger)).find(
+          (item) => item.deviceId === deviceId,
+        );
+        expect(reported).toMatchObject({
+          type: 'DEVICE_LOST',
+          refusalReason: 'DEVICE_LOST',
+          groupId,
+        });
+        expect(reported).not.toHaveProperty('attemptCount');
+        await vi.waitFor(() => expect(emailsTo(stranger.id)).toBe(before + 1));
+
+        const rotation = async (user = owner) =>
+          (await notificationsOf(user)).find(
+            (item) =>
+              item.type === 'KEY_ROTATION_RECOMMENDED' &&
+              item.deviceId === deviceId,
+          );
+        expect(await rotation()).toMatchObject({ groupId, keyVersion: 1 });
+        // Only the project admin can rotate, so only they are asked to.
+        expect(await rotation(stranger)).toBeUndefined();
+        // What a rotation leaves: a newer version clears it on its own.
+        await cipseqPrisma.groupKeys.update({
+          where: { groupId },
+          data: { currentGdekVersion: 2 },
+        });
+        expect(await rotation()).toBeUndefined();
+        await cipseqPrisma.groupKeys.update({
+          where: { groupId },
+          data: { currentGdekVersion: 1 },
+        });
+        const dismissPath = `/cipseq/projects/${projectId}/groups/${groupId}/rotation-recommendations/${deviceId}/dismiss`;
+        expect(
+          (await consoleCall(stranger, 'POST', dismissPath)).statusCode,
+        ).toBe(403);
+        expect((await consoleCall(owner, 'POST', dismissPath)).statusCode).toBe(
+          204,
+        );
+        expect(await rotation()).toBeUndefined();
+
+        // Used again: the open alert counts it, as a lost device's.
+        expect(
+          (
+            await encrypt(groupId, {
+              token: owner.token,
+              key: credentials.key,
+              cert: credentials.cert,
+            })
+          ).status,
+        ).toBe(495);
+        await vi.waitFor(async () =>
+          expect(await refusalsOf(deviceId)).toBe(1),
+        );
+        expect(
+          (await notificationsOf(stranger)).find(
+            (item) => item.deviceId === deviceId,
+          ),
+        ).toMatchObject({
+          type: 'ACCESS_REFUSED',
+          refusalReason: 'DEVICE_LOST',
+          attemptCount: 1,
+        });
+      });
+
+      it('signs out every other session first when asked, and keeps this one', async () => {
+        const user = await signUp('sign-out');
+        extraUsers.push(user);
+        const other = await signIn(user.email);
+        const deviceId = await register(user);
+
+        const deleted = await consoleCall(
+          user,
+          'DELETE',
+          `/cipseq/devices/${deviceId}`,
+          { signOutEverywhere: true },
+        );
+        expect(deleted.statusCode, deleted.body).toBe(204);
+
+        expect((await consoleCall(other, 'GET', '/workspace')).statusCode).toBe(
+          401,
+        );
+        expect((await consoleCall(user, 'GET', '/workspace')).statusCode).toBe(
+          200,
+        );
+        await expect(
+          cipseqPrisma.auditEvent.findFirst({
+            where: { userId: user.id, action: 'auth.sessions_revoked' },
+          }),
+        ).resolves.toMatchObject({
+          metadata: { count: 1, reason: 'device_deleted', deviceId },
+        });
+      });
+
+      it('refuses a delete body whose flags are not true or false', async () => {
+        const deviceId = await register();
+        const answer = await consoleCall(
+          owner,
+          'DELETE',
+          `/cipseq/devices/${deviceId}`,
+          { lost: 'yes' },
+        );
+        expect(answer.statusCode).toBe(400);
       });
     });
   });

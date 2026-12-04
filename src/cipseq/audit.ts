@@ -41,6 +41,14 @@ export type AuditAction =
   | 'device.certificate_refused'
   | 'device.certificate_issue_failed'
   | 'device.certificate_notice_dismissed'
+  // A device CipSeQ knows was refused: one not approved for the group, or a
+  // removed or lost one used again (src/cipseq/access-refusals.ts).
+  | 'device.access_refused'
+  | 'device.access_notice_dismissed'
+  | 'group.rotation_recommendation_dismissed'
+  // The owner's other sessions, ended when they deleted a device. They live in
+  // the auth database; the audit row is written after they're gone.
+  | 'auth.sessions_revoked'
   // The account type lives in the auth database; its audit rows live here,
   // written after the change commits (src/dashboard/account-type.ts).
   | 'account.type_set'
@@ -65,6 +73,19 @@ type AuditMetadata =
   | { targetUserId: string }
   | { deviceId: string; groupId?: string }
   | { deviceId: string; groupIds: string[] }
+  | { deviceId: string; lost: boolean; signedOutSessions?: number }
+  | {
+      deviceId: string;
+      groupId: string;
+      reason: 'NOT_APPROVED_FOR_GROUP';
+      operation: 'ENCRYPT' | 'DECRYPT';
+    }
+  | {
+      deviceId: string;
+      groupIds: string[];
+      reason: 'DEVICE_REMOVED' | 'DEVICE_LOST';
+    }
+  | { count: number; reason: 'device_deleted'; deviceId: string }
   | { groupId: string; gdekVersion: number; count?: number }
   | {
       deviceId: string;

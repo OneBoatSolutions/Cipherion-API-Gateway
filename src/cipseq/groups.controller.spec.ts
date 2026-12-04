@@ -41,6 +41,8 @@ const mocks = vi.hoisted(() => ({
   device: { findMany: vi.fn() },
   groupDevice: { updateMany: vi.fn(), deleteMany: vi.fn() },
   deviceEnvelope: { updateMany: vi.fn(), deleteMany: vi.fn() },
+  accessRefusalNotice: { deleteMany: vi.fn() },
+  deviceFormerGroup: { deleteMany: vi.fn() },
   envelopeJob: { findUnique: vi.fn(), deleteMany: vi.fn() },
   auditEvent: { create: vi.fn() },
   countMissingEnvelopes: vi.fn(),
@@ -515,6 +517,9 @@ describe('GroupsController', () => {
       await controller.delete(admin, projectId, groupId, confirm);
 
       for (const model of [
+        // The alerts about the group go; the refusals themselves stay.
+        mocks.accessRefusalNotice,
+        mocks.deviceFormerGroup,
         mocks.deviceEnvelope,
         mocks.groupDevice,
         mocks.groupInvitation,

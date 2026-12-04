@@ -164,6 +164,99 @@ export const passwordResetCodeEmail = (user: Recipient, code: string): Email =>
     ],
   });
 
+export interface AccessAlertDetails {
+  reason: 'NOT_APPROVED_FOR_GROUP' | 'DEVICE_REMOVED' | 'DEVICE_LOST';
+  // False for the lost-device report, before any attempt.
+  attempt: boolean;
+  // The device is the recipient's own.
+  toOwner: boolean;
+  operation?: 'ENCRYPT' | 'DECRYPT';
+  deviceName: string | null;
+  deviceOs: string | null;
+  deviceUserName: string | null;
+  groupName: string | null;
+  projectName: string | null;
+  at: Date;
+}
+
+const ROTATE_NOTE =
+  "If the device may have had this group's key, rotate the group's key so that new data uses a key it never had. Anything already decrypted and saved on the device can't be taken back.";
+
+// What happened is told in the body only: subjects show on lock screens, so they
+// carry no names. No link, like every other email here. Names are escaped in
+// layout().
+export function accessAlertEmail(
+  user: Recipient,
+  details: AccessAlertDetails,
+): Email {
+  const device = `"${details.deviceName ?? 'Unnamed device'}"${details.deviceOs ? ` (${details.deviceOs})` : ''}`;
+  const owner = details.deviceUserName ?? 'A former member';
+  const group =
+    details.groupName && details.projectName
+      ? `the group "${details.groupName}" in the project "${details.projectName}"`
+      : 'one of your groups';
+  const when = details.at.toUTCString();
+  const lost = details.reason === 'DEVICE_LOST';
+
+  if (!details.attempt) {
+    return build(user, {
+      subject: 'A device in one of your Cipherion groups was reported lost',
+      preview: 'It was removed. Check whether the group needs a key rotation.',
+      heading: 'A device was reported lost or stolen',
+      paragraphs: [
+        `${owner} reported their device ${device} as lost or stolen on ${when}. It had been approved for ${group}, and it has been removed from it.`,
+        'It can no longer get keys from Cipherion. If anyone tries to use it, you will be told.',
+      ],
+      notes: [ROTATE_NOTE],
+    });
+  }
+
+  if (details.reason === 'NOT_APPROVED_FOR_GROUP') {
+    const action = details.operation === 'ENCRYPT' ? 'protect' : 'open';
+    return build(user, {
+      subject: 'Cipherion refused a device in one of your groups',
+      preview: 'A device tried to use a group it is not approved for.',
+      heading: 'A device was refused',
+      paragraphs: [
+        `${owner}'s device ${device} tried to ${action} data in ${group} on ${when}. It isn't approved for that group, so Cipherion refused it.`,
+        'Further attempts from this device are counted in your Cipherion workspace.',
+      ],
+      notes: [
+        "If you don't expect this, check with the device's owner. Only an approved device can protect or open the group's data.",
+      ],
+    });
+  }
+
+  const removed = lost ? 'reported lost or stolen' : 'removed';
+  if (details.toOwner) {
+    return build(user, {
+      subject: 'Your removed Cipherion device was used',
+      preview: 'Cipherion refused it.',
+      heading: 'Your removed device was used',
+      paragraphs: [
+        `Your device ${device}, which was ${removed}, tried to reach Cipherion on ${when}. Cipherion refused it.`,
+        'Further attempts are counted in your Cipherion workspace.',
+      ],
+      notes: [
+        'If you still have the device, uninstall Cipherion from it.',
+        "If you don't, someone else has it: change your password, which signs you out everywhere.",
+      ],
+    });
+  }
+  return build(user, {
+    subject: lost
+      ? 'A lost device from one of your Cipherion groups was used'
+      : 'A removed device from one of your Cipherion groups was used',
+    preview: 'Cipherion refused it.',
+    heading: lost ? 'A lost device was used' : 'A removed device was used',
+    paragraphs: [
+      `${owner}'s device ${device}, which was ${removed}, tried to reach Cipherion on ${when}. It had been approved for ${group}. Cipherion refused it.`,
+      'Further attempts are counted in your Cipherion workspace.',
+    ],
+    notes: [ROTATE_NOTE],
+  });
+}
+
 // No link: the gateway doesn't know the frontend's address, and a link in an
 // unexpected security email is what phishing looks like.
 export const passwordChangedEmail = (user: Recipient, when: Date): Email =>

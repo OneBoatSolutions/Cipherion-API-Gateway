@@ -37,6 +37,8 @@ const mocks = vi.hoisted(() => ({
   groupInvitation: { deleteMany: vi.fn() },
   groupDevice: { deleteMany: vi.fn() },
   deviceEnvelope: { deleteMany: vi.fn() },
+  accessRefusalNotice: { deleteMany: vi.fn() },
+  deviceFormerGroup: { deleteMany: vi.fn() },
   envelopeJob: { findMany: vi.fn(), deleteMany: vi.fn() },
   auditEvent: { create: vi.fn() },
 }));
@@ -772,6 +774,9 @@ describe('ProjectsController', () => {
 
       const inProject = { where: { group: { projectId: id } } };
       for (const model of [
+        // The alerts about its groups go; the refusals themselves stay.
+        mocks.accessRefusalNotice,
+        mocks.deviceFormerGroup,
         mocks.deviceEnvelope,
         mocks.groupDevice,
         mocks.groupInvitation,

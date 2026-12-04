@@ -68,6 +68,9 @@ export const ModelName = {
   EnvelopeJob: 'EnvelopeJob',
   AuditEvent: 'AuditEvent',
   EnvelopeDelivery: 'EnvelopeDelivery',
+  AccessRefusal: 'AccessRefusal',
+  AccessRefusalNotice: 'AccessRefusalNotice',
+  DeviceFormerGroup: 'DeviceFormerGroup',
   MasterMetricsSnapshot: 'MasterMetricsSnapshot'
 } as const
 
@@ -200,6 +203,7 @@ export const DeviceScalarFieldEnum = {
   revokedAt: 'revokedAt',
   deletedAt: 'deletedAt',
   os: 'os',
+  lostAt: 'lostAt',
   createdAt: 'createdAt',
   engineVersion: 'engineVersion'
 } as const
@@ -335,6 +339,50 @@ export const EnvelopeDeliveryScalarFieldEnum = {
 } as const
 
 export type EnvelopeDeliveryScalarFieldEnum = (typeof EnvelopeDeliveryScalarFieldEnum)[keyof typeof EnvelopeDeliveryScalarFieldEnum]
+
+
+export const AccessRefusalScalarFieldEnum = {
+  id: 'id',
+  reason: 'reason',
+  userId: 'userId',
+  deviceId: 'deviceId',
+  groupId: 'groupId',
+  projectId: 'projectId',
+  operation: 'operation',
+  itemHash: 'itemHash',
+  certificateSerial: 'certificateSerial',
+  createdAt: 'createdAt'
+} as const
+
+export type AccessRefusalScalarFieldEnum = (typeof AccessRefusalScalarFieldEnum)[keyof typeof AccessRefusalScalarFieldEnum]
+
+
+export const AccessRefusalNoticeScalarFieldEnum = {
+  id: 'id',
+  recipientUserId: 'recipientUserId',
+  reason: 'reason',
+  deviceId: 'deviceId',
+  groupId: 'groupId',
+  projectId: 'projectId',
+  attemptCount: 'attemptCount',
+  createdAt: 'createdAt',
+  lastAttemptAt: 'lastAttemptAt',
+  dismissedAt: 'dismissedAt'
+} as const
+
+export type AccessRefusalNoticeScalarFieldEnum = (typeof AccessRefusalNoticeScalarFieldEnum)[keyof typeof AccessRefusalNoticeScalarFieldEnum]
+
+
+export const DeviceFormerGroupScalarFieldEnum = {
+  deviceId: 'deviceId',
+  groupId: 'groupId',
+  projectId: 'projectId',
+  keyVersion: 'keyVersion',
+  rotationDismissedAt: 'rotationDismissedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type DeviceFormerGroupScalarFieldEnum = (typeof DeviceFormerGroupScalarFieldEnum)[keyof typeof DeviceFormerGroupScalarFieldEnum]
 
 
 export const MasterMetricsSnapshotScalarFieldEnum = {
