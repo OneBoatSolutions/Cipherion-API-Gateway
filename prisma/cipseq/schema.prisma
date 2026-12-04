@@ -31,10 +31,11 @@ model Project {
   // envelopeDelivery and the audit trail refer to it.
   deletedAt   DateTime?
 
-  keys        ProjectKeys?
-  keyVersions ProjectKeyVersion[]
-  groups      Group[]
-  deliveries  EnvelopeDelivery[]
+  keys           ProjectKeys?
+  keyVersions    ProjectKeyVersion[]
+  groups         Group[]
+  deliveries     EnvelopeDelivery[]
+  accessRefusals AccessRefusal[]
 
   // The master metrics count archives and deletions per period.
   @@index([archivedAt])
@@ -99,15 +100,18 @@ model Group {
   // refer to it.
   deletedAt   DateTime?
 
-  project     Project            @relation(fields: [projectId], references: [id])
-  keys        GroupKeys?
-  keyVersions GroupKeyVersion[]
-  members     GroupMember[]
-  invitations GroupInvitation[]
-  devices     GroupDevice[]
-  envelopes   DeviceEnvelope[]
-  envelopeJob EnvelopeJob?
-  deliveries  EnvelopeDelivery[]
+  project        Project               @relation(fields: [projectId], references: [id])
+  keys           GroupKeys?
+  keyVersions    GroupKeyVersion[]
+  members        GroupMember[]
+  invitations    GroupInvitation[]
+  devices        GroupDevice[]
+  envelopes      DeviceEnvelope[]
+  envelopeJob    EnvelopeJob?
+  deliveries     EnvelopeDelivery[]
+  accessRefusals AccessRefusal[]
+  refusalNotices AccessRefusalNotice[]
+  formerDevices  DeviceFormerGroup[]
 
   @@index([projectId])
   @@index([archivedAt])
@@ -226,6 +230,10 @@ model Device {
   // Null for a device registered before this field, or by an engine that
   // doesn't send it.
   os            DeviceOs?
+  // The owner deleted it as lost or stolen. Its former groups' admins were
+  // alerted, a key rotation is recommended where it had the key, and later
+  // attempts from it are recorded as DEVICE_LOST.
+  lostAt        DateTime?
   createdAt     DateTime     @default(now())
   // The last version the engine reported (X-Cipseq-Engine-Version on an envelope
   // fetch). Written only when it changes. Null until a new engine reports one.
@@ -236,6 +244,9 @@ model Device {
   certificates        DeviceCertificate[]
   certificateAttempts DeviceCertificateAttempt[]
   deliveries          EnvelopeDelivery[]
+  accessRefusals      AccessRefusal[]
+  refusalNotices      AccessRefusalNotice[]
+  formerGroups        DeviceFormerGroup[]
 
   @@index([userId])
   @@map("device")
@@ -514,6 +525,94 @@ model EnvelopeDelivery {
   // Platform-wide totals for the master metrics.
   @@index([createdAt])
   @@map("envelopeDelivery")
+}
+
+enum AccessRefusalReason {
+  // A device asked for the key of a live group it isn't approved for.
+  NOT_APPROVED_FOR_GROUP
+  // A revoked or deleted device was used again.
+  DEVICE_REMOVED
+  // A device its owner deleted as lost or stolen was used again. On a notice
+  // with no attempts yet, it's the alert sent when the device was reported.
+  DEVICE_LOST
+}
+
+// One refused attempt, kept like envelopeDelivery (src/cipseq/access-refusals.ts).
+// A removed or lost device writes one row per group it was in, or one without a
+// group if it was in none. Throttled per device, so a retrying engine can't fill
+// the table.
+model AccessRefusal {
+  id                String              @id @default(uuid(7)) @db.Uuid
+  reason            AccessRefusalReason
+  // Better Auth user id: the session user, or for a removed device, its owner.
+  userId            String
+  deviceId          String
+  groupId           String?             @db.Uuid
+  projectId         String?             @db.Uuid
+  // Only for NOT_APPROVED_FOR_GROUP.
+  operation         CryptoOperation?
+  // The engine's claim, for item history. Never logged or audited.
+  itemHash          String?
+  certificateSerial String
+  createdAt         DateTime            @default(now())
+
+  device  Device   @relation(fields: [deviceId], references: [id])
+  group   Group?   @relation(fields: [groupId], references: [id])
+  project Project? @relation(fields: [projectId], references: [id])
+
+  @@index([groupId, createdAt])
+  @@index([deviceId, createdAt])
+  @@index([itemHash])
+  @@map("accessRefusal")
+}
+
+// One alert for one recipient, shown in GET /workspace until dismissed. Later
+// attempts from the same device for the same group add to it. A partial unique
+// index in the migration allows one open notice per recipient, device and group
+// (or no group). Written under the device lock.
+model AccessRefusalNotice {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  // Better Auth user id.
+  recipientUserId String
+  reason          AccessRefusalReason
+  deviceId        String
+  // Null for the owner's notice about their removed device.
+  groupId         String?             @db.Uuid
+  projectId       String?             @db.Uuid
+  // 0 for a lost-device report that no attempt has followed yet.
+  attemptCount    Int                 @default(0)
+  createdAt       DateTime            @default(now())
+  lastAttemptAt   DateTime?
+  dismissedAt     DateTime?
+
+  device Device @relation(fields: [deviceId], references: [id])
+  group  Group? @relation(fields: [groupId], references: [id])
+
+  @@index([recipientUserId, dismissedAt])
+  @@index([groupId])
+  @@map("accessRefusalNotice")
+}
+
+// The groups a deleted device had been approved for, saved when it's deleted
+// (which removes its approvals), so its former groups' admins can still be
+// alerted. Removed with the group.
+model DeviceFormerGroup {
+  deviceId            String
+  groupId             String    @db.Uuid
+  projectId           String    @db.Uuid
+  // The newest key version the device had an envelope for. Null if it never
+  // got one, so it never had the key.
+  keyVersion          Int?
+  // The project admin dismissed the key rotation recommendation.
+  rotationDismissedAt DateTime?
+  createdAt           DateTime  @default(now())
+
+  device Device @relation(fields: [deviceId], references: [id])
+  group  Group  @relation(fields: [groupId], references: [id])
+
+  @@id([deviceId, groupId])
+  @@index([groupId])
+  @@map("deviceFormerGroup")
 }
 
 // The latest GET /master/metrics response, computed in the background at

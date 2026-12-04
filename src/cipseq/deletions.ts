@@ -1,4 +1,5 @@
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
+import type { CipSeqClient } from './revocations.js';
 
 // A permanent delete removes the wrapped keys, which are the only copy (the KMS
 // is stateless). Nothing encrypted under them can be decrypted again, on any
@@ -12,8 +13,12 @@ import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 
 type GroupScope = { groupId: string } | { group: { projectId: string } };
 
+// The refusals themselves stay, like envelopeDelivery: only the open alerts about
+// the group, and what a deleted device remembers of it, go.
 function groupContentWrites(scope: GroupScope) {
   return [
+    cipseqPrisma.accessRefusalNotice.deleteMany({ where: scope }),
+    cipseqPrisma.deviceFormerGroup.deleteMany({ where: scope }),
     cipseqPrisma.deviceEnvelope.deleteMany({ where: scope }),
     cipseqPrisma.groupDevice.deleteMany({ where: scope }),
     cipseqPrisma.groupInvitation.deleteMany({ where: scope }),
@@ -64,21 +69,28 @@ export function projectDeletionWrites(
 }
 
 // The device's owner deletes it. Run after it has been revoked everywhere
-// (deviceEverywhereWrites), in the same transaction. The device row and its
-// certificates stay: envelopeDelivery points at the device, and the certificate
-// serial on each delivery is only meaningful with them. The id can't be
-// registered again.
-export function deviceDeletionWrites(deviceId: string, now = new Date()) {
+// (deviceEverywhereWrites), in the same transaction, and after its former groups
+// are saved (saveFormerGroups in access-refusals.ts), because this removes its
+// approvals. The device row and its certificates stay: envelopeDelivery points at
+// the device, the certificate serial on each delivery is only meaningful with
+// them, and a removed device that is used again is recognised by its
+// certificate. The id can't be registered again. Its refusals and their alerts
+// stay too.
+export function deviceDeletionWrites(
+  deviceId: string,
+  { now = new Date(), lost = false }: { now?: Date; lost?: boolean } = {},
+  client: CipSeqClient = cipseqPrisma,
+) {
   return [
-    cipseqPrisma.deviceEnvelope.deleteMany({ where: { deviceId } }),
-    cipseqPrisma.groupDevice.deleteMany({ where: { deviceId } }),
-    cipseqPrisma.deviceCertificateAttempt.deleteMany({ where: { deviceId } }),
-    cipseqPrisma.deviceCertificateNotice.deleteMany({ where: { deviceId } }),
+    client.deviceEnvelope.deleteMany({ where: { deviceId } }),
+    client.groupDevice.deleteMany({ where: { deviceId } }),
+    client.deviceCertificateAttempt.deleteMany({ where: { deviceId } }),
+    client.deviceCertificateNotice.deleteMany({ where: { deviceId } }),
     // Fails with P2025 if a concurrent request deleted it first, so it's deleted
     // and audited once.
-    cipseqPrisma.device.update({
+    client.device.update({
       where: { id: deviceId, deletedAt: null },
-      data: { deletedAt: now },
+      data: { deletedAt: now, ...(lost && { lostAt: now }) },
     }),
   ];
 }

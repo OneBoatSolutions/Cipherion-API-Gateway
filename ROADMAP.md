@@ -134,6 +134,8 @@
 - [ ] Admin dashboard statistics and admin changes to plans and limits (with billing tiers)
 - [ ] Project admin handover and a plan for lost passphrases (one admin per project, no recovery today)
 - [ ] Confirm with the KMS: where the master key lives and how it is backed up and rotated (the proto has no RPC to re-wrap root keys), and whether wrapped keys are bound to their project id
+- [x] Record refused access attempts and alert the admins (government proposal): a device asking for a group it isn't approved for, and a revoked, deleted or lost device used again; a notification and an email, a refusal list per group, and refusals in item history
+- [x] Device delete: "lost or stolen" (alerts the former groups' admins at once and recommends a key rotation where the device had the key) and "sign out everywhere"
 
 ## Deferred
 

@@ -144,6 +144,8 @@ async function loadCipSeq(
     latestEnvelopes,
     ownDevices,
     certificateNotices,
+    refusalNotices,
+    rotationCandidates,
   ] = await Promise.all([
     managedGroupIds.length === 0
       ? []
@@ -247,7 +249,69 @@ async function loadCipSeq(
         createdAt: true,
       },
     }),
+    // Not tied to UserSettings.securityAlerts either. Nothing for archived groups.
+    cipseqPrisma.accessRefusalNotice.findMany({
+      where: {
+        recipientUserId: user.id,
+        dismissedAt: null,
+        OR: [
+          { groupId: null },
+          { group: { archivedAt: null, project: { archivedAt: null } } },
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        reason: true,
+        deviceId: true,
+        groupId: true,
+        attemptCount: true,
+        createdAt: true,
+        lastAttemptAt: true,
+        device: { select: { name: true, os: true, userId: true } },
+        group: {
+          select: { name: true, project: { select: { id: true, name: true } } },
+        },
+      },
+    }),
+    // Narrowed to groups whose key is still the lost device's below.
+    adminProjectIds.length === 0
+      ? []
+      : cipseqPrisma.deviceFormerGroup.findMany({
+          where: {
+            keyVersion: { not: null },
+            rotationDismissedAt: null,
+            device: { lostAt: { not: null } },
+            group: {
+              projectId: { in: adminProjectIds },
+              archivedAt: null,
+              project: { archivedAt: null },
+            },
+          },
+          select: {
+            deviceId: true,
+            groupId: true,
+            keyVersion: true,
+            device: {
+              select: { name: true, os: true, userId: true, lostAt: true },
+            },
+            group: {
+              select: {
+                name: true,
+                projectId: true,
+                keys: { select: { currentGdekVersion: true } },
+              },
+            },
+          },
+        }),
   ]);
+
+  const rotations = rotationCandidates.filter(
+    ({ keyVersion, group }) =>
+      keyVersion !== null &&
+      group.keys !== null &&
+      group.keys.currentGdekVersion <= keyVersion,
+  );
 
   const latestByDevice = new Map(
     latestEnvelopes.map((envelope) => [
@@ -265,6 +329,8 @@ async function loadCipSeq(
       ...openInvitations.map(({ invitedByUserId }) => invitedByUserId),
       ...received.map(({ invitedByUserId }) => invitedByUserId),
       ...groupDevices.map(({ device }) => device.userId),
+      ...refusalNotices.map(({ device }) => device.userId),
+      ...rotations.map(({ device }) => device.userId),
     ]),
   ];
   const users =
@@ -445,6 +511,55 @@ async function loadCipSeq(
       certificateOperation: notice.kind,
       serialNumber: notice.serialNumber,
       createdAt: notice.createdAt,
+    });
+  }
+
+  // A lost-device report no attempt has followed yet is DEVICE_LOST; once one
+  // has, it counts attempts like any other refusal.
+  for (const notice of refusalNotices) {
+    const project = notice.group?.project;
+    notifications.push({
+      type: notice.attemptCount === 0 ? 'DEVICE_LOST' : 'ACCESS_REFUSED',
+      id: notice.id,
+      refusalReason: notice.reason,
+      deviceId: notice.deviceId,
+      deviceName: notice.device.name,
+      deviceOs: notice.device.os,
+      deviceUserName: nameOf(notice.device.userId),
+      ...(notice.groupId &&
+        notice.group &&
+        project && {
+          projectId: project.id,
+          projectName: project.name,
+          groupId: notice.groupId,
+          groupName: notice.group.name,
+        }),
+      ...(notice.attemptCount > 0 && {
+        attemptCount: notice.attemptCount,
+        ...(notice.lastAttemptAt && { lastAttemptAt: notice.lastAttemptAt }),
+      }),
+      createdAt: notice.createdAt,
+    });
+  }
+
+  for (const rotation of rotations) {
+    const project = projectsById.get(rotation.group.projectId);
+    if (!project || !rotation.device.lostAt || rotation.keyVersion === null) {
+      continue;
+    }
+    notifications.push({
+      type: 'KEY_ROTATION_RECOMMENDED',
+      id: rotation.deviceId,
+      projectId: project.id,
+      projectName: project.name,
+      groupId: rotation.groupId,
+      groupName: rotation.group.name,
+      deviceId: rotation.deviceId,
+      deviceName: rotation.device.name,
+      deviceOs: rotation.device.os,
+      deviceUserName: nameOf(rotation.device.userId),
+      keyVersion: rotation.keyVersion,
+      createdAt: rotation.device.lostAt,
     });
   }
 

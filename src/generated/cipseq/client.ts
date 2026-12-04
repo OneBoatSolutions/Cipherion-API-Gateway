@@ -127,6 +127,21 @@ export type AuditEvent = Prisma.AuditEventModel
  */
 export type EnvelopeDelivery = Prisma.EnvelopeDeliveryModel
 /**
+ * Model AccessRefusal
+ * 
+ */
+export type AccessRefusal = Prisma.AccessRefusalModel
+/**
+ * Model AccessRefusalNotice
+ * 
+ */
+export type AccessRefusalNotice = Prisma.AccessRefusalNoticeModel
+/**
+ * Model DeviceFormerGroup
+ * 
+ */
+export type DeviceFormerGroup = Prisma.DeviceFormerGroupModel
+/**
  * Model MasterMetricsSnapshot
  * 
  */

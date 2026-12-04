@@ -1,6 +1,6 @@
 import { BadRequestException } from '@nestjs/common';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
-import { lockDevice } from './device-lock.js';
+import { type CipSeqTransaction, lockDevice } from './device-lock.js';
 import { OPEN_DEVICE_STATUSES } from './devices.dto.js';
 
 // Revoking never rotates keys and needs no passphrase. Each function returns the
@@ -8,14 +8,19 @@ import { OPEN_DEVICE_STATUSES } from './devices.dto.js';
 // version of an envelope is soft deleted. A saved copy can't be recalled, which
 // is why a rotation is still what cuts off a device that kept one.
 
+// The global client for a batch $transaction([...]), or an interactive
+// transaction's own client.
+export type CipSeqClient = typeof cipseqPrisma | CipSeqTransaction;
+
 function closeDeviceAccess(
   actorUserId: string,
   devices: { deviceId: string } | { device: { userId: string } },
   groups: { groupId: string } | { group: { projectId: string } } | object,
+  client: CipSeqClient = cipseqPrisma,
 ) {
   const now = new Date();
   return [
-    cipseqPrisma.groupDevice.updateMany({
+    client.groupDevice.updateMany({
       where: {
         ...devices,
         ...groups,
@@ -27,7 +32,7 @@ function closeDeviceAccess(
         revokedAt: now,
       },
     }),
-    cipseqPrisma.deviceEnvelope.updateMany({
+    client.deviceEnvelope.updateMany({
       where: { ...devices, ...groups, deletedAt: null },
       data: { deletedAt: now },
     }),
@@ -93,19 +98,23 @@ export function deviceFromProjectWrites(
 // it, under the lock, so one being issued right now can't survive this. The other
 // revocations leave certificates alone: a device removed from one group or project
 // is still the same device everywhere else.
-export function deviceEverywhereWrites(actorUserId: string, deviceId: string) {
+export function deviceEverywhereWrites(
+  actorUserId: string,
+  deviceId: string,
+  client: CipSeqClient = cipseqPrisma,
+) {
   const now = new Date();
   return [
-    lockDevice(cipseqPrisma, deviceId),
-    cipseqPrisma.device.update({
+    lockDevice(client, deviceId),
+    client.device.update({
       where: { id: deviceId, status: 'ACTIVE' },
       data: { status: 'REVOKED', revokedAt: now },
     }),
-    cipseqPrisma.deviceCertificate.updateMany({
+    client.deviceCertificate.updateMany({
       where: { deviceId, revokedAt: null },
       data: { revokedAt: now },
     }),
-    ...closeDeviceAccess(actorUserId, { deviceId }, {}),
+    ...closeDeviceAccess(actorUserId, { deviceId }, {}, client),
   ];
 }
 

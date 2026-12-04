@@ -1,5 +1,6 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  IsBoolean,
   IsIn,
   IsNotEmpty,
   IsString,
@@ -62,6 +63,27 @@ export class DeviceResponse {
 
   @ApiProperty({ example: '2026-11-06T06:36:46.000Z' })
   createdAt!: Date;
+}
+
+// The body is optional: without it, a delete works as it always has.
+export class DeleteDeviceDto {
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      "The device was lost or stolen. The admins of every group it was in are alerted at once, a key rotation is recommended for each group whose key it had, and any later attempt from it is reported as a lost device's",
+  })
+  @ValidateIf(isSent)
+  @IsBoolean()
+  lost?: boolean;
+
+  @ApiPropertyOptional({
+    default: false,
+    description:
+      'End every other session of yours, in every browser and app, before the device is deleted. The session making this request stays signed in',
+  })
+  @ValidateIf(isSent)
+  @IsBoolean()
+  signOutEverywhere?: boolean;
 }
 
 export class RegisterDeviceDto {

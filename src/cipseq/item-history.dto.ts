@@ -101,6 +101,21 @@ export class ItemOperation {
   reportedAt!: Date | null;
 }
 
+// A device that asked for this item's group without being approved for it.
+export class ItemRefusal {
+  @ApiProperty({ enum: ['ENCRYPT', 'DECRYPT'] })
+  operation!: 'ENCRYPT' | 'DECRYPT';
+
+  @ApiProperty({ description: 'Who asked, from their session' })
+  userId!: string;
+
+  @ApiProperty({ description: 'Which device, from its client certificate' })
+  deviceId!: string;
+
+  @ApiProperty({ description: "When it was refused (the gateway's clock)" })
+  refusedAt!: Date;
+}
+
 export class ItemHistoryResponse {
   @ApiProperty({
     type: [ItemOperation],
@@ -108,6 +123,12 @@ export class ItemHistoryResponse {
       'Oldest first: the encrypt, then every decrypt. A tampered copy of a token has its own hash.',
   })
   operations!: ItemOperation[];
+
+  @ApiProperty({
+    type: [ItemRefusal],
+    description: `Oldest first: refused attempts to open this item in this group, from devices not approved for it. At most ${ITEM_HISTORY_LIMIT}`,
+  })
+  refusals!: ItemRefusal[];
 
   @ApiProperty({
     description: `True when the item has more than the ${ITEM_HISTORY_LIMIT} operations returned`,

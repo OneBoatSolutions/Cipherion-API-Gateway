@@ -1,5 +1,9 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ACCESS_REFUSAL_REASONS,
+  type AccessRefusalReasonValue,
+} from '../cipseq/access-refusals.dto.js';
+import {
   DEVICE_OS_VALUES,
   type DeviceOs,
   DeviceResponse,
@@ -160,6 +164,13 @@ export const NOTIFICATION_TYPES = [
   'ENVELOPES_IN_PROGRESS',
   'ENVELOPES_COMPLETED',
   'ENVELOPES_MISSING',
+  // A device CipSeQ knows was refused: one not approved for the group, or a
+  // removed or lost device used again.
+  'ACCESS_REFUSED',
+  // A device in one of the user's groups was reported lost, before any attempt.
+  'DEVICE_LOST',
+  // Project admin only: a lost device had this group's key.
+  'KEY_ROTATION_RECOMMENDED',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -185,13 +196,14 @@ export class WorkspaceNotification {
   @ApiPropertyOptional({
     format: 'uuid',
     description:
-      'Not on DEVICE_CERTIFICATE_ISSUED: a device has no one project',
+      'Not on DEVICE_CERTIFICATE_ISSUED (a device has no one project), nor on an ACCESS_REFUSED about your own removed device',
   })
   projectId?: string;
 
   @ApiPropertyOptional({
     example: 'Payments',
-    description: 'Not on DEVICE_CERTIFICATE_ISSUED',
+    description:
+      'Not on DEVICE_CERTIFICATE_ISSUED, nor on an ACCESS_REFUSED about your own removed device',
   })
   projectName?: string;
 
@@ -208,13 +220,15 @@ export class WorkspaceNotification {
 
   @ApiPropertyOptional({
     format: 'uuid',
-    description: 'Not on DEVICE_APPROVAL',
+    description:
+      'Not on DEVICE_APPROVAL or DEVICE_CERTIFICATE_ISSUED, nor on an ACCESS_REFUSED about your own removed device',
   })
   groupId?: string;
 
   @ApiPropertyOptional({
     example: 'Finance',
-    description: 'Not on DEVICE_APPROVAL',
+    description:
+      'Not on DEVICE_APPROVAL or DEVICE_CERTIFICATE_ISSUED, nor on an ACCESS_REFUSED about your own removed device',
   })
   groupName?: string;
 
@@ -228,21 +242,23 @@ export class WorkspaceNotification {
   groups?: WorkspaceNotificationGroup[];
 
   @ApiPropertyOptional({
-    description: 'DEVICE_APPROVAL and DEVICE_CERTIFICATE_ISSUED only',
+    description:
+      'DEVICE_APPROVAL, DEVICE_CERTIFICATE_ISSUED, ACCESS_REFUSED, DEVICE_LOST and KEY_ROTATION_RECOMMENDED',
   })
   deviceId?: string;
 
   @ApiPropertyOptional({
     type: 'string',
     nullable: true,
-    description: 'DEVICE_APPROVAL and DEVICE_CERTIFICATE_ISSUED only',
+    description:
+      'DEVICE_APPROVAL, DEVICE_CERTIFICATE_ISSUED, ACCESS_REFUSED, DEVICE_LOST and KEY_ROTATION_RECOMMENDED',
   })
   deviceName?: string | null;
 
   @ApiPropertyOptional({
     type: 'string',
     nullable: true,
-    description: `DEVICE_APPROVAL only: the device's user. ${NULL_IF_GONE}`,
+    description: `DEVICE_APPROVAL, ACCESS_REFUSED, DEVICE_LOST and KEY_ROTATION_RECOMMENDED: the device's user. ${NULL_IF_GONE}`,
   })
   deviceUserName?: string | null;
 
@@ -283,6 +299,39 @@ export class WorkspaceNotification {
 
   @ApiPropertyOptional({ description: 'INVITATION_APPROVAL only' })
   inviteeEmail?: string;
+
+  @ApiPropertyOptional({
+    enum: ACCESS_REFUSAL_REASONS,
+    description:
+      'ACCESS_REFUSED and DEVICE_LOST: NOT_APPROVED_FOR_GROUP, DEVICE_REMOVED (a revoked or deleted device used again) or DEVICE_LOST',
+  })
+  refusalReason?: AccessRefusalReasonValue;
+
+  @ApiPropertyOptional({
+    enum: DEVICE_OS_VALUES,
+    nullable: true,
+    description: 'ACCESS_REFUSED, DEVICE_LOST and KEY_ROTATION_RECOMMENDED',
+  })
+  deviceOs?: DeviceOs | null;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    description:
+      'ACCESS_REFUSED only: refused attempts since the alert was opened. Dismissing it starts a new count',
+  })
+  attemptCount?: number;
+
+  @ApiPropertyOptional({
+    description: 'ACCESS_REFUSED only: the latest attempt',
+  })
+  lastAttemptAt?: Date;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    description:
+      "KEY_ROTATION_RECOMMENDED only: the newest key version the lost device had. Rotating the group's key past it clears the recommendation",
+  })
+  keyVersion?: number;
 }
 
 export class WorkspaceAccount extends AccountTypeSummary {

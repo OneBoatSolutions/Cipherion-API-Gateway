@@ -414,6 +414,9 @@ export const ModelName = {
   EnvelopeJob: 'EnvelopeJob',
   AuditEvent: 'AuditEvent',
   EnvelopeDelivery: 'EnvelopeDelivery',
+  AccessRefusal: 'AccessRefusal',
+  AccessRefusalNotice: 'AccessRefusalNotice',
+  DeviceFormerGroup: 'DeviceFormerGroup',
   MasterMetricsSnapshot: 'MasterMetricsSnapshot'
 } as const
 
@@ -430,7 +433,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "project" | "projectKeys" | "projectKeyVersion" | "group" | "groupKeys" | "groupKeyVersion" | "groupMember" | "groupInvitation" | "device" | "deviceCertificate" | "deviceCertificateAttempt" | "deviceCertificateNotice" | "groupDevice" | "deviceEnvelope" | "envelopeJob" | "auditEvent" | "envelopeDelivery" | "masterMetricsSnapshot"
+    modelProps: "project" | "projectKeys" | "projectKeyVersion" | "group" | "groupKeys" | "groupKeyVersion" | "groupMember" | "groupInvitation" | "device" | "deviceCertificate" | "deviceCertificateAttempt" | "deviceCertificateNotice" | "groupDevice" | "deviceEnvelope" | "envelopeJob" | "auditEvent" | "envelopeDelivery" | "accessRefusal" | "accessRefusalNotice" | "deviceFormerGroup" | "masterMetricsSnapshot"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1692,6 +1695,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    AccessRefusal: {
+      payload: Prisma.$AccessRefusalPayload<ExtArgs>
+      fields: Prisma.AccessRefusalFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AccessRefusalFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AccessRefusalFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalPayload>
+        }
+        findFirst: {
+          args: Prisma.AccessRefusalFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AccessRefusalFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalPayload>
+        }
+        findMany: {
+          args: Prisma.AccessRefusalFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalPayload>[]
+        }
+        create: {
+          args: Prisma.AccessRefusalCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalPayload>
+        }
+        createMany: {
+          args: Prisma.AccessRefusalCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AccessRefusalCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalPayload>[]
+        }
+        delete: {
+          args: Prisma.AccessRefusalDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalPayload>
+        }
+        update: {
+          args: Prisma.AccessRefusalUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalPayload>
+        }
+        deleteMany: {
+          args: Prisma.AccessRefusalDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AccessRefusalUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AccessRefusalUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalPayload>[]
+        }
+        upsert: {
+          args: Prisma.AccessRefusalUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalPayload>
+        }
+        aggregate: {
+          args: Prisma.AccessRefusalAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAccessRefusal>
+        }
+        groupBy: {
+          args: Prisma.AccessRefusalGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AccessRefusalGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AccessRefusalCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AccessRefusalCountAggregateOutputType> | number
+        }
+      }
+    }
+    AccessRefusalNotice: {
+      payload: Prisma.$AccessRefusalNoticePayload<ExtArgs>
+      fields: Prisma.AccessRefusalNoticeFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.AccessRefusalNoticeFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalNoticePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.AccessRefusalNoticeFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalNoticePayload>
+        }
+        findFirst: {
+          args: Prisma.AccessRefusalNoticeFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalNoticePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.AccessRefusalNoticeFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalNoticePayload>
+        }
+        findMany: {
+          args: Prisma.AccessRefusalNoticeFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalNoticePayload>[]
+        }
+        create: {
+          args: Prisma.AccessRefusalNoticeCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalNoticePayload>
+        }
+        createMany: {
+          args: Prisma.AccessRefusalNoticeCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.AccessRefusalNoticeCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalNoticePayload>[]
+        }
+        delete: {
+          args: Prisma.AccessRefusalNoticeDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalNoticePayload>
+        }
+        update: {
+          args: Prisma.AccessRefusalNoticeUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalNoticePayload>
+        }
+        deleteMany: {
+          args: Prisma.AccessRefusalNoticeDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.AccessRefusalNoticeUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.AccessRefusalNoticeUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalNoticePayload>[]
+        }
+        upsert: {
+          args: Prisma.AccessRefusalNoticeUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$AccessRefusalNoticePayload>
+        }
+        aggregate: {
+          args: Prisma.AccessRefusalNoticeAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateAccessRefusalNotice>
+        }
+        groupBy: {
+          args: Prisma.AccessRefusalNoticeGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AccessRefusalNoticeGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.AccessRefusalNoticeCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AccessRefusalNoticeCountAggregateOutputType> | number
+        }
+      }
+    }
+    DeviceFormerGroup: {
+      payload: Prisma.$DeviceFormerGroupPayload<ExtArgs>
+      fields: Prisma.DeviceFormerGroupFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.DeviceFormerGroupFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeviceFormerGroupPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.DeviceFormerGroupFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeviceFormerGroupPayload>
+        }
+        findFirst: {
+          args: Prisma.DeviceFormerGroupFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeviceFormerGroupPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.DeviceFormerGroupFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeviceFormerGroupPayload>
+        }
+        findMany: {
+          args: Prisma.DeviceFormerGroupFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeviceFormerGroupPayload>[]
+        }
+        create: {
+          args: Prisma.DeviceFormerGroupCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeviceFormerGroupPayload>
+        }
+        createMany: {
+          args: Prisma.DeviceFormerGroupCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.DeviceFormerGroupCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeviceFormerGroupPayload>[]
+        }
+        delete: {
+          args: Prisma.DeviceFormerGroupDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeviceFormerGroupPayload>
+        }
+        update: {
+          args: Prisma.DeviceFormerGroupUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeviceFormerGroupPayload>
+        }
+        deleteMany: {
+          args: Prisma.DeviceFormerGroupDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.DeviceFormerGroupUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.DeviceFormerGroupUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeviceFormerGroupPayload>[]
+        }
+        upsert: {
+          args: Prisma.DeviceFormerGroupUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$DeviceFormerGroupPayload>
+        }
+        aggregate: {
+          args: Prisma.DeviceFormerGroupAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateDeviceFormerGroup>
+        }
+        groupBy: {
+          args: Prisma.DeviceFormerGroupGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DeviceFormerGroupGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.DeviceFormerGroupCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.DeviceFormerGroupCountAggregateOutputType> | number
+        }
+      }
+    }
     MasterMetricsSnapshot: {
       payload: Prisma.$MasterMetricsSnapshotPayload<ExtArgs>
       fields: Prisma.MasterMetricsSnapshotFieldRefs
@@ -1918,6 +2143,7 @@ export const DeviceScalarFieldEnum = {
   revokedAt: 'revokedAt',
   deletedAt: 'deletedAt',
   os: 'os',
+  lostAt: 'lostAt',
   createdAt: 'createdAt',
   engineVersion: 'engineVersion'
 } as const
@@ -2053,6 +2279,50 @@ export const EnvelopeDeliveryScalarFieldEnum = {
 } as const
 
 export type EnvelopeDeliveryScalarFieldEnum = (typeof EnvelopeDeliveryScalarFieldEnum)[keyof typeof EnvelopeDeliveryScalarFieldEnum]
+
+
+export const AccessRefusalScalarFieldEnum = {
+  id: 'id',
+  reason: 'reason',
+  userId: 'userId',
+  deviceId: 'deviceId',
+  groupId: 'groupId',
+  projectId: 'projectId',
+  operation: 'operation',
+  itemHash: 'itemHash',
+  certificateSerial: 'certificateSerial',
+  createdAt: 'createdAt'
+} as const
+
+export type AccessRefusalScalarFieldEnum = (typeof AccessRefusalScalarFieldEnum)[keyof typeof AccessRefusalScalarFieldEnum]
+
+
+export const AccessRefusalNoticeScalarFieldEnum = {
+  id: 'id',
+  recipientUserId: 'recipientUserId',
+  reason: 'reason',
+  deviceId: 'deviceId',
+  groupId: 'groupId',
+  projectId: 'projectId',
+  attemptCount: 'attemptCount',
+  createdAt: 'createdAt',
+  lastAttemptAt: 'lastAttemptAt',
+  dismissedAt: 'dismissedAt'
+} as const
+
+export type AccessRefusalNoticeScalarFieldEnum = (typeof AccessRefusalNoticeScalarFieldEnum)[keyof typeof AccessRefusalNoticeScalarFieldEnum]
+
+
+export const DeviceFormerGroupScalarFieldEnum = {
+  deviceId: 'deviceId',
+  groupId: 'groupId',
+  projectId: 'projectId',
+  keyVersion: 'keyVersion',
+  rotationDismissedAt: 'rotationDismissedAt',
+  createdAt: 'createdAt'
+} as const
+
+export type DeviceFormerGroupScalarFieldEnum = (typeof DeviceFormerGroupScalarFieldEnum)[keyof typeof DeviceFormerGroupScalarFieldEnum]
 
 
 export const MasterMetricsSnapshotScalarFieldEnum = {
@@ -2372,6 +2642,20 @@ export type ListEnumCryptoOutcomeFieldRefInput<$PrismaModel> = FieldRefInputType
 
 
 /**
+ * Reference to a field of type 'AccessRefusalReason'
+ */
+export type EnumAccessRefusalReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AccessRefusalReason'>
+    
+
+
+/**
+ * Reference to a field of type 'AccessRefusalReason[]'
+ */
+export type ListEnumAccessRefusalReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'AccessRefusalReason[]'>
+    
+
+
+/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -2552,6 +2836,9 @@ export type GlobalOmitConfig = {
   envelopeJob?: Prisma.EnvelopeJobOmit
   auditEvent?: Prisma.AuditEventOmit
   envelopeDelivery?: Prisma.EnvelopeDeliveryOmit
+  accessRefusal?: Prisma.AccessRefusalOmit
+  accessRefusalNotice?: Prisma.AccessRefusalNoticeOmit
+  deviceFormerGroup?: Prisma.DeviceFormerGroupOmit
   masterMetricsSnapshot?: Prisma.MasterMetricsSnapshotOmit
 }
 

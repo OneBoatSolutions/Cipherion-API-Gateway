@@ -1,4 +1,6 @@
 import {
+  accessAlertEmail,
+  type AccessAlertDetails,
   escapeHtml,
   passwordChangedEmail,
   passwordResetCodeEmail,
@@ -19,7 +21,11 @@ describe('auth emails', () => {
   });
 
   it.each([
-    ['verification', verificationCodeEmail, 'Verify your Cipherion email address'],
+    [
+      'verification',
+      verificationCodeEmail,
+      'Verify your Cipherion email address',
+    ],
     ['password reset', passwordResetCodeEmail, 'Reset your Cipherion password'],
   ])('builds the %s email with the code and no link', (_, build, subject) => {
     const email = build(user, code);
@@ -47,5 +53,69 @@ describe('auth emails', () => {
     expect(email.text).not.toContain('Your code');
     expect(email.text).toContain(when.toUTCString());
     expect(email.text).toContain('Forgot password');
+  });
+
+  describe('access alerts', () => {
+    const details: AccessAlertDetails = {
+      reason: 'NOT_APPROVED_FOR_GROUP',
+      attempt: true,
+      toOwner: false,
+      operation: 'DECRYPT',
+      deviceName: '<img src=x>',
+      deviceOs: 'WINDOWS',
+      deviceUserName: 'Grace',
+      groupName: 'Finance',
+      projectName: 'Payments',
+      at: new Date('2026-12-04T10:00:00Z'),
+    };
+
+    it.each<[string, Partial<AccessAlertDetails>, string]>([
+      ['an unapproved device', {}, 'tried to open data'],
+      [
+        'a lost-device report',
+        { reason: 'DEVICE_LOST', attempt: false },
+        'reported their device',
+      ],
+      [
+        'a removed device, to an admin',
+        { reason: 'DEVICE_REMOVED' },
+        'which was removed',
+      ],
+      [
+        'a lost device, to its owner',
+        { reason: 'DEVICE_LOST', toOwner: true },
+        'Your device',
+      ],
+    ])(
+      'builds %s with no names in the subject and no link',
+      (_, change, phrase) => {
+        const email = accessAlertEmail(user, { ...details, ...change });
+
+        expect(email.to).toBe(user.email);
+        expect(email.text).toContain(phrase);
+        for (const name of ['Grace', 'Finance', 'Payments', 'img']) {
+          expect(email.subject).not.toContain(name);
+        }
+        expect(email.html).not.toContain('<img src=x>');
+        expect(email.html).not.toMatch(/href=/);
+      },
+    );
+
+    it('tells admins to consider rotating the key after a lost device, and the owner to change their password', () => {
+      expect(
+        accessAlertEmail(user, {
+          ...details,
+          reason: 'DEVICE_LOST',
+          attempt: false,
+        }).text,
+      ).toContain("rotate the group's key");
+      expect(
+        accessAlertEmail(user, {
+          ...details,
+          reason: 'DEVICE_LOST',
+          toOwner: true,
+        }).text,
+      ).toContain('change your password');
+    });
   });
 });

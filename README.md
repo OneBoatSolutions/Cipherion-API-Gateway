@@ -605,6 +605,10 @@ The profile image is only a link (`user.image`): the gateway stores it and retur
   | `ENVELOPES_IN_PROGRESS` | Project admin | `jobKind`, `missingCount` | The job ends |
   | `ENVELOPES_MISSING` | Project admin | `jobKind`, `failureReason`, `missingCount` | The admin resumes it and nothing is missing |
   | `ENVELOPES_COMPLETED` | Project admin | `jobKind`, `envelopeCount` | The admin dismisses it |
+  | `DEVICE_CERTIFICATE_ISSUED` | The device's owner | `deviceId`, `deviceName`, `certificateOperation`, `serialNumber` | They dismiss it |
+  | `ACCESS_REFUSED` | Project admin and acting admin of the group; the owner of a removed device | `refusalReason`, `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`, `attemptCount`, `lastAttemptAt`; the group's fields except on the owner's own | They dismiss it ([refused access](#refused-access)) |
+  | `DEVICE_LOST` | Project admin and acting admin of each group a device deleted as lost was in | `refusalReason`, `deviceId`, `deviceName`, `deviceOs`, `deviceUserName` | They dismiss it, or it becomes `ACCESS_REFUSED` when the device is used |
+  | `KEY_ROTATION_RECOMMENDED` | Project admin | `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`, `keyVersion` | The group's key is rotated past `keyVersion`, or the admin dismisses it |
 
 - **Pending lists:** `pendingInvitations` and a group's `devices` are filled for the project admin and acting admins, and empty for everyone else.
 - **Limits:** `account.limits` gives the [free-plan](#free-plan-and-master-accounts) maximums and what the user has used, so the client can disable an action before it's refused. People per group aren't repeated: count a group's `members` (besides the admin) and `pendingInvitations`. For a master, `master` is `true` and every `max` is `null`.
@@ -734,7 +738,7 @@ The device's user, under `/api/v1/cipseq/devices`:
 | `POST` | `/` | Registers `deviceId` (`dvc_` plus 43 base64url characters), `publicKey` (decodes to 1568 bytes), an optional `name` and an optional `os` (`WINDOWS`, `MACOS`, `LINUX`, `ANDROID`, `IOS` or `OTHER`; returned as `null` when not sent), answering `201`. Sends an approval request for each group the user is in; with none, it's just registered. Repeating it with the same user and key changes nothing. |
 | `POST` | `/:deviceId/groups/:groupId/request-approval` | Asks again for one group, after a rejection or revoke, if they're still a member. Never project-wide, because that would give access to every group at once. |
 | `POST` | `/:deviceId/revoke` | Revokes it and its certificates everywhere, answering `204`. Permanent: the id can't be used again. |
-| `DELETE` | `/:deviceId` | Revokes it everywhere if it isn't already, then removes its envelopes, group approvals, certificate attempts and certificate notices, and hides it from `GET /workspace`, answering `204`. The device row and its (revoked) certificates stay for the operation records and audit trail, and the id can't be registered again. `404` once deleted. Audited as `device.deleted`. |
+| `DELETE` | `/:deviceId` | Revokes it everywhere if it isn't already, saves the groups it was approved for, then removes its envelopes, group approvals, certificate attempts and certificate notices, and hides it from `GET /workspace`, answering `204`. The device row and its (revoked) certificates stay for the operation records, the audit trail and recognising it if it's used again, and the id can't be registered again. `404` once deleted. Takes an optional body, `{ "lost": true, "signOutEverywhere": true }` (both default to `false`): `lost` alerts the admins of every group it was in at once and recommends a key rotation ([refused access](#refused-access)); `signOutEverywhere` first ends every other session of the user, keeping the one making the request, and answers `503` with nothing deleted if that fails. Audited as `device.deleted` with `lost`, and `auth.sessions_revoked` with the count. |
 | `POST` | `/certificate-notices/:noticeId/dismiss` | Dismisses `DEVICE_CERTIFICATE_ISSUED`, answering `204`, also if there's nothing to dismiss. |
 
 The admins, under `/api/v1/cipseq/projects/:projectId`:
@@ -779,7 +783,7 @@ Both crypto routes answer `403` with `code: PLAN_LIMIT_REACHED` and `resetsAt` o
 - **Certificate answers:** enrol and renew return exactly `certificate`, `serialNumber`, `notBefore` and `notAfter`. `495` means the certificate is missing, invalid, expired or retired, so enrol again. `403` means enrolling won't help. `409` means the CSR belongs to a retired certificate, so make a new key. `429` and `503` carry `Retry-After`.
 - **Limits:** 30 enrol or renew requests per device an hour, 5 new enrolments an hour, 5 renewals a day, 60 requests per device and 600 per IP a minute. Operation results are counted apart, 60 per device a minute, so they never use up the fetches' budget. These need Redis and answer `503` without it. A firewall connection limit is still needed in front of the port, because they can't stop TLS handshakes.
 - **Revoking:** `POST /cipseq/devices/:deviceId/revoke` also revokes its certificates, and the next request gets `495`. Revoking from a group or project leaves the certificate alone, because the device stays in its other groups.
-- **Audit:** `device.certificate_enrolled`, `.certificate_renewed`, `.certificate_refused`, `.certificate_issue_failed`, `.certificate_notice_dismissed` and `.envelope_delivered`.
+- **Audit:** `device.certificate_enrolled`, `.certificate_renewed`, `.certificate_refused`, `.certificate_issue_failed`, `.certificate_notice_dismissed`, `.envelope_delivered` and `.access_refused` ([refused access](#refused-access)).
 
 See [docs/device-certificates.md](docs/device-certificates.md) for what's implemented and tested, [docs/tls-pins.md](docs/tls-pins.md) for keys and rotation, and [docs/envelope-signing.md](docs/envelope-signing.md) for signing.
 
@@ -792,9 +796,30 @@ The engine names each encrypt or decrypt with its own `requestId`, sends what it
 - **The same fetch again:** the same device and body get the same answer, `200`, with no new row, so it isn't counted twice against the usage cap or the metrics. Another device or another body under that `requestId` gets `409`. A refused fetch writes no row and can simply be sent again.
 - **Result:** `POST /crypto/operations/:requestId/result` with `status` (`SUCCEEDED` or `FAILED`), `errorCode` (only with `FAILED`, `^[a-z_]{1,40}$`), `itemHash` (only for an encrypt that succeeded), `durationMs` (0 to 3,600,000) and `completedAt`. `200` when stored or the same result is sent again, `409` for a different one, `404` for an unknown id, another device's or a refused fetch, and `400` for a bad body.
 - **Outcome:** `PENDING` from the fetch, then `SUCCEEDED` or `FAILED`. A result missing 10 minutes after the fetch shows as `UNKNOWN`. No job changes the row, so a late result still replaces it.
-- **Item history:** `POST /api/v1/cipseq/projects/:projectId/groups/:groupId/item-history` on the console port, with `{ "itemHash": "ih1.…" }`, returns that item's operations in that group, oldest first, at most 500. Only the project admin and the group's acting admin can read it (`403` for other members, `404` for outsiders). It's a POST so the hash stays out of URLs, logs and traces.
+- **Item history:** `POST /api/v1/cipseq/projects/:projectId/groups/:groupId/item-history` on the console port, with `{ "itemHash": "ih1.…" }`, returns that item's operations in that group, oldest first, at most 500, and in `refusals` the refused attempts to open it there by devices not approved for the group. Only the project admin and the group's acting admin can read it (`403` for other members, `404` for outsiders). It's a POST so the hash stays out of URLs, logs and traces.
 - **Trust and privacy:** every value but the gateway's own times comes from the device and can be false. Use it for dashboards, support and spotting unusual activity, never for authorization or billing. The size, kind, media type and `itemHash` are personal data about what a user protected: they're never logged, and `itemHash` acts as a tracking id, so its history stays inside one group.
 - **Write load:** each operation adds one update when its result arrives. The table has `fillfactor = 90` so most of those updates skip the indexes, and autovacuum runs at 2% dead rows.
+
+### Refused access
+
+Refused attempts by devices CipSeQ knows are recorded and alerted (`src/cipseq/access-refusals.ts`). Outsiders, with no registered device, never reach the gateway, so there's nothing to record for them.
+
+| `reason` | When | Who is alerted |
+| --- | --- | --- |
+| `NOT_APPROVED_FOR_GROUP` | A registered device asks for a live group's envelope (encrypt, or decrypt at any version) without being approved for it. The answer stays `404` | The project admin and the group's acting admin |
+| `DEVICE_REMOVED` | A revoked or deleted device that still has its certificate reaches the engine listener, whatever refuses it (`401` with no session, `495` for its revoked certificate, `403`) | Its owner, and the admins of each group it had been approved for |
+| `DEVICE_LOST` | The same, for a device its owner deleted with `lost: true` | The same |
+
+- **Record:** one `accessRefusal` row per attempt, kept like `envelopeDelivery` (a removed device writes one per group it was in), and a `device.access_refused` audit row. A removed device is recorded at most once a minute. The `itemHash` of a refused decrypt is stored for item history, never logged or audited.
+- **Alerts:** a workspace notification per recipient, device and group, shown until dismissed; later attempts add to its `attemptCount`. An email goes out at most once an hour per recipient, device and group, with no names in the subject and no links. Without Redis there's no throttle, so no email; the notification still shows. Neither can be turned off in the settings.
+- **Lost devices:** deleting a device with `lost: true` alerts its former groups' admins at once (`DEVICE_LOST`), and shows the project admin `KEY_ROTATION_RECOMMENDED` for each group whose key the device had, until the group's key version moves past it. Revoking never rotates keys, so a modified engine could still open anything encrypted under a key it kept.
+- **Routes**, on the console port:
+
+  | Method | Path | Who | Description |
+  | --- | --- | --- | --- |
+  | `GET` | `/api/v1/cipseq/projects/:projectId/groups/:groupId/access-refusals` | Project admin or the group's acting admin | The group's refusals, newest first, at most 500, with `truncated`. Never the `itemHash`. `403` for other members, `404` for outsiders |
+  | `POST` | `/api/v1/cipseq/access-refusals/notices/:noticeId/dismiss` | The recipient | Dismisses `ACCESS_REFUSED` or `DEVICE_LOST`, answering `204`, also if there's nothing to dismiss |
+  | `POST` | `/api/v1/cipseq/projects/:projectId/groups/:groupId/rotation-recommendations/:deviceId/dismiss` | Project admin | Dismisses `KEY_ROTATION_RECOMMENDED`, answering `204`; `404` if there's no such recommendation |
 
 ## CipSeq metrics
 

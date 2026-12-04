@@ -4,10 +4,14 @@ import {
   Controller,
   Delete,
   HttpCode,
+  Logger,
   NotFoundException,
   Param,
   ParseUUIDPipe,
   Post,
+  Req,
+  ServiceUnavailableException,
+  UnauthorizedException,
 } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
@@ -19,16 +23,25 @@ import {
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
+  ApiServiceUnavailableResponse,
   ApiTags,
   ApiUnauthorizedResponse,
 } from '@nestjs/swagger';
+import type { FastifyRequest } from 'fastify';
 import type { AuthUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
+import { signOutOtherSessions } from '../auth/sessions.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
+import {
+  recordDeviceLost,
+  saveFormerGroups,
+  sendAccessAlerts,
+} from './access-refusals.js';
 import { auditEvent } from './audit.js';
 import { isUniqueViolation, whileStatusCurrent } from './cipseq-errors.js';
 import { DEVICE_FIELDS, registerDevice } from './device-registration.js';
 import {
+  DeleteDeviceDto,
   DeviceResponse,
   OPEN_DEVICE_STATUSES,
   RegisterDeviceDto,
@@ -37,6 +50,44 @@ import { deviceDeletionWrites } from './deletions.js';
 import { lockDevice } from './device-lock.js';
 import { deviceEverywhereWrites } from './revocations.js';
 import { RateLimit } from '../lib/rate-limit.guard.js';
+
+const logger = new Logger('Devices');
+
+// Ends every other session of the user. The sessions live in the auth database,
+// so the audit row is written after they're gone, and a failed audit is logged,
+// not thrown.
+async function signOutOthers(
+  userId: string,
+  request: FastifyRequest,
+  deviceId: string,
+): Promise<void> {
+  const token = request.session?.token;
+  if (!token) {
+    throw new UnauthorizedException();
+  }
+  let count: number;
+  try {
+    count = await signOutOtherSessions(userId, token);
+  } catch (error) {
+    logger.error(
+      `Could not sign out other sessions (user ${userId}): ${error instanceof Error ? error.name : 'unknown error'}`,
+    );
+    throw new ServiceUnavailableException(
+      'Could not sign out your other sessions. Nothing was deleted. Please try again.',
+    );
+  }
+  try {
+    await auditEvent(userId, 'auth.sessions_revoked', null, {
+      count,
+      reason: 'device_deleted',
+      deviceId,
+    });
+  } catch (error) {
+    logger.warn(
+      `Could not audit signed-out sessions (user ${userId}): ${error instanceof Error ? error.name : 'unknown error'}`,
+    );
+  }
+}
 
 // A deleted device answers 404, like one that never existed.
 async function findOwnDevice(deviceId: string, userId: string) {
@@ -207,29 +258,66 @@ export class DevicesController {
     );
   }
 
-  // Revokes it everywhere if it isn't already, then removes everything but what
-  // the operation records and the audit trail need (src/cipseq/deletions.ts). The
-  // id can't be registered again.
-  @ApiOperation({ summary: 'Delete your own device, permanently' })
+  // Revokes it everywhere if it isn't already, saves the groups it was in, then
+  // removes everything but what the operation records, the audit trail and
+  // recognising it later need (src/cipseq/deletions.ts). The id can't be
+  // registered again.
+  @ApiOperation({
+    summary: 'Delete your own device, permanently',
+    description:
+      'The body is optional. "lost" alerts the admins of every group the device was in, at once. "signOutEverywhere" ends every other session of yours first.',
+  })
   @ApiNoContentResponse({ description: 'Deleted' })
+  @ApiBadRequestResponse({ description: 'Validation failed' })
   @ApiNotFoundResponse({ description: 'Not your device, or already deleted' })
+  @ApiServiceUnavailableResponse({
+    description:
+      'signOutEverywhere: the other sessions could not be ended. Nothing was deleted',
+  })
   @HttpCode(204)
   @RateLimit()
   @Delete(':deviceId')
   async delete(
     @CurrentUser() user: AuthUser,
+    @Req() request: FastifyRequest,
     @Param('deviceId') deviceId: string,
+    @Body() body: DeleteDeviceDto,
   ): Promise<void> {
     const device = await findOwnDevice(deviceId, user.id);
+    const lost = body.lost === true;
 
-    await whileStatusCurrent(() =>
-      cipseqPrisma.$transaction([
-        ...(device.status === 'ACTIVE'
-          ? deviceEverywhereWrites(user.id, deviceId)
-          : [lockDevice(cipseqPrisma, deviceId)]),
-        ...deviceDeletionWrites(deviceId),
-        auditEvent(user.id, 'device.deleted', null, { deviceId }),
-      ]),
+    // First, so a failure leaves the device as it was, and the user can retry.
+    // Signing out twice is harmless.
+    if (body.signOutEverywhere === true) {
+      await signOutOthers(user.id, request, deviceId);
+    }
+
+    const now = new Date();
+    const alerts = await whileStatusCurrent(() =>
+      cipseqPrisma.$transaction(async (tx) => {
+        const revoke =
+          device.status === 'ACTIVE'
+            ? deviceEverywhereWrites(user.id, deviceId, tx)
+            : [lockDevice(tx, deviceId)];
+        for (const write of revoke) {
+          await write;
+        }
+        const groups = await saveFormerGroups(tx, deviceId);
+        for (const write of deviceDeletionWrites(deviceId, { now, lost }, tx)) {
+          await write;
+        }
+        await auditEvent(
+          user.id,
+          'device.deleted',
+          null,
+          { deviceId, lost },
+          tx,
+        );
+        return lost
+          ? recordDeviceLost(tx, { id: deviceId, userId: user.id }, groups, now)
+          : [];
+      }),
     );
+    sendAccessAlerts(alerts);
   }
 }
