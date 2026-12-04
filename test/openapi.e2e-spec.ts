@@ -166,6 +166,97 @@ describe('OpenAPI docs (e2e)', () => {
     expect(document.components?.schemas).toHaveProperty('User');
   });
 
+  it('documents the engine listener routes, pointed at the engine port', () => {
+    const engineRoutes = [
+      '/api/v1/cipseq/devices/{deviceId}/certificate',
+      '/api/v1/cipseq/devices/{deviceId}/certificate/renew',
+      '/api/v1/cipseq/crypto/encrypt',
+      '/api/v1/cipseq/crypto/decrypt',
+      '/api/v1/cipseq/crypto/operations/{requestId}/result',
+    ];
+    for (const path of engineRoutes) {
+      const route = document.paths[path]?.post;
+      expect(route?.tags, path).toEqual(['engine']);
+      expect(route?.servers?.[0].url).toBe('https://{host}:{port}');
+      expect(route?.responses).toHaveProperty('429');
+    }
+    const encrypt = document.paths['/api/v1/cipseq/crypto/encrypt'].post;
+    expect(encrypt?.security).toEqual([{ session: [], deviceCertificate: [] }]);
+    expect(encrypt?.responses).toHaveProperty('495');
+    expect(
+      document.paths['/api/v1/cipseq/devices/{deviceId}/certificate/renew'].post
+        ?.security,
+    ).toEqual([{ deviceCertificate: [] }]);
+
+    // Registration is on both ports: one entry, both servers.
+    const register = document.paths['/api/v1/cipseq/devices'].post;
+    expect(register?.tags).toEqual(['cipseq']);
+    expect(register?.servers?.map(({ description }) => description)).toEqual([
+      'Console port',
+      'Engine listener',
+    ]);
+
+    const schemas = document.components?.schemas ?? {};
+    const optional = (name: string) =>
+      Object.keys(
+        (schemas[name] as { properties: Record<string, unknown> }).properties,
+      );
+    expect(optional('DecryptEnvelopeDto')).toEqual(
+      expect.arrayContaining([
+        'groupId',
+        'gdekVersion',
+        'requestId',
+        'dataKind',
+        'mimeType',
+        'sizeBytes',
+        'requestedAt',
+        'itemHash',
+      ]),
+    );
+    expect(optional('OperationResultDto')).toEqual(
+      expect.arrayContaining(['status', 'errorCode', 'itemHash', 'durationMs']),
+    );
+    expect(document.components?.securitySchemes).toMatchObject({
+      session: { type: 'http', scheme: 'bearer' },
+      deviceCertificate: { type: 'mutualTLS' },
+    });
+  });
+
+  it('documents the desktop sign-in routes', () => {
+    const start = document.paths['/api/v1/auth/desktop/start'].get;
+    expect(start?.tags).toEqual(['auth']);
+    expect(
+      (start?.parameters ?? []).map(
+        (parameter) => (parameter as { name: string }).name,
+      ),
+    ).toEqual(
+      expect.arrayContaining([
+        'provider',
+        'port',
+        'state',
+        'challenge',
+        'challenge_method',
+      ]),
+    );
+    expect(document.paths).toHaveProperty('/api/v1/auth/desktop/begin');
+    expect(document.paths).toHaveProperty('/api/v1/auth/desktop/finish');
+  });
+
+  it("leaves out auth routes that can't work here, and asks for the PKCE verifier", () => {
+    for (const path of [
+      'change-email',
+      'delete-user',
+      'delete-user/callback',
+      'reset-password/{token}',
+      'one-time-token/generate',
+      'verify-email',
+    ]) {
+      expect(document.paths, path).not.toHaveProperty(`/api/v1/auth/${path}`);
+    }
+    const verify = document.paths['/api/v1/auth/one-time-token/verify'].post;
+    expect(JSON.stringify(verify?.requestBody)).toContain('"verifier"');
+  });
+
   afterAll(async () => {
     await app.close();
   });

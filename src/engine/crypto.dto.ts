@@ -1,3 +1,4 @@
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
   buildMessage,
@@ -53,42 +54,88 @@ const IsDeviceTimestamp = () =>
 // operationAuditOf(), so today's bodies ({groupId}, {groupId, gdekVersion}) keep
 // working while the engine's CIPSEQ_OPERATION_AUDIT setting is off.
 export class EncryptEnvelopeDto {
+  @ApiProperty({ format: 'uuid', description: 'The group whose key to use' })
   @IsUUID()
   groupId!: string;
 
+  @ApiPropertyOptional({
+    format: 'uuid',
+    pattern: REQUEST_ID_PATTERN.source,
+    description:
+      "The engine's own id for this operation (operation audit). A UUID of any version, lowercase with hyphens. With it, `dataKind`, `sizeBytes` and `requestedAt` are required (and `itemHash` on decrypt); without it, none of the audit fields is allowed. Sending the same body again under it returns the same answer; another body or device under it gets `409`",
+    example: '0193a5c2-7f1e-7c3a-9d2b-5e8f1a2b3c4d',
+  })
   @ValidateIf(isSent)
   @IsString()
   @Matches(REQUEST_ID_PATTERN)
   requestId?: string;
 
+  @ApiPropertyOptional({
+    enum: DATA_KINDS,
+    description: 'What is being protected. Required with `requestId`',
+    example: 'TEXT',
+  })
   @ValidateIf(isSent)
   @IsIn(DATA_KINDS)
   dataKind?: (typeof DATA_KINDS)[number];
 
+  @ApiPropertyOptional({
+    pattern: MIME_TYPE_PATTERN.source,
+    maxLength: 127,
+    description:
+      "The file's media type, lowercase. Only with `dataKind: FILE`, and optional there",
+    example: 'application/pdf',
+  })
   @ValidateIf(isSent)
   @IsString()
   @Matches(MIME_TYPE_PATTERN)
   mimeType?: string;
 
   // The plaintext's size. No smaller cap: the engine's own limit will grow.
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 0,
+    maximum: Number.MAX_SAFE_INTEGER,
+    description: "The plaintext's size in bytes. Required with `requestId`",
+    example: 2048,
+  })
   @ValidateIf(isSent)
   @IsInt()
   @Min(0)
   @Max(Number.MAX_SAFE_INTEGER)
   sizeBytes?: number;
 
+  @ApiPropertyOptional({
+    format: 'date-time',
+    pattern: TIMESTAMP_PATTERN.source,
+    description:
+      "When the operation was asked for, by the device's clock: UTC with milliseconds. Stored only. Required with `requestId`",
+    example: '2026-11-30T10:00:00.000Z',
+  })
   @ValidateIf(isSent)
   @IsDeviceTimestamp()
   requestedAt?: string;
 }
 
 export class DecryptEnvelopeDto extends EncryptEnvelopeDto {
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    description: 'The key version the item was encrypted with',
+    example: 3,
+  })
   @Type(() => Number)
   @IsInt()
   @Min(1)
   gdekVersion!: number;
 
   // Only on decrypt: an encrypt's comes with its result.
+  @ApiPropertyOptional({
+    pattern: ITEM_HASH_PATTERN.source,
+    description:
+      'Identifies the encrypted item: `ih1.` or `ihf1.` plus 43 base64url characters (SHA-256 of its IV, tag and ciphertext). Required with `requestId`',
+    example: 'ih1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+  })
   @ValidateIf(isSent)
   @IsString()
   @Matches(ITEM_HASH_PATTERN)
@@ -153,27 +200,53 @@ export class OperationParams {
 }
 
 export class OperationResultDto {
+  @ApiProperty({ enum: RESULT_STATUSES, example: 'SUCCEEDED' })
   @IsIn(RESULT_STATUSES)
   status!: (typeof RESULT_STATUSES)[number];
 
   // One of the engine's fixed codes, never a description: on purpose the engine
   // never says more precisely why a key failed to open.
+  @ApiPropertyOptional({
+    pattern: ERROR_CODE_PATTERN.source,
+    description:
+      "One of the engine's fixed codes. Required with `FAILED`, not allowed with `SUCCEEDED`",
+    example: 'unwrap_failed',
+  })
   @ValidateIf(isSent)
   @IsString()
   @Matches(ERROR_CODE_PATTERN)
   errorCode?: string;
 
+  @ApiPropertyOptional({
+    pattern: ITEM_HASH_PATTERN.source,
+    description:
+      "The new item's hash, only for an encrypt that succeeded: `ih1.` or `ihf1.` plus 43 base64url characters",
+    example: 'ih1.AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA',
+  })
   @ValidateIf(isSent)
   @IsString()
   @Matches(ITEM_HASH_PATTERN)
   itemHash?: string;
 
   // From the start of the fetch to the end of the operation.
+  @ApiProperty({
+    type: 'integer',
+    minimum: 0,
+    maximum: MAX_DURATION_MS,
+    description: 'From the start of the fetch to the end of the operation',
+    example: 42,
+  })
   @IsInt()
   @Min(0)
   @Max(MAX_DURATION_MS)
   durationMs!: number;
 
+  @ApiProperty({
+    format: 'date-time',
+    pattern: TIMESTAMP_PATTERN.source,
+    description: "By the device's clock: UTC with milliseconds",
+    example: '2026-11-30T10:00:00.042Z',
+  })
   @IsDeviceTimestamp()
   completedAt!: string;
 }

@@ -158,6 +158,7 @@
 - [ ] Compress responses before production (`/workspace` was 2.26 MB for 10,000 members and devices, 102 KB gzipped)
 - [ ] Decide whether the public `/ready` response should name its dependencies (`database`, `cipseq`, `redis`, `kms`)
 - [x] OpenAPI / Swagger documentation (`/api/v1/docs`, not served in production)
+- [x] Engine listener routes and desktop sign-in in the Swagger docs, with every optional field; auth routes that can't work here left out
 - [ ] Drop the accepted `glob`/`minimatch` advisories (GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249) once `@fastify/static` moves to glob 14; they only affect a startup glob over Swagger UI's own files
 - [x] Container entrypoint that applies both databases' migrations on every start, then starts the gateway (exit 20/21 if migrations fail)
 - [ ] Confirm on Coolify that a deploy reaches `healthy` with the `/api/v1/health` check (not tested locally: the local KMS isn't reachable from a container)
