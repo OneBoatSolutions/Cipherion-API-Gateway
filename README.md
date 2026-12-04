@@ -569,7 +569,7 @@ The profile image is only a link (`user.image`): the gateway stores it and retur
             { "id": "...", "projectId": "...", "groupId": "...", "inviteeEmail": "grace@cipherion.com", "status": "PENDING_APPROVAL", "invitedByUserId": "...", "createdAt": "..." }
           ],
           "devices": [
-            { "deviceId": "dvc_...", "name": "Work laptop", "userId": "...", "status": "APPROVED", "latestEnvelopeVersion": 3 }
+            { "deviceId": "dvc_...", "name": "Work laptop", "userId": "...", "status": "APPROVED", "approvedAt": "...", "latestEnvelopeVersion": 3 }
           ]
         }
       ]
@@ -577,9 +577,9 @@ The profile image is only a link (`user.image`): the gateway stores it and retur
   ],
   "devices": [
     {
-      "id": "dvc_...", "name": "Work laptop", "status": "ACTIVE", "createdAt": "...",
+      "id": "dvc_...", "name": "Work laptop", "status": "ACTIVE", "createdAt": "...", "revokedAt": null,
       "groups": [
-        { "projectId": "...", "groupId": "...", "groupName": "Finance", "status": "APPROVED" }
+        { "projectId": "...", "groupId": "...", "groupName": "Finance", "status": "APPROVED", "approvedAt": "...", "revokedAt": null }
       ]
     }
   ],

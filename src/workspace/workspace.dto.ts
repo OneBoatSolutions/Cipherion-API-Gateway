@@ -71,6 +71,14 @@ export class WorkspaceGroupDevice {
   status!: GroupDeviceStatus;
 
   @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'When the project admin approved it. Null while pending',
+    example: '2026-11-06T06:36:46.000Z',
+  })
+  approvedAt!: Date | null;
+
+  @ApiProperty({
     type: 'integer',
     nullable: true,
     description: 'Null until the device has an envelope for this group',
@@ -119,6 +127,24 @@ export class WorkspaceDeviceGroup {
 
   @ApiProperty({ enum: GROUP_DEVICE_STATUSES, example: 'APPROVED' })
   status!: GroupDeviceStatus;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'When the project admin approved it for this group. Null if it was never approved (pending, rejected, or revoked while pending)',
+    example: '2026-11-06T06:36:46.000Z',
+  })
+  approvedAt!: Date | null;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'When its access to this group was revoked. Null unless status is REVOKED',
+    example: null,
+  })
+  revokedAt!: Date | null;
 }
 
 export const DEVICE_CERTIFICATE_STATES = [
@@ -144,6 +170,15 @@ export class WorkspaceDeviceCertificate {
 }
 
 export class WorkspaceDevice extends DeviceResponse {
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'When the device was revoked everywhere. Null unless status is REVOKED',
+    example: null,
+  })
+  revokedAt!: Date | null;
+
   @ApiProperty({ type: [WorkspaceDeviceGroup] })
   groups!: WorkspaceDeviceGroup[];
 

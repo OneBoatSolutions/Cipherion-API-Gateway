@@ -23,6 +23,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- `GET /workspace` returns when devices were approved and revoked: `revokedAt` on each of the user's devices, `approvedAt` and `revokedAt` on each of its groups, and `approvedAt` on the project admin's list of a group's devices. `approvedAt` is `null` unless the device was approved for that group (pending, rejected, or revoked while still pending).
 - Platform statistics for Cipherion's management, who read them without a CipSeQ account (README "Platform statistics", "Admin API keys").
   - **`GET /api/v1/admin/metrics`:** takes an admin API key (`Authorization: Bearer cip_admin_…`), limited to 30 requests a minute per key. A missing, wrong or revoked key answers `404`. It returns the same response as `/master/metrics` (`metricsFor()`, `src/master/metrics-query.ts`).
   - **Admin API keys** (`src/master/admin-keys.ts`):
