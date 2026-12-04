@@ -17,3 +17,5 @@ delete process.env.MASTER_EMAILS;
 // and per-IP limits are lifted too. rate-limits.e2e-spec.ts sets them back.
 RATE_LIMITS.userWritesPerMinute = 1_000_000;
 RATE_LIMITS.ipRequestsPerMinute = 1_000_000;
+RATE_LIMITS.adminKeyRequestsPerMinute = 1_000_000;
+RATE_LIMITS.metricsRangesPerMinute = 1_000_000;

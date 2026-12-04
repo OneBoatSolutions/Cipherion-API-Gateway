@@ -146,3 +146,13 @@ export type DeviceFormerGroup = Prisma.DeviceFormerGroupModel
  * 
  */
 export type MasterMetricsSnapshot = Prisma.MasterMetricsSnapshotModel
+/**
+ * Model AdminApiKey
+ * 
+ */
+export type AdminApiKey = Prisma.AdminApiKeyModel
+/**
+ * Model ApiRequestStat
+ * 
+ */
+export type ApiRequestStat = Prisma.ApiRequestStatModel

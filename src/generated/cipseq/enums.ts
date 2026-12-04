@@ -136,3 +136,11 @@ export const AccessRefusalReason = {
 } as const
 
 export type AccessRefusalReason = (typeof AccessRefusalReason)[keyof typeof AccessRefusalReason]
+
+
+export const RequestListener = {
+  MAIN: 'MAIN',
+  ENGINE: 'ENGINE'
+} as const
+
+export type RequestListener = (typeof RequestListener)[keyof typeof RequestListener]

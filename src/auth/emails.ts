@@ -257,6 +257,51 @@ export function accessAlertEmail(
   });
 }
 
+export interface AdminKeyDetails {
+  action: 'created' | 'revoked';
+  keyName: string;
+  actorName: string;
+  actorEmail: string | null;
+  at: Date;
+}
+
+// To every master account, for every admin API key created or revoked. Names
+// are escaped in layout(). The key itself is never in an email.
+export function adminKeyEmail(
+  user: Recipient,
+  details: AdminKeyDetails,
+): Email {
+  const who = details.actorEmail
+    ? `${details.actorName} (${details.actorEmail})`
+    : details.actorName;
+  const when = details.at.toUTCString();
+  if (details.action === 'created') {
+    return build(user, {
+      subject: 'A Cipherion admin API key was created',
+      preview: 'It can read the platform statistics.',
+      heading: 'An admin API key was created',
+      paragraphs: [
+        `${who} created the admin API key "${details.keyName}" on ${when}.`,
+        'It can read the platform statistics through /admin/metrics until a master account revokes it.',
+      ],
+      notes: [
+        "If you don't know about this key, revoke it in Cipherion and change the password of the account that created it.",
+      ],
+    });
+  }
+  return build(user, {
+    subject: 'A Cipherion admin API key was revoked',
+    preview: 'It no longer works.',
+    heading: 'An admin API key was revoked',
+    paragraphs: [
+      `${who} revoked the admin API key "${details.keyName}" on ${when}. It no longer works.`,
+    ],
+    notes: [
+      "If you didn't expect this, check with the other master accounts. A dashboard that used the key needs a new one.",
+    ],
+  });
+}
+
 // No link: the gateway doesn't know the frontend's address, and a link in an
 // unexpected security email is what phishing looks like.
 export const passwordChangedEmail = (user: Recipient, when: Date): Email =>

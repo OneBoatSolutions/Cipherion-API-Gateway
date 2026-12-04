@@ -1,6 +1,7 @@
 import {
   accessAlertEmail,
   type AccessAlertDetails,
+  adminKeyEmail,
   escapeHtml,
   passwordChangedEmail,
   passwordResetCodeEmail,
@@ -116,6 +117,30 @@ describe('auth emails', () => {
           toOwner: true,
         }).text,
       ).toContain('change your password');
+    });
+  });
+  describe('admin key emails', () => {
+    const details = {
+      keyName: '<img src=x>',
+      actorName: 'Ada',
+      actorEmail: 'ada@example.com',
+      at: new Date('2026-12-04T10:00:00Z'),
+    };
+
+    it('says who created which key, escaped, and never contains a key', () => {
+      const email = adminKeyEmail(user, { ...details, action: 'created' });
+      expect(email.subject).toBe('A Cipherion admin API key was created');
+      expect(email.subject).not.toContain('<img');
+      expect(email.html).toContain('&lt;img src=x&gt;');
+      expect(email.html).not.toContain('<img src=x>');
+      expect(email.text).toContain('Ada (ada@example.com)');
+      expect(email.text).not.toContain('cip_admin_');
+    });
+
+    it('tells of a revoked key', () => {
+      const email = adminKeyEmail(user, { ...details, action: 'revoked' });
+      expect(email.subject).toBe('A Cipherion admin API key was revoked');
+      expect(email.text).toContain('no longer works');
     });
   });
 });

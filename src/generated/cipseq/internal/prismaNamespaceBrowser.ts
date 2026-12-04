@@ -71,7 +71,9 @@ export const ModelName = {
   AccessRefusal: 'AccessRefusal',
   AccessRefusalNotice: 'AccessRefusalNotice',
   DeviceFormerGroup: 'DeviceFormerGroup',
-  MasterMetricsSnapshot: 'MasterMetricsSnapshot'
+  MasterMetricsSnapshot: 'MasterMetricsSnapshot',
+  AdminApiKey: 'AdminApiKey',
+  ApiRequestStat: 'ApiRequestStat'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -393,6 +395,34 @@ export const MasterMetricsSnapshotScalarFieldEnum = {
 } as const
 
 export type MasterMetricsSnapshotScalarFieldEnum = (typeof MasterMetricsSnapshotScalarFieldEnum)[keyof typeof MasterMetricsSnapshotScalarFieldEnum]
+
+
+export const AdminApiKeyScalarFieldEnum = {
+  id: 'id',
+  name: 'name',
+  keyHash: 'keyHash',
+  keyPrefix: 'keyPrefix',
+  createdByUserId: 'createdByUserId',
+  createdAt: 'createdAt',
+  lastUsedAt: 'lastUsedAt',
+  revokedAt: 'revokedAt',
+  revokedByUserId: 'revokedByUserId'
+} as const
+
+export type AdminApiKeyScalarFieldEnum = (typeof AdminApiKeyScalarFieldEnum)[keyof typeof AdminApiKeyScalarFieldEnum]
+
+
+export const ApiRequestStatScalarFieldEnum = {
+  hour: 'hour',
+  listener: 'listener',
+  method: 'method',
+  route: 'route',
+  status: 'status',
+  count: 'count',
+  totalMs: 'totalMs'
+} as const
+
+export type ApiRequestStatScalarFieldEnum = (typeof ApiRequestStatScalarFieldEnum)[keyof typeof ApiRequestStatScalarFieldEnum]
 
 
 export const SortOrder = {

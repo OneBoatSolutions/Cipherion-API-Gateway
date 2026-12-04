@@ -4,6 +4,7 @@ import {
   OnApplicationShutdown,
 } from '@nestjs/common';
 import { createObserveModule } from '@nestjs/observe';
+import { AdminModule } from './admin/admin.module.js';
 import { AppController } from './app.controller.js';
 import { AppService } from './app.service.js';
 import { ConfigModule } from '@nestjs/config';
@@ -22,6 +23,7 @@ import { closeKms } from './lib/kms.js';
 import { mailer } from './lib/mailer.js';
 import { prisma } from './lib/prisma.js';
 import { redis } from './lib/redis.js';
+import { closeRequestStats } from './lib/request-stats.js';
 import { MasterModule } from './master/master.module.js';
 import { WorkspaceModule } from './workspace/workspace.module.js';
 
@@ -52,6 +54,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     CipSeqModule,
     WorkspaceModule,
     MasterModule,
+    AdminModule,
   ],
   controllers: [AppController],
   providers: [AppService],
@@ -72,6 +75,8 @@ export class AppModule
     stopConnectionEvents();
     stopDatabaseWatches();
     await closeSystemEvents();
+    // Both listeners have stopped, so these are the last counts.
+    await closeRequestStats();
     await Promise.allSettled([
       redis.quit(),
       prisma.$disconnect(),

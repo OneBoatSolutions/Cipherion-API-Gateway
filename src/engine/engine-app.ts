@@ -8,6 +8,7 @@ import {
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { API_PREFIX, validationPipe } from '../app.setup.js';
 import { noteRemovedDeviceAttempt } from '../cipseq/access-refusals.js';
+import { requestStatsHook } from '../lib/request-stats.js';
 import { type DevicePeer, devicePeer } from './device-peer.js';
 import { EngineExceptionFilter } from './engine-exception.filter.js';
 import { ipRequestLimitHook } from './engine-limits.js';
@@ -85,6 +86,7 @@ export async function createEngineApp(
     void reply.header('Cache-Control', 'no-store');
   });
   fastify.addHook('onResponse', removedDeviceHook);
+  fastify.addHook('onResponse', requestStatsHook('ENGINE'));
   const server = app.getHttpServer();
   server.maxConnections = MAX_CONNECTIONS;
   // A client that connects and never sends a request can't hold a slot on this

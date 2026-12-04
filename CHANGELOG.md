@@ -23,6 +23,27 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Platform statistics for Cipherion's management, who read them without a CipSeQ account (README "Platform statistics", "Admin API keys").
+  - **`GET /api/v1/admin/metrics`:** takes an admin API key (`Authorization: Bearer cip_admin_…`), limited to 30 requests a minute per key. A missing, wrong or revoked key answers `404`. It returns the same response as `/master/metrics` (`metricsFor()`, `src/master/metrics-query.ts`).
+  - **Admin API keys** (`src/master/admin-keys.ts`):
+    - only master accounts manage them: `POST /master/admin-keys` (create; the key is returned once), `POST /master/admin-keys/list` and `DELETE /master/admin-keys/:keyId`;
+    - each route needs the master account's password again (`confirmPassword()`, `src/auth/password-check.ts`). A wrong password answers `403`, and 5 wrong ones in 15 minutes `429`;
+    - only a key's SHA-256 is stored, and at most 10 keys can be active;
+    - creating and revoking are audited as `admin_key.created` and `admin_key.revoked`, and every master account is emailed each time (`adminKeyEmail`).
+  - **New statistics in every period:** `apiCalls`, `engineCalls`, `successRate`, `errors` (engine-reported codes and gateway answers of 400 or more), `latencyByOs`, `bytesByOs`, a 100-user `leaderboard`, `topEndpoints` with average latency, and `users` and `projects` as active, inactive (no operation in 14 days) and never used (`src/master/platform-stats.ts`).
+  - **Custom ranges:** `?from=&to=` on both metrics routes computes one range live, up to 366 days.
+    - Buckets are hourly up to 2 days, daily up to 92 days, and monthly after that.
+    - Limited to 5 a minute; queries stop after 30 seconds with `503`.
+  - **Request counter** (`src/lib/request-stats.ts`):
+    - counts every request on both ports by hour, method, route template and status;
+    - writes the counts to `apiRequestStat` every minute and at shutdown;
+    - skips the greeting, `/health`, `/ready`, the API docs, the metrics routes and CORS preflights;
+    - stores only the route template, never the path.
+
+    API and engine call counts start when this is deployed.
+  - **Snapshot:** the stored snapshot now has a version, and one from an older version is refreshed at startup.
+  - **Migration:** `cipseq_platform_statistics`, which adds the tables `adminApiKey` and `apiRequestStat` and the enum `RequestListener`.
+  - **Tests:** unit tests for the counter, the statistics, the ranges, the keys, the key guard, the password check and the email, plus `test/admin-metrics.e2e-spec.ts`.
 - Refused access is recorded, and admins are alerted (`src/cipseq/access-refusals.ts`, README "Refused access"). This is the government proposal's "unauthorised attempts are recorded and the administrators alerted".
   - **What's recorded:** two kinds of refused attempt by a known device.
     - A device asks for a live group it isn't approved for. This is recorded in `deliver()`'s transaction, and the answer is still `404`.
