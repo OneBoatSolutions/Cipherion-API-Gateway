@@ -25,6 +25,7 @@ import { prisma } from './lib/prisma.js';
 import { redis } from './lib/redis.js';
 import { closeRequestStats } from './lib/request-stats.js';
 import { MasterModule } from './master/master.module.js';
+import { TermsModule } from './terms/terms.module.js';
 import { WorkspaceModule } from './workspace/workspace.module.js';
 
 export const { ObserveModule, ObserveInstrument } = createObserveModule();
@@ -53,6 +54,7 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
     DashboardModule,
     CipSeqModule,
     WorkspaceModule,
+    TermsModule,
     MasterModule,
     AdminModule,
   ],

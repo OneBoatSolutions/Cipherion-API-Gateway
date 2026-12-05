@@ -5,6 +5,7 @@ import {
   escapeHtml,
   passwordChangedEmail,
   passwordResetCodeEmail,
+  termsPublishedEmail,
   verificationCodeEmail,
 } from './emails.js';
 
@@ -142,5 +143,23 @@ describe('auth emails', () => {
       expect(email.subject).toBe('A Cipherion admin API key was revoked');
       expect(email.text).toContain('no longer works');
     });
+  });
+
+  it('tells the master accounts of new terms, escaping the labels', () => {
+    const email = termsPublishedEmail(user, {
+      version: '<b>2026-12</b>',
+      contentSha256: 'a'.repeat(64),
+      keyName: 'Dashboard <img src=x>',
+      at: new Date('2026-12-05T10:00:00Z'),
+    });
+
+    expect(email.subject).toBe(
+      'New Cipherion Terms and Conditions were published',
+    );
+    expect(email.html).toContain('&lt;b&gt;2026-12&lt;/b&gt;');
+    expect(email.html).toContain('Dashboard &lt;img src=x&gt;');
+    expect(email.html).not.toContain('<img src=x>');
+    expect(email.text).toContain('a'.repeat(64));
+    expect(email.text).toContain('Sat, 05 Dec 2026 10:00:00 GMT');
   });
 });

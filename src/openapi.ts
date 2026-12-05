@@ -12,6 +12,7 @@ import {
   type ServerObject,
   SwaggerModule,
 } from '@nestjs/swagger';
+import { ADMIN_KEY_SCHEME } from './admin/admin-key-scheme.js';
 import { API_PREFIX } from './app.setup.js';
 import { auth } from './auth.js';
 import { apiDocsEnabled } from './config/env.js';
@@ -76,6 +77,7 @@ export async function setupOpenApi(app: NestFastifyApplication): Promise<void> {
       'workspace',
       'Everything the signed-in user is a part of, in one read',
     )
+    .addTag('terms', 'Reading and accepting the Terms and Conditions')
     .addTag('cipseq', 'CipSeq projects, groups and their keys')
     .addTag(
       ENGINE_TAG,
@@ -86,6 +88,12 @@ export async function setupOpenApi(app: NestFastifyApplication): Promise<void> {
       scheme: 'bearer',
       description:
         'The signed session token from the `set-auth-token` header at sign-in. Engine listener only',
+    })
+    .addSecurity(ADMIN_KEY_SCHEME, {
+      type: 'http',
+      scheme: 'bearer',
+      description:
+        'An admin API key (`cip_admin_…`), created by a master account with `POST /master/admin-keys`. Paste the key alone: Swagger UI adds `Bearer `. For the `/admin` routes only',
     })
     .addSecurity(CERTIFICATE_SCHEME, {
       // OpenAPI 3.1's scheme for a TLS client certificate; Nest's types predate it.

@@ -32,6 +32,8 @@ vi.mock('../lib/cipseq-prisma.js', () => ({
 }));
 const plan = vi.hoisted(() => ({ planLimitsFor: vi.fn() }));
 vi.mock('../cipseq/plan-limits.js', () => plan);
+const terms = vi.hoisted(() => ({ pendingTerms: vi.fn() }));
+vi.mock('../terms/terms.js', () => terms);
 
 const LIMITS = {
   master: false,
@@ -95,6 +97,7 @@ describe('WorkspaceController', () => {
   beforeEach(() => {
     vi.resetAllMocks();
     plan.planLimitsFor.mockResolvedValue(LIMITS);
+    terms.pendingTerms.mockResolvedValue(null);
     mocks.userSettings.findUnique.mockResolvedValue(null);
     mocks.accountProfile.findUnique.mockResolvedValue(null);
     mocks.project.findMany.mockResolvedValue([]);
@@ -153,6 +156,42 @@ describe('WorkspaceController', () => {
         createdAt: date,
       },
     ]);
+  });
+
+  it('asks for the terms until they are accepted, in date order', async () => {
+    const publishedAt = new Date('2026-12-01T00:00:00.000Z');
+    const acceptBy = new Date('2026-12-31T00:00:00.000Z');
+    terms.pendingTerms.mockResolvedValue({
+      terms: { id: 'terms-2', version: '2026-12', publishedAt },
+      acceptBy,
+    });
+    mocks.groupInvitation.findMany.mockResolvedValue([
+      {
+        id: 'invitation-1',
+        invitedByUserId: 'inviter',
+        createdAt: date,
+        group: {
+          id: 'group-1',
+          name: 'Finance',
+          project: { id: 'project-1', name: 'Payments' },
+        },
+      },
+    ]);
+
+    const { notifications } = await controller.get(user);
+
+    expect(terms.pendingTerms).toHaveBeenCalledWith(user);
+    expect(notifications.map(({ type }) => type)).toEqual([
+      'TERMS_ACCEPTANCE_REQUIRED',
+      'INVITATION_RECEIVED',
+    ]);
+    expect(notifications[0]).toEqual({
+      type: 'TERMS_ACCEPTANCE_REQUIRED',
+      id: 'terms-2',
+      termsVersion: '2026-12',
+      acceptBy,
+      createdAt: publishedAt,
+    });
   });
 
   it('gives the project admin approvals, and pending lists to group admins', async () => {

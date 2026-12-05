@@ -57,6 +57,10 @@ export type AuditAction =
   // (src/master/admin-keys.ts). Never the key itself.
   | 'admin_key.created'
   | 'admin_key.revoked'
+  // A version of the Terms and Conditions, published with an admin API key
+  // (src/terms/terms.ts). The row's user is the master account that created
+  // the key; keyId says which key it was.
+  | 'terms.published'
   // Not written yet: deleting an account isn't possible. Named now because the
   // master metrics count it; the delete-account work must write it.
   | 'account.deleted';
@@ -102,6 +106,13 @@ type AuditMetadata =
   | { noticeId: string }
   | { accountType: 'INDIVIDUAL' | 'COMPANY' }
   | { keyId: string; name: string }
+  | {
+      termsVersionId: string;
+      version: string;
+      contentSha256: string;
+      keyId: string;
+      keyName: string;
+    }
   | {
       deviceId: string;
       groupId: string;

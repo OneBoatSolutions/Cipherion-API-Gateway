@@ -1,0 +1,610 @@
+# API changes for the frontend, since the write rate limits
+
+These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #51, plus the Terms and Conditions (section 7), which aren't merged yet. The engine listener's routes, used by the desktop engine, aren't covered here.
+
+- **Base path:** `/api/v1`
+- **Auth:** every route needs the session cookie, as before. Section 6 only works for master accounts.
+- **Release together:** `DELETE` on projects and groups changed in a breaking way (1.3). The frontend and the gateway must deploy together.
+
+## Summary
+
+| #   | Change                                 | Method and path                                                                     | Type                                 | PR             |
+| --- | -------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------ | -------------- |
+| 1.1 | Archive or un-archive a project        | `POST /cipseq/projects/:id/archive`, `/unarchive`                                   | New                                  | #44            |
+| 1.2 | Archive or un-archive a group          | `POST /cipseq/projects/:projectId/groups/:groupId/archive`, `/unarchive`            | New                                  | #44            |
+| 1.3 | Delete a project or group permanently  | `DELETE /cipseq/projects/:id`, `DELETE /cipseq/projects/:projectId/groups/:groupId` | **Breaking**                         | #44            |
+| 1.4 | Delete a device                        | `DELETE /cipseq/devices/:deviceId`                                                  | New (#44), optional body added (#48) | #44, #48       |
+| 2.1 | Leave a group                          | `POST /cipseq/projects/:projectId/groups/:groupId/leave`                            | New                                  | #46            |
+| 2.2 | Device operating system                | `POST /cipseq/devices` (optional `os`)                                              | Changed                              | #46            |
+| 2.3 | Profile image link                     | `PATCH /dashboard/profile`, `POST /auth/update-user` (`image`)                      | Changed                              | #46            |
+| 3   | New response fields                    | Projects, groups, devices, profile and `GET /workspace`                             | Changed                              | #44, #46, #50  |
+| 4   | Refused access alerts                  | Three new notifications, three new routes                                           | New                                  | #48            |
+| 5   | Item history                           | `POST /cipseq/projects/:projectId/groups/:groupId/item-history`                     | New                                  | #41, #43, #48  |
+| 6   | Platform statistics and admin API keys | `GET /master/metrics` (changed), `/master/admin-keys…` (new)                        | Master accounts only                 | #44, #49       |
+| 7   | Terms and Conditions                   | `GET /terms/current`, `POST /terms/accept`, a new notification and `403`            | New, affects every route             | Not merged yet |
+
+### Error bodies
+
+Errors use the usual shape:
+
+```json
+{
+  "statusCode": 409,
+  "message": "The project is already archived",
+  "error": "Conflict"
+}
+```
+
+A free-plan refusal is a `403` with a `code`:
+
+```json
+{
+  "statusCode": 403,
+  "code": "PLAN_LIMIT_REACHED",
+  "limit": "projects",
+  "max": 3,
+  "message": "The free plan allows 3 projects"
+}
+```
+
+**Rate limit:** every new `POST`, `PATCH` and `DELETE` route counts towards the limit of 60 writes a minute per user. That includes item history, which is a read sent as a `POST`. Over the limit, the answer is `429` with `Retry-After: 60`.
+
+---
+
+## 1. Archive and delete
+
+**Two separate actions:**
+
+- **Archive** hides a project or group, and keeps everything: keys, groups, members and devices. Members lose access, and devices can't encrypt or decrypt in it, until the admin un-archives it.
+- **Delete** is permanent. The keys are destroyed, so **nothing encrypted in that project or group can ever be decrypted again**. An item doesn't need to be archived before it can be deleted.
+
+**Who can do what:**
+
+- Only the **project admin** can archive, un-archive or delete.
+- Anyone else gets `404`, as if the item didn't exist.
+- Only the project admin sees archived items, and only in `GET /workspace` (section 3). For members, archived items disappear.
+
+**What works on an archived item:** only `archive`, `unarchive` and `DELETE`. Every other route answers `404` for it, including `GET /cipseq/projects/:id`, `PATCH`, rotate and invite. Show archived items as read-only, with "Un-archive" and "Delete permanently".
+
+**Older data:** everything that was "deleted" before this release was a soft delete. It now shows as **archived**, and the admin can un-archive it.
+
+### 1.1 Archive / un-archive a project
+
+```
+POST /cipseq/projects/:id/archive
+POST /cipseq/projects/:id/unarchive
+```
+
+There's no request body. Both answer `204 No Content`.
+
+| Status | When                                                                                                                        |
+| ------ | --------------------------------------------------------------------------------------------------------------------------- |
+| `204`  | Done                                                                                                                        |
+| `400`  | `:id` isn't a UUID                                                                                                          |
+| `403`  | Un-archive only: `PLAN_LIMIT_REACHED`. Archived projects don't count towards the free plan, so un-archiving checks it again |
+| `404`  | No such project, the caller isn't its admin, or it was permanently deleted                                                  |
+| `409`  | Archive: `The project is already archived`. Un-archive: `The project is not archived`                                       |
+
+Archiving a project hides all its groups too. Un-archiving brings it back as it was, with its groups.
+
+### 1.2 Archive / un-archive a group
+
+```
+POST /cipseq/projects/:projectId/groups/:groupId/archive
+POST /cipseq/projects/:projectId/groups/:groupId/unarchive
+```
+
+There's no request body. Both answer `204 No Content`.
+
+| Status | When                                                                                                                    |
+| ------ | ----------------------------------------------------------------------------------------------------------------------- |
+| `204`  | Done                                                                                                                    |
+| `403`  | Un-archive only: `PLAN_LIMIT_REACHED` (`limit: "groupsPerProject"`)                                                     |
+| `404`  | No such group, or the caller isn't the project admin. Acting admins can't archive                                       |
+| `409`  | `The group is already archived` / `The group is not archived` / `The project is archived. Un-archive the project first` |
+
+### 1.3 Delete a project or group permanently ⚠️ BREAKING
+
+```
+DELETE /cipseq/projects/:id
+DELETE /cipseq/projects/:projectId/groups/:groupId
+Content-Type: application/json
+
+{ "confirmName": "Payments" }
+```
+
+**What changed:**
+
+- `DELETE` used to be a soft delete and needed no body. That behaviour is now **archive** (1.1, 1.2).
+- `DELETE` is now permanent, and needs a body with `confirmName`. It must be the item's **exact current name**: case-sensitive, nothing trimmed, at most 100 characters.
+
+**Suggested UI:** a confirmation dialog where the user types the name. Enable the button only while what they typed equals the name exactly. Warn them that encrypted data in it can never be decrypted again.
+
+| Status | When                                                                           |
+| ------ | ------------------------------------------------------------------------------ |
+| `204`  | Deleted                                                                        |
+| `400`  | `confirmName must be the exact name`, or it's missing                          |
+| `404`  | No such item, the caller isn't the project admin, or it's already deleted      |
+| `409`  | `An envelope job is running in this project/group. Try again when it finishes` |
+
+**Notes:**
+
+- It works on live and archived items alike.
+- Deleting a project deletes all its groups.
+- A deleted item disappears from every response, `GET /workspace` included, and can't be restored.
+
+### 1.4 Delete a device (owner only)
+
+```
+DELETE /cipseq/devices/:deviceId
+Content-Type: application/json
+
+{ "lost": true, "signOutEverywhere": true }
+```
+
+The body is **optional**. With no body, it does the following:
+
+- everything "revoke everywhere" does, if the device isn't already revoked: the device loses every group it was in, its approvals and its certificate;
+- after that, the device disappears from `GET /workspace`;
+- its id can't be registered again.
+
+**Optional fields:**
+
+| Field               | Default | What it does                                                                                                                                                                                                                                         |
+| ------------------- | ------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `lost`              | `false` | "This device was lost or stolen". The admins of every group the device was in are alerted straight away (`DEVICE_LOST`, section 4). The project admin is asked to rotate the key of each group the device had a key for (`KEY_ROTATION_RECOMMENDED`) |
+| `signOutEverywhere` | `false` | "Sign me out everywhere". Ends every other session of the user, in every browser and app, before deleting. The session making the request stays signed in                                                                                            |
+
+| Status | When                                                                                                               |
+| ------ | ------------------------------------------------------------------------------------------------------------------ |
+| `204`  | Deleted                                                                                                            |
+| `400`  | A field isn't `true` or `false`                                                                                    |
+| `404`  | Not the caller's device, no such device, or it's already deleted                                                   |
+| `503`  | `signOutEverywhere` only: the other sessions couldn't be ended. **Nothing was deleted**, so the user can try again |
+
+**Suggested UI:** in the delete dialog, add the two checkboxes. When "lost or stolen" is ticked, suggest ticking "sign me out everywhere" too.
+
+`POST /cipseq/devices/:deviceId/revoke` is unchanged. A revoked device stays listed with `status: "REVOKED"`; a deleted one is gone.
+
+---
+
+## 2. Groups, devices and profile
+
+### 2.1 Leave a group
+
+```
+POST /cipseq/projects/:projectId/groups/:groupId/leave
+```
+
+There's no request body. It answers `204 No Content`.
+
+- **Who can leave:** a member or the group's acting admin.
+- **What happens:** the same as being revoked. Their devices lose the group, and the group's keys don't change. If the acting admin leaves, the group has no acting admin until the project admin assigns one.
+
+| Status | When                                                                           |
+| ------ | ------------------------------------------------------------------------------ |
+| `204`  | Left                                                                           |
+| `400`  | `The project admin can't leave a group`. Hide the button for the project admin |
+| `404`  | Not in the group, or the group is archived or deleted                          |
+
+### 2.2 Device operating system
+
+`POST /cipseq/devices` (registration) takes a new optional field, `os`:
+
+```json
+{
+  "deviceId": "dvc_…",
+  "publicKey": "…",
+  "name": "Work laptop",
+  "os": "WINDOWS"
+}
+```
+
+- **Values:** `WINDOWS`, `MACOS`, `LINUX`, `ANDROID`, `IOS`, `OTHER`. Anything else answers `400`.
+- **When it's set:** at registration only; it can't be changed later.
+- **Optional:** leave it out, and it's stored as `null`. Show a generic icon for `null`.
+
+It's returned as `os` (section 3).
+
+### 2.3 Profile image (link only)
+
+The gateway stores **only a link**. The frontend uploads the image somewhere, sets the link, and loads the image from it. The gateway never fetches or checks the image itself.
+
+```
+PATCH /dashboard/profile
+Content-Type: application/json
+
+{ "image": "https://cdn.example.com/avatars/ada.png" }
+```
+
+- **A valid `image`:**
+  - an `https://` URL;
+  - with a host name;
+  - with no `user:password@` in it;
+  - at most 2048 characters.
+- **`"image": null`** removes the image.
+- **Leaving `image` out** keeps the current one.
+- **Sending `name` too:** `name` can be sent in the same request, as before.
+- **An invalid value** gets `400` with the message `image must be an https URL of at most 2048 characters, or null to remove it`.
+- **Response:** the updated profile, including `image`.
+
+Better Auth's `POST /auth/update-user` accepts `image` with the same rules. Sign-up (`POST /auth/sign-up/email`) still refuses `image` with `400` (`Set the profile image after signing up`).
+
+**Privacy note:** other group members see the link and their browsers load it, so whoever hosts the image can see their IP addresses. Prefer a host we control.
+
+---
+
+## 3. Fields added to responses
+
+| Where                                                                                     | New field    | Values                                                                                                                                |
+| ----------------------------------------------------------------------------------------- | ------------ | ------------------------------------------------------------------------------------------------------------------------------------- |
+| Every project response: `POST`/`GET`/`PATCH /cipseq/projects…` and `workspace.projects[]` | `archivedAt` | `null` when live, or an ISO date                                                                                                      |
+| Every group response: `POST`/`PATCH …/groups…` and `workspace.projects[].groups[]`        | `archivedAt` | `null` when live, or an ISO date                                                                                                      |
+| Device responses (`POST /cipseq/devices`) and `workspace.devices[]`                       | `os`         | `WINDOWS` … `OTHER`, or `null`                                                                                                        |
+| `workspace.devices[]`                                                                     | `revokedAt`  | When the device was revoked everywhere. `null` unless `status` is `REVOKED`                                                           |
+| `workspace.devices[].groups[]`                                                            | `approvedAt` | When the project admin approved it for that group. `null` if it was never approved: pending, rejected, or revoked while still pending |
+| `workspace.devices[].groups[]`                                                            | `revokedAt`  | When its access to that group was revoked. `null` unless that group's `status` is `REVOKED`                                           |
+| `workspace.projects[].groups[].devices[]` (the project admin's list of a group's devices) | `os`         | As above                                                                                                                              |
+| `workspace.projects[].groups[].devices[]`                                                 | `approvedAt` | When the project admin approved it. `null` while pending                                                                              |
+| `GET`/`PATCH /dashboard/profile` and `workspace.profile`                                  | `image`      | URL, or `null`                                                                                                                        |
+| `workspace.projects[].groups[].members[]`                                                 | `image`      | URL, or `null`; also `null` if the account no longer exists                                                                           |
+
+### `GET /workspace`: what changed
+
+**For the project admin:**
+
+- `projects` now includes their **archived** projects, with `archivedAt` set and `role: "ADMIN"`, and those projects' groups.
+- Each project's `groups` now includes its **archived** groups.
+- For an "Archived" section, filter on `archivedAt !== null`.
+- An archived item has no open invitations, no device approvals and no notifications, so its `pendingInvitations` and `devices` arrays are empty.
+
+**For members and acting admins:** archived projects and groups aren't included at all, as if they didn't exist.
+
+**For everyone:**
+
+- Permanently deleted projects and groups are never included.
+- Deleted devices are never in `devices`.
+- New notification types: see section 4.
+
+### Example: a device in `workspace.devices[]`
+
+```json
+{
+  "id": "dvc_…",
+  "name": "Work laptop",
+  "os": "MACOS",
+  "status": "ACTIVE",
+  "revokedAt": null,
+  "groups": [
+    {
+      "projectId": "9a1b…",
+      "groupId": "3f0c…",
+      "groupName": "Finance",
+      "status": "APPROVED",
+      "approvedAt": "2026-11-06T06:36:46.000Z",
+      "revokedAt": null
+    },
+    {
+      "projectId": "9a1b…",
+      "groupId": "7d21…",
+      "groupName": "Payroll",
+      "status": "REVOKED",
+      "approvedAt": "2026-11-02T08:00:00.000Z",
+      "revokedAt": "2026-12-01T12:30:00.000Z"
+    }
+  ]
+}
+```
+
+Only the fields that changed are shown: the other device and group fields are unchanged.
+
+---
+
+## 4. Refused access alerts
+
+The gateway now records refused attempts from devices CipSeQ knows, and alerts the right people:
+
+- a device asking for a group it isn't approved for;
+- a revoked or deleted device being used again;
+- a device that was deleted as lost or stolen (1.4) being used again.
+
+Recipients also get an email, at most one an hour per device and group.
+
+### 4.1 New notifications in `GET /workspace`
+
+Three new `type`s in `notifications[]`:
+
+| `type`                     | Who gets it                                                                          | Fields                                                                                                                                                                                                                               | Goes away when                                                                                                   |
+| -------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
+| `ACCESS_REFUSED`           | The project admin and the group's acting admin. For a removed device, also its owner | `refusalReason`, `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`, `attemptCount`, `lastAttemptAt`, `createdAt`, and `projectId`, `projectName`, `groupId`, `groupName` (left out on the owner's alert about their own device) | The user dismisses it (4.2)                                                                                      |
+| `DEVICE_LOST`              | The project admin and acting admin of each group a device deleted as lost was in     | `refusalReason: "DEVICE_LOST"`, `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`, the group's fields, `createdAt`                                                                                                              | Dismissed. If the device is used later, the same notification turns into `ACCESS_REFUSED` with an `attemptCount` |
+| `KEY_ROTATION_RECOMMENDED` | The project admin                                                                    | `projectId`, `projectName`, `groupId`, `groupName`, `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`, `keyVersion`, `createdAt` (when it was reported lost)                                                                    | The group's key is rotated past `keyVersion`, or the admin dismisses it (4.2)                                    |
+
+**`refusalReason` values:**
+
+- `NOT_APPROVED_FOR_GROUP`: "{deviceUserName}'s {deviceName} tried to use {groupName}, but isn't approved for it".
+- `DEVICE_REMOVED`: "{deviceName}, which was removed, was used again".
+- `DEVICE_LOST`: "{deviceName}, reported lost or stolen, was used again" (or, on `DEVICE_LOST`, "was reported lost or stolen").
+
+`attemptCount` counts the attempts since the alert opened; dismissing starts a new count. Show it as, for example, "3 attempts, latest {lastAttemptAt}".
+
+### 4.2 New routes
+
+| Method and path                                                                               | Who                                       | Answer                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /cipseq/access-refusals/notices/:noticeId/dismiss`                                      | The recipient                             | `204`. Dismisses `ACCESS_REFUSED` or `DEVICE_LOST`; `:noticeId` is the notification's `id`. A repeat click also answers `204`                          |
+| `POST /cipseq/projects/:projectId/groups/:groupId/rotation-recommendations/:deviceId/dismiss` | Project admin                             | `204`. Dismisses `KEY_ROTATION_RECOMMENDED`; `:deviceId` is the notification's `deviceId`. `403` for a member, `404` if there's no such recommendation |
+| `GET /cipseq/projects/:projectId/groups/:groupId/access-refusals`                             | Project admin or the group's acting admin | `200` with `{ refusals, truncated }`, newest first, at most 500. `403` for other members, `404` for outsiders                                          |
+
+Each refusal in the list:
+
+```json
+{
+  "id": "…",
+  "reason": "NOT_APPROVED_FOR_GROUP",
+  "userId": "…",
+  "userName": "Grace Hopper",
+  "deviceId": "dvc_…",
+  "deviceName": "Old laptop",
+  "deviceOs": "WINDOWS",
+  "operation": "DECRYPT",
+  "createdAt": "2026-12-04T10:00:00.000Z"
+}
+```
+
+`operation` is `null` for `DEVICE_REMOVED` and `DEVICE_LOST`.
+
+---
+
+## 5. Item history
+
+Every encrypt and decrypt of one encrypted item in one group, for support and spotting unusual activity.
+
+```
+POST /cipseq/projects/:projectId/groups/:groupId/item-history
+Content-Type: application/json
+
+{ "itemHash": "ih1.GsrWLAgyaOF6B9rk1TuEYFgw8ulLQvJ37QIgpKNmoJI" }
+```
+
+- **Who:** the project admin and the group's acting admin.
+- **Why a `POST`:** the item's hash stays out of URLs, browser history and logs. Don't put it in a frontend route or query string either.
+- **`itemHash`:** `ih1.` or `ihf1.` followed by 43 base64url characters. The engine computes it from an encrypted token; the gateway never sees the token itself.
+
+**Response `200`:**
+
+```json
+{
+  "operations": [
+    {
+      "requestId": "0b9f6c2e-4d1a-4c3b-9e8f-7a6b5c4d3e2f",
+      "operation": "ENCRYPT",
+      "userId": "…",
+      "deviceId": "dvc_…",
+      "gdekVersion": 7,
+      "dataKind": "FILE",
+      "mimeType": "application/pdf",
+      "sizeBytes": 482113,
+      "requestedAt": "2026-11-30T10:00:00.000Z",
+      "receivedAt": "2026-11-30T10:00:00.012Z",
+      "outcome": "SUCCEEDED",
+      "errorCode": null,
+      "durationMs": 41,
+      "completedAt": "2026-11-30T10:00:00.060Z",
+      "reportedAt": "2026-11-30T10:00:00.081Z"
+    }
+  ],
+  "refusals": [
+    {
+      "operation": "DECRYPT",
+      "userId": "…",
+      "deviceId": "dvc_…",
+      "refusedAt": "2026-12-01T09:00:00.000Z"
+    }
+  ],
+  "truncated": false
+}
+```
+
+| Field                        | Meaning                                                                                                                                   |
+| ---------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------- |
+| `operations`                 | Oldest first: the encrypt, then every decrypt. At most 500                                                                                |
+| `dataKind`                   | `TEXT`, `FILE` or `STREAM`. `mimeType` is set only for `FILE`                                                                             |
+| `outcome`                    | `PENDING` until the engine reports the result, `SUCCEEDED`, `FAILED` (with `errorCode`), or `UNKNOWN` if no result came within 10 minutes |
+| `requestedAt`, `completedAt` | The device's clock                                                                                                                        |
+| `receivedAt`, `reportedAt`   | The gateway's clock                                                                                                                       |
+| `refusals`                   | Attempts on this item by devices not approved for the group, oldest first                                                                 |
+| `truncated`                  | `true` when there are more than 500 operations                                                                                            |
+
+| Status | When                                                 |
+| ------ | ---------------------------------------------------- |
+| `200`  | The history, possibly empty                          |
+| `400`  | `itemHash` doesn't match the pattern                 |
+| `403`  | A member who isn't a group admin                     |
+| `404`  | No such project or group, or one the caller isn't in |
+
+**Show the values as the device's claims, not proof.** Everything except `receivedAt` and `reportedAt` comes from the device. `userId` and `deviceId` come from the session and the certificate.
+
+---
+
+## 6. Platform statistics and admin API keys (master accounts)
+
+Everything here is only for master accounts; anyone else gets `404`.
+
+### 6.1 `GET /master/metrics`: new fields
+
+**New totals in every period:** `projectsArchived` and `groupsArchived`. `projectsDeleted` and `groupsDeleted` now count permanent deletes only.
+
+**New sections in every period** (`today`, `week`, `month`, `year`). Each period keeps its `totals` and `series`, and gains these, for the whole period:
+
+| Field                                        | Show as                                                                                                                                                      |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apiCalls`                                   | A number, and a breakdown by `byArea` (`cipseq`, `dashboard`, `auth`, `master`, `other`). `unmatched` is requests for no route: show it apart, or not at all |
+| `engineCalls`                                | A number, and a breakdown by `byCall` (`register`, `enrol`, `renew`, `encrypt`, `decrypt`, `result`, `other`)                                                |
+| `successRate.encrypt`, `successRate.decrypt` | A percentage (`rate` is 0 to 1, or `null` with no results: show "–"), with `succeeded`, `failed` and `unknown`                                               |
+| `errors.engine.items`                        | A table: operation, code, count. `distinct` is the number of rows                                                                                            |
+| `errors.gateway.items`                       | A table: port (`MAIN` or `ENGINE`), method, route, status, count                                                                                             |
+| `latencyByOs`                                | A bar chart per OS, encrypt and decrypt: `avgMs` (`null`: "–")                                                                                               |
+| `bytesByOs`                                  | A bar chart per OS, encrypt and decrypt: `bytes` (format as KB, MB or GB)                                                                                    |
+| `leaderboard`                                | A table: name, email, plan, operations, success rate, bytes encrypted and decrypted, average encrypt and decrypt time, projects, last operation              |
+| `topEndpoints`                               | A table: method, route, count, average ms                                                                                                                    |
+| `users`, `projects`                          | Active, inactive and never used, for example as a donut                                                                                                      |
+
+API and engine call counts start on the day this is deployed, so older periods show `0` for them. Say so under those numbers.
+
+### 6.2 Custom date range
+
+`GET /master/metrics?from=2026-01-01T00:00:00Z&to=2026-02-01T00:00:00Z` answers `{ generatedAt, range }`, where `range` has the same fields as one period above. It's computed live:
+
+- at most 366 days, and `to` not in the future; otherwise `400` with a message to show;
+- buckets in `range.series` are hours up to 2 days, days up to 92 days, then months;
+- at most 5 a minute (`429`), and `503` if it takes over 30 seconds: suggest a shorter range.
+
+**Suggested UI:** a date range picker beside the period tabs. Show a spinner, since it can take a few seconds.
+
+### 6.3 Admin API keys page
+
+For management dashboards that read `/admin/metrics` with a key instead of an account. Every route needs the master account's password, so the page asks for it each time: when it opens (to list) and in the create and revoke dialogs. Don't keep the password.
+
+| Method and path                    | Body                                                | Answer                                                                                                                                     |
+| ---------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST /master/admin-keys/list`     | `{ "password" }`                                    | `200` with the keys, newest first: `id`, `name`, `keyPrefix`, `createdByUserId`, `createdAt`, `lastUsedAt`, `revokedAt`, `revokedByUserId` |
+| `POST /master/admin-keys`          | `{ "name", "password" }` (name 1 to 100 characters) | `201` with the same fields plus `key`. `409` with 10 keys active                                                                           |
+| `DELETE /master/admin-keys/:keyId` | `{ "password" }`                                    | `204`, also if already revoked. `404` for an unknown id                                                                                    |
+
+All three answer `403` for a wrong password, or for an account with no password (Google or GitHub only: tell the user to set one), and `429` after 5 wrong passwords in 15 minutes.
+
+**After creating a key:** show `key` once, with a copy button and the warning "Copy this key now. You won't see it again." Never store it in the browser. Then show it in the list by `name` and `keyPrefix`.
+
+**The list:** name, `keyPrefix…`, created, last used ("never" when `null`), and a revoked badge or a revoke button.
+
+`GET /admin/metrics` itself is called by management's backend with the key, never from a browser, so the frontend doesn't call it.
+
+---
+
+## 7. Terms and Conditions
+
+From branch `feature/terms-acceptance`, not merged yet. **This affects every signed-in user**, so the accept screen must ship before the first version is published.
+
+### 7.1 How it works
+
+- Management publishes versions from the admin dashboard (with an admin API key, not from this frontend). The newest one is current.
+- **Existing users** have 30 days to accept a new version. Until then, `GET /workspace` has a notification about it, and everything keeps working.
+- **New users** (signed up after the version was published) must accept it before anything else.
+- **After the deadline**, until they accept, every signed-in route answers `403` with `code: "TERMS_NOT_ACCEPTED"`. Only these keep working: sign-in, sign-out, `GET /workspace`, `GET /terms/current` and `POST /terms/accept`.
+- Until the first version is published, nothing changes.
+
+### 7.2 Routes
+
+```
+GET /terms/current
+```
+
+No session needed, so the sign-up page can show it too. It answers `200`:
+
+```json
+{
+  "id": "6f1c…",
+  "version": "2026-12",
+  "content": "# Terms and Conditions\n\n…",
+  "contentSha256": "9f86d0…",
+  "publishedAt": "2026-12-05T10:00:00.000Z"
+}
+```
+
+`content` is Markdown: render it. `404` means no version is published yet.
+
+```
+POST /terms/accept
+Content-Type: application/json
+
+{ "termsVersionId": "6f1c…" }
+```
+
+Send the `id` of the version the user read. It answers `200` with `{ termsVersionId, version, acceptedAt }`.
+
+| Status | When                                                                                                |
+| ------ | --------------------------------------------------------------------------------------------------- |
+| `200`  | Accepted, or already accepted (the first `acceptedAt` is kept)                                      |
+| `400`  | `termsVersionId` isn't a UUID                                                                       |
+| `404`  | No such version, or none is published                                                               |
+| `409`  | A newer version was published since it was read. Fetch `GET /terms/current` again and show that one |
+
+### 7.3 In `GET /workspace`
+
+A new notification `type`, `TERMS_ACCEPTANCE_REQUIRED`:
+
+```json
+{
+  "type": "TERMS_ACCEPTANCE_REQUIRED",
+  "id": "6f1c…",
+  "termsVersion": "2026-12",
+  "acceptBy": "2027-01-04T10:00:00.000Z",
+  "createdAt": "2026-12-05T10:00:00.000Z"
+}
+```
+
+- `id` is the version to accept, and `createdAt` is when it was published.
+- It stays until the user accepts. It has no dismiss.
+- For a new user, `acceptBy` is when they signed up, so it's already past.
+
+### 7.4 The `403`
+
+```json
+{
+  "statusCode": 403,
+  "error": "Forbidden",
+  "code": "TERMS_NOT_ACCEPTED",
+  "termsVersionId": "6f1c…",
+  "version": "2026-12",
+  "acceptBy": "2027-01-04T10:00:00.000Z",
+  "message": "Accept the Terms and Conditions to continue"
+}
+```
+
+Handle it globally, like `401`: on any `403` with this `code`, show the accept screen, then retry.
+
+---
+
+## 8. Other notes
+
+- **API docs:** `/api/v1/docs` no longer lists Better Auth routes that never worked here: `/auth/change-email`, `/auth/delete-user` (and its callback), `/auth/reset-password/{token}` and `/auth/one-time-token/generate`. Their behaviour hasn't changed. If the frontend calls any of them, it was already getting an error.
+- **Desktop sign-in** (`/auth/desktop/start`, `/begin`, `/finish`) is now in the API docs too. Its behaviour hasn't changed.
+
+---
+
+## 9. Checklist for the frontend
+
+**Archive and delete**
+
+- [ ] Replace "Delete" on projects and groups with two actions: **Archive** (`POST …/archive`) and **Delete permanently** (`DELETE` with `confirmName`, behind a type-the-name dialog).
+- [ ] Add an "Archived" view for the project admin (`archivedAt !== null` in `GET /workspace`), with **Un-archive** and **Delete permanently**.
+- [ ] Handle `403 PLAN_LIMIT_REACHED` on un-archive, and `409` on group un-archive while the project is archived.
+
+**Devices, groups and profile**
+
+- [ ] Add **Delete device** to the user's device list (as well as Revoke), with "This device was lost or stolen" and "Sign me out everywhere" checkboxes; handle `503`.
+- [ ] Show the device OS (`os`, with a fallback for `null`) in the device list and in device approvals.
+- [ ] Show when each device was approved and revoked (`approvedAt`, `revokedAt`), per group and for the device.
+- [ ] Add **Leave group** for members and acting admins. Hide it for the project admin.
+- [ ] Add a profile image: upload it, then `PATCH /dashboard/profile { image }`. Remove it with `image: null`. Show `image` for the profile and for group members, with an initials fallback for `null`.
+
+**Refused access and item history**
+
+- [ ] Show `ACCESS_REFUSED`, `DEVICE_LOST` and `KEY_ROTATION_RECOMMENDED`, with a dismiss action on each.
+- [ ] `KEY_ROTATION_RECOMMENDED`: link to the group's rotate action.
+- [ ] A "Refused attempts" tab on the group page, for the project admin and acting admin.
+- [ ] An "Item history" lookup on the group page, for the same admins, showing `operations` and `refusals`.
+
+**Master accounts**
+
+- [ ] Metrics page: `projectsArchived`, `groupsArchived`, and the new sections for each period.
+- [ ] Metrics page: a custom date range, with `400`, `429` and `503` handled.
+- [ ] Admin API keys page: password prompt, list, create (show the key once), revoke.
+
+**Terms and Conditions**
+
+- [ ] An accept screen: render `GET /terms/current` (Markdown), then `POST /terms/accept` with its `id`; on `409`, reload and show the newer version.
+- [ ] Show the terms on the sign-up page from `GET /terms/current` (no session needed).
+- [ ] Show `TERMS_ACCEPTANCE_REQUIRED` from `GET /workspace` with its `acceptBy`, linking to the accept screen.
+- [ ] Handle `403` with `code: "TERMS_NOT_ACCEPTED"` on any route: open the accept screen, then retry.

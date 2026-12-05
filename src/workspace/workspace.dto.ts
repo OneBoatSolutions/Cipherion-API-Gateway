@@ -206,6 +206,8 @@ export const NOTIFICATION_TYPES = [
   'DEVICE_LOST',
   // Project admin only: a lost device had this group's key.
   'KEY_ROTATION_RECOMMENDED',
+  // The current Terms and Conditions aren't accepted yet (src/terms/terms.ts).
+  'TERMS_ACCEPTANCE_REQUIRED',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
 
@@ -367,6 +369,19 @@ export class WorkspaceNotification {
       "KEY_ROTATION_RECOMMENDED only: the newest key version the lost device had. Rotating the group's key past it clears the recommendation",
   })
   keyVersion?: number;
+
+  @ApiPropertyOptional({
+    example: '2026-12',
+    description:
+      'TERMS_ACCEPTANCE_REQUIRED only: the version label. `id` is the version to accept, `createdAt` when it was published',
+  })
+  termsVersion?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'TERMS_ACCEPTANCE_REQUIRED only: after this, until accepted, every signed-in route but the workspace and the terms routes answers 403 TERMS_NOT_ACCEPTED. For an account created after the version was published, its creation time',
+  })
+  acceptBy?: Date;
 }
 
 export class WorkspaceAccount extends AccountTypeSummary {

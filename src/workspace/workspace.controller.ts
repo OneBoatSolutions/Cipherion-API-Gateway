@@ -44,6 +44,8 @@ import {
 } from '../dashboard/settings.dto.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 import { prisma } from '../lib/prisma.js';
+import { TermsExempt } from '../terms/terms-exempt.decorator.js';
+import { pendingTerms, type TermsStatus } from '../terms/terms.js';
 import {
   type DeviceCertificateState,
   WorkspaceNotification,
@@ -614,9 +616,31 @@ async function loadCipSeq(
   return { projects: responseProjects, devices, notifications };
 }
 
+// The newest notifications come first, as in loadCipSeq().
+function withTermsNotice(
+  notifications: WorkspaceNotification[],
+  pending: TermsStatus | null,
+): WorkspaceNotification[] {
+  if (!pending) {
+    return notifications;
+  }
+  const notice: WorkspaceNotification = {
+    type: 'TERMS_ACCEPTANCE_REQUIRED',
+    id: pending.terms.id,
+    termsVersion: pending.terms.version,
+    acceptBy: pending.acceptBy,
+    createdAt: pending.terms.publishedAt,
+  };
+  return [...notifications, notice].sort(
+    (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+  );
+}
+
 @ApiTags('workspace')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'No valid session' })
+// Still served once the terms are overdue, so the frontend can ask for them.
+@TermsExempt()
 @Controller('workspace')
 export class WorkspaceController {
   // One read for sign-in and page load. It is all or nothing, so a client never
@@ -630,7 +654,7 @@ export class WorkspaceController {
   @Get()
   async get(@CurrentUser() user: AuthUser): Promise<WorkspaceResponse> {
     try {
-      const [settings, account, limits, cipseq] = await Promise.all([
+      const [settings, account, limits, cipseq, terms] = await Promise.all([
         prisma.userSettings.findUnique({
           where: { userId: user.id },
           select: SETTINGS_FIELDS,
@@ -638,12 +662,14 @@ export class WorkspaceController {
         loadAccountType(user.id),
         planLimitsFor(user),
         loadCipSeq(user),
+        pendingTerms(user),
       ]);
       return {
         profile: toProfileResponse(user),
         settings: settings ?? DEFAULT_SETTINGS,
         account: { ...toAccountTypeSummary(account), limits },
         ...cipseq,
+        notifications: withTermsNotice(cipseq.notifications, terms),
       };
     } catch (error) {
       logger.error(

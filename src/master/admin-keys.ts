@@ -141,6 +141,35 @@ export async function findAdminKey(key: string): Promise<string | null> {
   return row.id;
 }
 
+// The accounts in MASTER_EMAILS that exist, with a verified address: the ones
+// told about admin keys and about what the keys publish.
+export async function findMasterAccounts(): Promise<
+  { id: string; name: string; email: string }[]
+> {
+  const emails = [...masterEmails()];
+  if (emails.length === 0) {
+    return [];
+  }
+  return prisma.user.findMany({
+    where: {
+      email: { in: emails, mode: 'insensitive' },
+      emailVerified: true,
+    },
+    select: { id: true, name: true, email: true },
+  });
+}
+
+// What a key's actions are attributed to in the audit trail: the master
+// account that created it, and its name.
+export function adminKeyOwner(
+  keyId: string,
+): Promise<{ name: string; createdByUserId: string } | null> {
+  return cipseqPrisma.adminApiKey.findUnique({
+    where: { id: keyId },
+    select: { name: true, createdByUserId: true },
+  });
+}
+
 // Every master account hears of every key created or revoked, so a stolen
 // master session that also knew the password can't do it unseen. Not awaited.
 function notifyMasters(
@@ -150,18 +179,8 @@ function notifyMasters(
   at: Date,
 ): void {
   void (async () => {
-    const emails = [...masterEmails()];
-    if (emails.length === 0) {
-      return;
-    }
     const [masters, actor] = await Promise.all([
-      prisma.user.findMany({
-        where: {
-          email: { in: emails, mode: 'insensitive' },
-          emailVerified: true,
-        },
-        select: { id: true, name: true, email: true },
-      }),
+      findMasterAccounts(),
       prisma.user.findUnique({
         where: { id: actorUserId },
         select: { name: true, email: true },
