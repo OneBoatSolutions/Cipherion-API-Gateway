@@ -1,7 +1,6 @@
 import { Controller, Get, Header, Query, Req, Res } from '@nestjs/common';
 import {
   ApiBadRequestResponse,
-  ApiBearerAuth,
   ApiExtraModels,
   ApiNotFoundResponse,
   ApiOkResponse,
@@ -26,7 +25,6 @@ import { AdminKeyOnly } from './admin-key.guard.js';
 // have an admin API key instead of an account. Call it from a server, never
 // from a browser: the key would be visible to anyone opening the page.
 @ApiTags('admin')
-@ApiBearerAuth()
 @ApiNotFoundResponse({
   description: 'No admin API key, or a wrong or revoked one',
 })

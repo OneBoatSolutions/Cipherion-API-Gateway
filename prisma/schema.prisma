@@ -18,19 +18,20 @@ datasource db {
 // model needs this default.
 // The columns stay TEXT, so ids from before the switch keep working.
 model User {
-  id             String          @id @default(uuid())
+  id             String            @id @default(uuid())
   name           String
   email          String
-  emailVerified  Boolean         @default(false)
+  emailVerified  Boolean           @default(false)
   // Required by Better Auth's core user schema. Cipherion has no profile
   // images: auth.ts rejects it on sign-up and update-user, so it stays null.
   image          String?
-  createdAt      DateTime        @default(now())
-  updatedAt      DateTime        @updatedAt
+  createdAt      DateTime          @default(now())
+  updatedAt      DateTime          @updatedAt
   sessions       Session[]
   accounts       Account[]
   settings       UserSettings?
   accountProfile AccountProfile?
+  termsAccepted  TermsAcceptance[]
 
   @@unique([email])
   @@map("user")
@@ -70,6 +71,43 @@ model AccountProfile {
   updatedAt   DateTime    @updatedAt
 
   @@map("accountProfile")
+}
+
+// The Terms and Conditions, one row per published version, never changed after
+// publishing (src/terms/terms.ts). The newest is the one users must accept.
+// Published with an admin API key (POST /admin/terms).
+model TermsVersion {
+  id               String            @id @default(uuid())
+  // The label people see, such as 2026-12 or v2. Unique.
+  version          String            @unique
+  // The full text, in Markdown, exactly as published.
+  content          String
+  // Hex SHA-256 of content, so an acceptance proves which text it was.
+  contentSha256    String
+  publishedAt      DateTime          @default(now())
+  // The admin API key that published it (CipSeq database, no foreign key).
+  publishedByKeyId String
+  acceptances      TermsAcceptance[]
+
+  @@index([publishedAt])
+  @@map("termsVersion")
+}
+
+// A user accepted a version. Written once per user and version, never changed.
+model TermsAcceptance {
+  userId         String
+  user           User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  termsVersionId String
+  // A published version can't be removed while anyone has accepted it.
+  termsVersion   TermsVersion @relation(fields: [termsVersionId], references: [id], onDelete: Restrict)
+  acceptedAt     DateTime     @default(now())
+  // Evidence of the acceptance: the client's address and browser at the time.
+  ipAddress      String?
+  userAgent      String?
+
+  @@id([userId, termsVersionId])
+  @@index([termsVersionId])
+  @@map("termsAcceptance")
 }
 
 model Session {

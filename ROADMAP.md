@@ -60,6 +60,8 @@
 - [ ] An "all time" period for the master metrics, and daily totals so each 6-hour refresh stays fast as the data grows
 - [ ] A way to change the master list without a restart, if it changes often
 - [ ] A support or admin tool to change an account type (today it's changed by hand in the database)
+- [x] Terms and Conditions: versions published with an admin API key (audited, every master account emailed), accepted by users within 30 days or before first use for new users, then required on every signed-in route but the workspace and the terms routes
+- [ ] Email users when new Terms and Conditions are published, and again before their deadline
 
 ## CipSeq
 

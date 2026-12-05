@@ -302,6 +302,34 @@ export function adminKeyEmail(
   });
 }
 
+export interface TermsPublishedDetails {
+  version: string;
+  contentSha256: string;
+  keyName: string;
+  at: Date;
+}
+
+// To every master account, for every version of the Terms and Conditions
+// published with an admin API key. The version label and key name are escaped
+// in layout(). The text itself isn't sent.
+export const termsPublishedEmail = (
+  user: Recipient,
+  details: TermsPublishedDetails,
+): Email =>
+  build(user, {
+    subject: 'New Cipherion Terms and Conditions were published',
+    preview: `Version ${details.version} is now the one every user must accept.`,
+    heading: 'New Terms and Conditions were published',
+    paragraphs: [
+      `Version "${details.version}" was published with the admin API key "${details.keyName}" on ${details.at.toUTCString()}.`,
+      'It is now the current version. Every user must accept it: existing users within 30 days, new users before they can use Cipherion.',
+      `SHA-256 of the text: ${details.contentSha256}`,
+    ],
+    notes: [
+      "If you don't know about this version, revoke that admin API key in Cipherion and publish the correct terms again.",
+    ],
+  });
+
 // No link: the gateway doesn't know the frontend's address, and a link in an
 // unexpected security email is what phishing looks like.
 export const passwordChangedEmail = (user: Recipient, when: Date): Email =>

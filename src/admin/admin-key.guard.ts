@@ -7,8 +7,10 @@ import {
   ServiceUnavailableException,
   UseGuards,
 } from '@nestjs/common';
+import { ApiBearerAuth } from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { Public } from '../auth/decorators/public.decorator.js';
+import { ADMIN_KEY_SCHEME } from './admin-key-scheme.js';
 import { enforceLimit, RATE_LIMITS } from '../lib/rate-limit.js';
 import { findAdminKey } from '../master/admin-keys.js';
 
@@ -57,4 +59,8 @@ export class AdminKeyGuard implements CanActivate {
 
 // No session: the key is the only credential.
 export const AdminKeyOnly = () =>
-  applyDecorators(Public(), UseGuards(AdminKeyGuard));
+  applyDecorators(
+    Public(),
+    UseGuards(AdminKeyGuard),
+    ApiBearerAuth(ADMIN_KEY_SCHEME),
+  );

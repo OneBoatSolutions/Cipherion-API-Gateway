@@ -257,6 +257,29 @@ describe('OpenAPI docs (e2e)', () => {
     expect(JSON.stringify(verify?.requestBody)).toContain('"verifier"');
   });
 
+  it('documents the admin routes behind the admin API key, as a bearer token', () => {
+    expect(document.components?.securitySchemes?.adminKey).toMatchObject({
+      type: 'http',
+      scheme: 'bearer',
+    });
+    const publish = document.paths['/api/v1/admin/terms'].post;
+    const operations = [
+      publish,
+      document.paths['/api/v1/admin/terms'].get,
+      document.paths['/api/v1/admin/terms/{termsVersionId}'].get,
+      document.paths['/api/v1/admin/metrics'].get,
+    ];
+    for (const operation of operations) {
+      expect(operation?.security).toEqual([{ adminKey: [] }]);
+    }
+    expect(publish?.description).toContain(
+      '`Authorization: Bearer cip_admin_<43 characters>`',
+    );
+    expect(Object.keys(publish?.responses ?? {})).toEqual(
+      expect.arrayContaining(['201', '400', '404', '409', '429']),
+    );
+  });
+
   afterAll(async () => {
     await app.close();
   });
