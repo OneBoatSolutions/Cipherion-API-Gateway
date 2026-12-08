@@ -191,3 +191,18 @@ export type SeatChange = Prisma.SeatChangeModel
  * 
  */
 export type PaymentEvent = Prisma.PaymentEventModel
+/**
+ * Model BillingRefund
+ * 
+ */
+export type BillingRefund = Prisma.BillingRefundModel
+/**
+ * Model BillingAlert
+ * 
+ */
+export type BillingAlert = Prisma.BillingAlertModel
+/**
+ * Model BillingDispute
+ * 
+ */
+export type BillingDispute = Prisma.BillingDisputeModel

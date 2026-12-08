@@ -1,6 +1,6 @@
 # API changes for the frontend, since the write rate limits
 
-These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #53 (billing, section 8), plus company plans (section 8.7), which aren't merged yet. The engine listener's routes, used by the desktop engine, aren't covered here.
+These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #54 (billing, sections 8 to 8.7), plus refunds (section 8.8), which aren't merged yet. The engine listener's routes, used by the desktop engine, aren't covered here.
 
 - **Base path:** `/api/v1`
 - **Auth:** every route needs the session cookie, as before. Section 6 only works for master accounts.
@@ -23,7 +23,8 @@ These are the gateway's API changes merged into `dev` after `feature/write-rate-
 | 6   | Platform statistics and admin API keys | `GET /master/metrics` (changed), `/master/admin-keys…` (new)                                  | Master accounts only                 | #44, #49       |
 | 7   | Terms and Conditions                   | `GET /terms/current`, `POST /terms/accept`, a new notification and `403`                      | New, affects every route             | #52            |
 | 8   | Billing (paid tiers, Razorpay)         | `GET /billing/plans`, `/dashboard/billing…`, `plan` in `GET /workspace`                       | New                                  | #53            |
-| 8.7 | Company plans (per seat, by invoice)   | `/dashboard/billing/seats`, `/dashboard/billing/invoices/verify`, `seats` in `GET /workspace` | New                                  | Not merged yet |
+| 8.7 | Company plans (per seat, by invoice)   | `/dashboard/billing/seats`, `/dashboard/billing/invoices/verify`, `seats` in `GET /workspace` | New                                  | #54            |
+| 8.8 | Refunds and a paid checkout's `409`    | `refundedMinor` on invoices, `paid_late`, `POST /dashboard/billing/subscriptions`             | Changed                              | Not merged yet |
 
 ### Error bodies
 
@@ -822,6 +823,14 @@ A `COMPANY` account buys **seats**, at a price per seat (₹99 a month, say), an
 
 **Cancel** works as before: no further invoice, and the plan ends with its period.
 
+### 8.8 Refunds, and a payment that went through in another tab
+
+Small changes for customers. The refund work itself (alerts, lookups, refunds) is in the admin API (README "Billing support and refunds"), for the admin dashboard.
+
+- **Invoices have `refundedMinor`:** in `GET /dashboard/billing/invoices` (and every invoice object), the paise refunded or on their way back; `0` when nothing was refunded. Show "Refunded ₹X" on the invoice when it's above `0`. The refund goes back to the card or account that paid, in 5–7 working days, and the customer is emailed.
+- **A new invoice `status`, `paid_late`:** an invoice paid after Cipherion had cancelled it (a race with a cancel). Nothing was started with it, and it is refunded by hand. Show it as "Paid, being refunded".
+- **Subscribing again while a payment is in flight:** when the customer picks another price (or seat count) while an earlier checkout was in fact just paid (another tab, the webhook not here yet), `POST /dashboard/billing/subscriptions` now answers `409 SUBSCRIPTION_EXISTS` with "Your earlier payment went through, so that plan is now active", and cancels nothing. Reload `GET /dashboard/billing` to show the active plan. Before, the paid checkout was cancelled and the customer charged twice.
+
 ---
 
 ## 9. Other notes
@@ -882,4 +891,10 @@ A `COMPANY` account buys **seats**, at a price per seat (₹99 a month, say), an
 - [ ] Subscribe with `seats`, open Checkout with `invoice.providerOrderId`, then `…/invoices/verify`.
 - [ ] Seats on the billing page: `seats.used` of `seats.max`, `nextSeats` if set, and **Change seats** (prorated amount shown before paying more; fewer from the next period).
 - [ ] Handle `403` with `limit: "seats"` on invitations: offer **Add seats**.
+
+**Refunds (8.8)**
+
+- [ ] On invoices, show "Refunded ₹X" when `refundedMinor > 0`, and "Paid, being refunded" for `status: "paid_late"`.
+- [ ] On `409 SUBSCRIPTION_EXISTS` while switching plans, show its `message` and reload the billing page.
+- [ ] Admin dashboard (admin API key): a billing support page with customer lookup, payment lookup, **Re-sync**, the open alerts, and a refund form (master email and password, reason, amount defaulting to everything left).
 - [ ] Invoices: **Pay now** on `issued` ones, with their due date; `PENDING` on an invoice plan means "invoice overdue".

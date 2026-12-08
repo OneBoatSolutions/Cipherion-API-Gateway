@@ -14,8 +14,11 @@ import type {
   CheckoutProof,
   InvoiceLine,
   OrderPaymentProof,
+  ProviderDispute,
   ProviderEvent,
   ProviderInvoice,
+  ProviderPayment,
+  ProviderRefund,
   ProviderSubscriptionState,
 } from './billing-provider.js';
 
@@ -134,8 +137,75 @@ export function toSubscriptionState(entity: Entity): ProviderSubscriptionState {
     currentPeriodStart: fromUnix(entity.current_start),
     currentPeriodEnd: fromUnix(entity.current_end),
     endedAt: fromUnix(entity.ended_at),
+    paidCount:
+      typeof entity.paid_count === 'number' && entity.paid_count > 0
+        ? entity.paid_count
+        : 0,
   };
 }
+
+export function toPayment(entity: Entity): ProviderPayment {
+  const id = text(entity.id);
+  const amount = minor(entity.amount);
+  if (!id || amount === null) {
+    throw new Error('Unexpected payment from Razorpay');
+  }
+  return {
+    providerPaymentId: id,
+    status: text(entity.status) ?? 'unknown',
+    captured: entity.captured === true,
+    amountMinor: amount,
+    refundedMinor: minor(entity.amount_refunded) ?? 0n,
+    currency: text(entity.currency) ?? 'INR',
+    method: text(entity.method),
+    providerOrderId: text(entity.order_id),
+    providerInvoiceId: text(entity.invoice_id),
+    createdAt: fromUnix(entity.created_at),
+  };
+}
+
+export function toRefund(entity: Entity): ProviderRefund {
+  const id = text(entity.id);
+  const paymentId = text(entity.payment_id);
+  const amount = minor(entity.amount);
+  if (!id || !paymentId || amount === null) {
+    throw new Error('Unexpected refund from Razorpay');
+  }
+  return {
+    providerRefundId: id,
+    providerPaymentId: paymentId,
+    amountMinor: amount,
+    currency: text(entity.currency) ?? 'INR',
+    status: text(entity.status) ?? 'unknown',
+    receipt: text(entity.receipt),
+    createdAt: fromUnix(entity.created_at),
+  };
+}
+
+export function toDispute(entity: Entity): ProviderDispute {
+  const id = text(entity.id);
+  const paymentId = text(entity.payment_id);
+  const amount = minor(entity.amount);
+  if (!id || !paymentId || amount === null) {
+    throw new Error('Unexpected dispute from Razorpay');
+  }
+  return {
+    providerDisputeId: id,
+    providerPaymentId: paymentId,
+    amountMinor: amount,
+    currency: text(entity.currency) ?? 'INR',
+    status: text(entity.status) ?? 'unknown',
+    reasonCode: text(entity.reason_code),
+    respondBy: fromUnix(entity.respond_by),
+  };
+}
+
+const itemsOf = (list: Entity): Entity[] =>
+  Array.isArray(list.items)
+    ? list.items.filter(
+        (item): item is Entity => typeof item === 'object' && item !== null,
+      )
+    : [];
 
 export function toInvoice(entity: Entity): ProviderInvoice {
   const id = text(entity.id);
@@ -401,6 +471,56 @@ export class RazorpayClient implements BillingProviderClient {
     );
   }
 
+  async listSubscriptionInvoices(
+    providerSubscriptionId: string,
+  ): Promise<ProviderInvoice[]> {
+    const list = await this.call(
+      'GET',
+      `/invoices?subscription_id=${encodeURIComponent(providerSubscriptionId)}&count=100`,
+    );
+    return itemsOf(list).map(toInvoice);
+  }
+
+  async fetchPayment(providerPaymentId: string): Promise<ProviderPayment> {
+    return toPayment(
+      await this.call(
+        'GET',
+        `/payments/${encodeURIComponent(providerPaymentId)}`,
+      ),
+    );
+  }
+
+  // speed normal: the standard 5–7 working days, with no fee.
+  async createRefund(input: {
+    providerPaymentId: string;
+    amountMinor: bigint;
+    receipt: string;
+    notes: Record<string, string>;
+  }): Promise<ProviderRefund> {
+    return toRefund(
+      await this.call(
+        'POST',
+        `/payments/${encodeURIComponent(input.providerPaymentId)}/refund`,
+        {
+          amount: Number(input.amountMinor),
+          speed: 'normal',
+          receipt: input.receipt,
+          notes: input.notes,
+        },
+      ),
+    );
+  }
+
+  async listPaymentRefunds(
+    providerPaymentId: string,
+  ): Promise<ProviderRefund[]> {
+    const list = await this.call(
+      'GET',
+      `/payments/${encodeURIComponent(providerPaymentId)}/refunds?count=100`,
+    );
+    return itemsOf(list).map(toRefund);
+  }
+
   parseWebhook(
     rawBody: Buffer,
     headers: Record<string, string | string[] | undefined>,
@@ -447,6 +567,30 @@ export class RazorpayClient implements BillingProviderClient {
       const entity = entityOf(body.payload, 'invoice');
       return entity
         ? { eventId, type, createdAt, invoice: toInvoice(entity) }
+        : null;
+    }
+    // A failed payment: the bank reverses any debit by itself. Recorded so
+    // support can find it.
+    if (type === 'payment.failed') {
+      const entity = entityOf(body.payload, 'payment');
+      return entity
+        ? { eventId, type, createdAt, payment: toPayment(entity) }
+        : null;
+    }
+    if (
+      type === 'refund.created' ||
+      type === 'refund.processed' ||
+      type === 'refund.failed'
+    ) {
+      const entity = entityOf(body.payload, 'refund');
+      return entity
+        ? { eventId, type, createdAt, refund: toRefund(entity) }
+        : null;
+    }
+    if (type.startsWith('payment.dispute.')) {
+      const entity = entityOf(body.payload, 'dispute');
+      return entity
+        ? { eventId, type, createdAt, dispute: toDispute(entity) }
         : null;
     }
     return null;

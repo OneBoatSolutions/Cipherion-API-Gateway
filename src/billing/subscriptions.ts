@@ -12,6 +12,7 @@ import {
   type BillingUser,
   type Client,
   conflict,
+  ENDED,
   isUniqueViolation,
   LIVE,
   requirePhoneNumber,
@@ -43,8 +44,15 @@ import {
   subscribeByInvoice,
   toInvoiceView,
 } from './company-billing.js';
+import { type AlertInput, notifyAlert, raiseAlert } from './alerts.js';
 import { clearPaidPlanCache } from './paid-plan.js';
 import { billingProvider, razorpayConfig } from './razorpay.js';
+import {
+  applyDisputeEvent,
+  applyRefundEvent,
+  invoiceForPayment,
+  notifyRefund,
+} from './refunds.js';
 import { countSeatsUsed } from './seats.js';
 
 // A user's subscription. Its state changes only from the provider's own word:
@@ -66,6 +74,12 @@ export {
 export { PHONE_REQUIRED } from './billing-common.js';
 
 const INVOICE_LIST_MAX = 100;
+
+const alreadyPaid = () =>
+  conflict(
+    SUBSCRIPTION_EXISTS,
+    'Your earlier payment went through, so that plan is now active. Reload to see it',
+  );
 
 const SUBSCRIPTION_FIELDS = {
   id: true,
@@ -327,14 +341,27 @@ export async function subscribe(
         return invoiceCheckout(live.id, unpaid);
       }
     }
+    // Asked first: it may have been paid in another tab, with the webhook
+    // still on its way. Then it's applied, and nothing is cancelled.
     if (live.collection === 'AUTOPAY') {
-      const state = await provider.cancelSubscription(
+      const current = await provider.fetchSubscription(
         live.providerSubscriptionId!,
-        false,
       );
+      if (!ENDED.includes(current.status) && current.status !== 'CREATED') {
+        await applySubscriptionState(current, new Date(), 'checkout');
+        throw alreadyPaid();
+      }
+      const state =
+        current.status === 'CREATED'
+          ? await provider.cancelSubscription(
+              live.providerSubscriptionId!,
+              false,
+            )
+          : current;
+      // Paid in the moment between: applyState raises the alert.
       await applySubscriptionState(state, new Date(), 'user');
-    } else {
-      await endUnpaidSubscription(live.id, user.id);
+    } else if ((await endUnpaidSubscription(live.id, user.id)) === 'paid') {
+      throw alreadyPaid();
     }
   }
 
@@ -530,14 +557,23 @@ const lockSubscription = (
 ) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`billing:subscription:${providerSubscriptionId}`}::text, 0))`;
 
+export type StateSource = 'webhook' | 'checkout' | 'user' | 'reconcile';
+
+interface StateResult {
+  change: StateChange | null;
+  alert: AlertInput | null;
+}
+
 // Stores the provider's state unless a newer one is already stored. Returns
-// the change of status, if there was one, for the email after the commit.
+// the change of status, if there was one, for the email after the commit, and
+// an alert when a checkout ended after the provider had charged it (paid in
+// one tab while another replaced it): money the gateway never served.
 async function applyState(
   tx: Client,
   state: ProviderSubscriptionState,
   at: Date,
-  source: 'webhook' | 'checkout' | 'user',
-): Promise<StateChange | null> {
+  source: StateSource,
+): Promise<StateResult> {
   await lockSubscription(tx, state.providerSubscriptionId);
   const row = await tx.subscription.findUnique({
     where: { providerSubscriptionId: state.providerSubscriptionId },
@@ -546,16 +582,38 @@ async function applyState(
       userId: true,
       status: true,
       providerStateAt: true,
-      price: { select: { plan: { select: { code: true, name: true } } } },
+      price: {
+        select: {
+          amountMinor: true,
+          currency: true,
+          plan: { select: { code: true, name: true } },
+        },
+      },
     },
   });
   if (!row) {
     logger.warn(`State for an unknown subscription ignored (${source})`);
-    return null;
+    return { change: null, alert: null };
   }
   if (row.providerStateAt && at.getTime() < row.providerStateAt.getTime()) {
-    return null;
+    return { change: null, alert: null };
   }
+  const alert =
+    row.status === 'CREATED' &&
+    ENDED.includes(state.status) &&
+    state.paidCount > 0
+      ? await raiseAlert(tx, {
+          kind: 'UNSERVED_PAYMENT',
+          detail: 'charged_then_cancelled',
+          // The charge's payment id comes with its invoice; one alert per
+          // subscription either way.
+          subjectId: state.providerSubscriptionId,
+          userId: row.userId,
+          subscriptionId: row.id,
+          amountMinor: row.price.amountMinor,
+          currency: row.price.currency,
+        })
+      : null;
   await tx.subscription.update({
     where: { id: row.id },
     data: {
@@ -567,7 +625,7 @@ async function applyState(
     },
   });
   if (row.status === state.status) {
-    return null;
+    return { change: null, alert };
   }
   await auditEvent(
     row.userId,
@@ -582,28 +640,40 @@ async function applyState(
     },
     tx,
   );
+  if (source === 'reconcile') {
+    logger.log(
+      `Reconciled subscription ${row.id}: ${row.status} -> ${state.status}`,
+    );
+  }
   return {
-    userId: row.userId,
-    planName: row.price.plan.name,
-    from: row.status,
-    to: state.status,
-    currentPeriodEnd: state.currentPeriodEnd,
-    byInvoice: false,
+    change: {
+      userId: row.userId,
+      planName: row.price.plan.name,
+      from: row.status,
+      to: state.status,
+      currentPeriodEnd: state.currentPeriodEnd,
+      byInvoice: false,
+    },
+    alert,
   };
 }
 
+// Returns whether the status changed.
 export async function applySubscriptionState(
   state: ProviderSubscriptionState,
   at: Date,
-  source: 'webhook' | 'checkout' | 'user',
-): Promise<void> {
-  const change = await cipseqPrisma.$transaction((tx) =>
+  source: StateSource,
+): Promise<boolean> {
+  const result = await cipseqPrisma.$transaction((tx) =>
     applyState(tx, state, at, source),
   );
-  afterChange(change);
+  afterChange(result.change);
+  notifyAlert(result.alert);
+  return result.change !== null;
 }
 
-async function upsertInvoice(
+// Also used by the reconciliation job, for charges whose webhook was lost.
+export async function upsertInvoice(
   tx: Client,
   invoice: ProviderInvoice,
 ): Promise<void> {
@@ -711,31 +781,61 @@ export async function handleWebhook(
   if (!event) {
     return { received: true };
   }
-  let result: {
-    change: StateChange | null;
-    invoiceOutcome: Awaited<ReturnType<typeof applyInvoiceState>>;
+  const none = {
+    state: { change: null, alert: null } as StateResult,
+    invoiceOutcome: null as Awaited<ReturnType<typeof applyInvoiceState>>,
+    notifyRefund: null as string | null,
+    alert: null as AlertInput | null,
   };
+  let result: typeof none;
   try {
     result = await cipseqPrisma.$transaction(async (tx) => {
+      // A failed payment names its invoice or order, which says whose it was.
+      const failedFor = event.payment
+        ? await invoiceForPayment(tx, event.payment)
+        : null;
       try {
         await tx.paymentEvent.create({
           data: {
             provider: provider.provider,
             eventId: event.eventId,
             type: event.type,
+            userId: failedFor?.userId ?? null,
             subscriptionId:
               event.subscription?.providerSubscriptionId ??
               event.invoice?.providerSubscriptionId ??
+              null,
+            providerPaymentId:
+              event.payment?.providerPaymentId ??
+              event.refund?.providerPaymentId ??
+              event.dispute?.providerPaymentId ??
+              event.invoice?.providerPaymentId ??
               null,
           },
         });
       } catch (error) {
         throw isUniqueViolation(error) ? new DuplicateEvent() : error;
       }
+      if (event.refund) {
+        const refund = await applyRefundEvent(tx, event.refund);
+        return { ...none, notifyRefund: refund.notify, alert: refund.alert };
+      }
+      if (event.dispute) {
+        const { alert } = await applyDisputeEvent(
+          tx,
+          event.dispute,
+          event.createdAt,
+        );
+        return { ...none, alert };
+      }
+      if (event.payment) {
+        // payment.failed: only recorded above. The bank reverses any debit.
+        return none;
+      }
       if (event.invoice && !event.invoice.providerSubscriptionId) {
         // An invoice the gateway issued (a company plan).
         return {
-          change: null,
+          ...none,
           invoiceOutcome: await applyInvoiceState(tx, event.invoice, 'webhook'),
         };
       }
@@ -750,10 +850,10 @@ export async function handleWebhook(
         );
       }
       return {
-        change: event.subscription
+        ...none,
+        state: event.subscription
           ? await applyState(tx, event.subscription, event.createdAt, 'webhook')
-          : null,
-        invoiceOutcome: null,
+          : none.state,
       };
     });
   } catch (error) {
@@ -762,7 +862,10 @@ export async function handleWebhook(
     }
     throw error;
   }
-  afterChange(result.change);
+  afterChange(result.state.change);
+  notifyAlert(result.state.alert);
   afterInvoiceOutcome(result.invoiceOutcome);
+  notifyRefund(result.notifyRefund);
+  notifyAlert(result.alert);
   return { received: true };
 }

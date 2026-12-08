@@ -60,11 +60,18 @@
 - [x] Company plans per seat, paid by invoice (Razorpay can't change the seat count of a subscription in India): seats counted across the company's groups, prorated invoices for added seats (today counted), fewer seats from the next period, a renewal job with 3 days of grace, negotiated prices and payment terms set with an admin API key
 - [ ] Autopay for company plans, if Razorpay ever allows changing a subscription's quantity in India
 - [ ] Offer to add seats from the invitation screen when the seats are full
-- [ ] Refund or reactivate a company plan whose invoice was paid after it ended (logged as a warning; handled by hand today)
+- [x] Refund a payment the gateway can't serve (such as a company invoice paid after its plan ended): it raises an alert emailed to the master accounts, and an admin refunds it with an admin API key and a master account's password
+- [x] Re-check Razorpay before cancelling, replacing or ending anything (`settleInvoice()`), so a checkout paid in another tab is applied instead of charged twice
+- [x] Admin support routes: one customer's billing, a payment looked up live from Razorpay, re-sync, alerts and refunds
+- [x] Refund, failed-payment and dispute webhooks; `refundedMinor` on the user's invoices
+- [ ] Reactivate a plan from an alert, as an alternative to refunding (today an alert is resolved as `REACTIVATED` by hand)
+- [ ] End the plan when a payment is refunded in full (a refund moves money only today)
+- [ ] Automatic refunds for clear cases, such as a duplicate payment for the same period
+- [ ] Answer disputes from the gateway (evidence upload, accept), instead of only alerting on them
 - [ ] The free tier as a `billingPlan` row instead of the `FREE_PLAN_MAX_*` variables
 - [ ] Upgrade and downgrade between tiers, with proration
 - [ ] A payment provider for customers outside India, in their currencies
-- [ ] A daily check of subscriptions against Razorpay, in case a webhook is lost
+- [x] A daily check of subscriptions against Razorpay, in case a webhook is lost (plus an hourly check of open invoices and unpaid checkouts, and a per-customer re-sync)
 - [ ] Bank transfer (NEFT/RTGS) on invoices through Razorpay Smart Collect
 - [ ] Verify phone numbers with a code
 - [x] Master metrics served from a snapshot refreshed every 6 hours (00:00, 06:00, 12:00, 18:00 UTC), so the endpoint answers at once

@@ -80,7 +80,10 @@ export const ModelName = {
   Subscription: 'Subscription',
   BillingInvoice: 'BillingInvoice',
   SeatChange: 'SeatChange',
-  PaymentEvent: 'PaymentEvent'
+  PaymentEvent: 'PaymentEvent',
+  BillingRefund: 'BillingRefund',
+  BillingAlert: 'BillingAlert',
+  BillingDispute: 'BillingDispute'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -551,10 +554,77 @@ export const PaymentEventScalarFieldEnum = {
   eventId: 'eventId',
   type: 'type',
   subscriptionId: 'subscriptionId',
+  providerPaymentId: 'providerPaymentId',
+  userId: 'userId',
   receivedAt: 'receivedAt'
 } as const
 
 export type PaymentEventScalarFieldEnum = (typeof PaymentEventScalarFieldEnum)[keyof typeof PaymentEventScalarFieldEnum]
+
+
+export const BillingRefundScalarFieldEnum = {
+  id: 'id',
+  provider: 'provider',
+  providerRefundId: 'providerRefundId',
+  providerPaymentId: 'providerPaymentId',
+  invoiceId: 'invoiceId',
+  subscriptionId: 'subscriptionId',
+  userId: 'userId',
+  amountMinor: 'amountMinor',
+  currency: 'currency',
+  status: 'status',
+  reason: 'reason',
+  note: 'note',
+  source: 'source',
+  requestedByUserId: 'requestedByUserId',
+  alertId: 'alertId',
+  createdAt: 'createdAt',
+  processedAt: 'processedAt',
+  notifiedAt: 'notifiedAt'
+} as const
+
+export type BillingRefundScalarFieldEnum = (typeof BillingRefundScalarFieldEnum)[keyof typeof BillingRefundScalarFieldEnum]
+
+
+export const BillingAlertScalarFieldEnum = {
+  id: 'id',
+  kind: 'kind',
+  detail: 'detail',
+  userId: 'userId',
+  subscriptionId: 'subscriptionId',
+  invoiceId: 'invoiceId',
+  providerPaymentId: 'providerPaymentId',
+  subjectId: 'subjectId',
+  amountMinor: 'amountMinor',
+  currency: 'currency',
+  resolution: 'resolution',
+  resolutionNote: 'resolutionNote',
+  resolvedAt: 'resolvedAt',
+  resolvedByUserId: 'resolvedByUserId',
+  createdAt: 'createdAt'
+} as const
+
+export type BillingAlertScalarFieldEnum = (typeof BillingAlertScalarFieldEnum)[keyof typeof BillingAlertScalarFieldEnum]
+
+
+export const BillingDisputeScalarFieldEnum = {
+  id: 'id',
+  provider: 'provider',
+  providerDisputeId: 'providerDisputeId',
+  providerPaymentId: 'providerPaymentId',
+  userId: 'userId',
+  invoiceId: 'invoiceId',
+  amountMinor: 'amountMinor',
+  currency: 'currency',
+  status: 'status',
+  reasonCode: 'reasonCode',
+  respondBy: 'respondBy',
+  providerStateAt: 'providerStateAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type BillingDisputeScalarFieldEnum = (typeof BillingDisputeScalarFieldEnum)[keyof typeof BillingDisputeScalarFieldEnum]
 
 
 export const SortOrder = {

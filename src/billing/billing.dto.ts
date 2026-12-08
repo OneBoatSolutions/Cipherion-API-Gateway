@@ -185,7 +185,7 @@ export class CreatePlanDto {
   @ApiPropertyOptional({
     enum: BillingAccountType,
     description:
-      'Who the tier is for. Default `INDIVIDUAL`: one seat, paid by autopay. `COMPANY`: priced per seat and paid by an invoice each period, because Razorpay can\'t change the seats of a subscription. Never changed afterwards',
+      "Who the tier is for. Default `INDIVIDUAL`: one seat, paid by autopay. `COMPANY`: priced per seat and paid by an invoice each period, because Razorpay can't change the seats of a subscription. Never changed afterwards",
   })
   @IsOptional()
   @IsEnum(BillingAccountType)
@@ -316,7 +316,7 @@ export class SubscribeDto {
     minimum: 1,
     maximum: SEATS_MAX,
     description:
-      'Company plans only, and required there: seats to pay for, at least the people already in your projects\' groups. Ignored for an individual plan',
+      "Company plans only, and required there: seats to pay for, at least the people already in your projects' groups. Ignored for an individual plan",
   })
   @IsOptional()
   @IsInt()
@@ -331,7 +331,7 @@ export class ChangeSeatsDto {
     minimum: 1,
     maximum: SEATS_MAX,
     description:
-      'The new number of seats. More: an invoice for the rest of the period, and the seats are added once it\'s paid. Fewer (at least the seats in use): from the next period. The current number: cancels a lower count chosen for the next period',
+      "The new number of seats. More: an invoice for the rest of the period, and the seats are added once it's paid. Fewer (at least the seats in use): from the next period. The current number: cancels a lower count chosen for the next period",
   })
   @IsInt()
   @Min(1)
@@ -691,7 +691,7 @@ export class InvoiceResponse {
   @ApiProperty({
     example: 'paid',
     description:
-      '`paid`; for a company plan also `issued` (to pay), `expired` or `cancelled`',
+      '`paid`; for a company plan also `issued` (to pay), `expired`, `cancelled`, or `paid_late` (paid after it was cancelled: refunded by Cipherion)',
   })
   status!: string;
 
@@ -733,6 +733,13 @@ export class InvoiceResponse {
 
   @ApiProperty({ type: Date, nullable: true })
   paidAt!: Date | null;
+
+  @ApiProperty({
+    type: 'integer',
+    description:
+      'In paise: refunded, or on its way back to the card or account that paid. 0 when nothing was refunded',
+  })
+  refundedMinor!: number;
 }
 
 export class CheckoutPrefillResponse {
@@ -810,7 +817,6 @@ export class CheckoutResponse {
   })
   prefill!: CheckoutPrefillResponse;
 }
-
 
 export class SeatChangeResponse {
   @ApiProperty({ type: BillingSummaryResponse })

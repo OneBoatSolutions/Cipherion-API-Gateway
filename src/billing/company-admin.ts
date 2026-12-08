@@ -186,9 +186,20 @@ export async function createCompanySubscription(
     where: { userId: account.id, status: { in: LIVE } },
     select: { id: true, status: true },
   });
-  if (live?.status === 'CREATED') {
-    await endUnpaidSubscription(live.id, key.createdByUserId);
-  } else if (live) {
+  if (
+    live?.status === 'CREATED' &&
+    (await endUnpaidSubscription(
+      live.id,
+      key.createdByUserId,
+      new Date(),
+      'admin',
+    )) === 'paid'
+  ) {
+    throw conflict(
+      SUBSCRIPTION_EXISTS,
+      'The account has just paid for the plan it chose. Change its seats or terms instead',
+    );
+  } else if (live && live.status !== 'CREATED') {
     throw conflict(
       SUBSCRIPTION_EXISTS,
       'The account already has a subscription. Change its seats or terms instead',

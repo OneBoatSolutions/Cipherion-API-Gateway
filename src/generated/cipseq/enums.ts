@@ -207,3 +207,41 @@ export const SubscriptionStatus = {
 } as const
 
 export type SubscriptionStatus = (typeof SubscriptionStatus)[keyof typeof SubscriptionStatus]
+
+
+export const RefundReason = {
+  DUPLICATE: 'DUPLICATE',
+  PAID_AFTER_END: 'PAID_AFTER_END',
+  NOT_ACTIVATED: 'NOT_ACTIVATED',
+  WRONG_AMOUNT: 'WRONG_AMOUNT',
+  GOODWILL: 'GOODWILL',
+  OTHER: 'OTHER'
+} as const
+
+export type RefundReason = (typeof RefundReason)[keyof typeof RefundReason]
+
+
+export const RefundSource = {
+  GATEWAY: 'GATEWAY',
+  PROVIDER_DASHBOARD: 'PROVIDER_DASHBOARD'
+} as const
+
+export type RefundSource = (typeof RefundSource)[keyof typeof RefundSource]
+
+
+export const BillingAlertKind = {
+  UNSERVED_PAYMENT: 'UNSERVED_PAYMENT',
+  REFUND_FAILED: 'REFUND_FAILED',
+  DISPUTE: 'DISPUTE'
+} as const
+
+export type BillingAlertKind = (typeof BillingAlertKind)[keyof typeof BillingAlertKind]
+
+
+export const BillingAlertResolution = {
+  REFUNDED: 'REFUNDED',
+  REACTIVATED: 'REACTIVATED',
+  DISMISSED: 'DISMISSED'
+} as const
+
+export type BillingAlertResolution = (typeof BillingAlertResolution)[keyof typeof BillingAlertResolution]

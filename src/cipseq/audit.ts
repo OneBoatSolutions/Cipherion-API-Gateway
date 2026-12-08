@@ -83,6 +83,10 @@ export type AuditAction =
   | 'billing.invoice_cancelled'
   | 'billing.seats_changed'
   | 'billing.payment_terms_changed'
+  // A refund (src/billing/refunds.ts): through the admin API under the master
+  // account that approved it, or from the provider's webhook under the customer.
+  | 'billing.refund_created'
+  | 'billing.refund_updated'
   // Not written yet: deleting an account isn't possible. Named now because the
   // master metrics count it; the delete-account work must write it.
   | 'account.deleted';
@@ -91,6 +95,11 @@ export type AuditAction =
 // trail alone says what was created, renamed, archived or deleted, even after
 // a permanent delete.
 type NamedEvent = { name: string; changed?: string[]; permanent?: true };
+
+// What changed a subscription or invoice. reconcile: the hourly check against
+// the provider found what a lost webhook should have said.
+type BillingSource =
+  'webhook' | 'checkout' | 'user' | 'renewal' | 'reconcile' | 'admin';
 
 type AuditMetadata =
   | NamedEvent
@@ -149,7 +158,7 @@ type AuditMetadata =
       priceId?: string;
       from?: string;
       to?: string;
-      source?: 'webhook' | 'checkout' | 'user' | 'renewal';
+      source?: BillingSource;
       collection?: 'AUTOPAY' | 'INVOICE';
       seats?: number;
       paymentTermsDays?: number;
@@ -162,8 +171,24 @@ type AuditMetadata =
       kind: 'PERIOD' | 'SEATS';
       seats?: number | null;
       amountMinor?: string;
-      source?: 'webhook' | 'checkout' | 'renewal';
+      source?: BillingSource;
       reason?: 'seats_changed';
+      // Paid after the gateway had cancelled it or let it expire.
+      late?: true;
+    }
+  | {
+      refundId: string;
+      // The provider's ids: pay_… and rfnd_…, never card or account details.
+      providerPaymentId: string;
+      providerRefundId?: string | null;
+      invoiceId?: string | null;
+      amountMinor: string;
+      status: string;
+      reason?: string;
+      source: 'GATEWAY' | 'PROVIDER_DASHBOARD';
+      alertId?: string | null;
+      keyId?: string;
+      keyName?: string;
     }
   | {
       subscriptionId: string;

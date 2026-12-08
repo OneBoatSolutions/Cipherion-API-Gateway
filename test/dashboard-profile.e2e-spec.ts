@@ -64,6 +64,7 @@ describe('Dashboard profile (e2e)', () => {
       'id',
       'image',
       'name',
+      'phoneNumber',
     ]);
     // Not chosen yet.
     expect(profile).toMatchObject({
