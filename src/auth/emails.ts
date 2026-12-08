@@ -330,6 +330,115 @@ export const termsPublishedEmail = (
     ],
   });
 
+export interface BillingChangeDetails {
+  // One sentence each, such as 'The tier "Pro" (pro) was created.'
+  changes: string[];
+  keyName: string;
+  at: Date;
+}
+
+// To every master account, for every paid tier or price created or changed
+// with an admin API key. Names are escaped in layout().
+export const billingChangeEmail = (
+  user: Recipient,
+  details: BillingChangeDetails,
+): Email =>
+  build(user, {
+    subject: 'Cipherion billing plans were changed',
+    preview: 'A paid tier or price was changed with an admin API key.',
+    heading: 'Billing plans were changed',
+    paragraphs: [
+      ...details.changes,
+      `Made with the admin API key "${details.keyName}" on ${details.at.toUTCString()}.`,
+    ],
+    notes: [
+      "If you don't know about this change, revoke that admin API key in Cipherion and put the plans back.",
+    ],
+  });
+
+export type SubscriptionEmailKind =
+  'activated' | 'payment_pending' | 'halted' | 'cancel_scheduled' | 'ended';
+
+export interface SubscriptionEmailDetails {
+  kind: SubscriptionEmailKind;
+  planName: string;
+  periodEnd: Date | null;
+}
+
+const until = (date: Date | null) =>
+  date ? ` on ${date.toUTCString()}` : ' at the end of the paid period';
+
+// To the subscriber, when their subscription changes state. Receipts and GST
+// invoices come from the payment provider. The tier name is escaped in layout().
+export function subscriptionEmail(
+  user: Recipient,
+  { kind, planName, periodEnd }: SubscriptionEmailDetails,
+): Email {
+  switch (kind) {
+    case 'activated':
+      return build(user, {
+        subject: 'Your Cipherion subscription is active',
+        preview: `The ${planName} plan's limits now apply to your account.`,
+        heading: 'Your subscription is active',
+        paragraphs: [
+          `Thank you. Your ${planName} subscription is active, and its limits now apply to your account.`,
+          `The current period ends${until(periodEnd)}, and it renews automatically.`,
+        ],
+        notes: [
+          'Your receipt and GST invoice come from Razorpay, our payment provider.',
+        ],
+      });
+    case 'payment_pending':
+      return build(user, {
+        subject: 'Your Cipherion renewal payment failed',
+        preview: "We'll try again. Your plan stays for now.",
+        heading: "Your renewal payment didn't go through",
+        paragraphs: [
+          `The payment to renew your ${planName} subscription failed. Razorpay will try again over the next few days.`,
+          'Your plan stays in place meanwhile. Check that your card or UPI mandate is still valid.',
+        ],
+        notes: [
+          'If every retry fails, your account moves to the free plan. Nothing you created is removed.',
+        ],
+      });
+    case 'halted':
+      return build(user, {
+        subject: 'Your Cipherion subscription was stopped',
+        preview: 'The renewal payment failed after several tries.',
+        heading: 'Your subscription was stopped',
+        paragraphs: [
+          `The renewal of your ${planName} subscription failed after several tries, so it was stopped.`,
+          'Your account is on the free plan now. Nothing you created was removed, but you can only add more within the free limits.',
+        ],
+        notes: ['Subscribe again in Cipherion to get your plan back.'],
+      });
+    case 'cancel_scheduled':
+      return build(user, {
+        subject: 'Your Cipherion subscription was cancelled',
+        preview: 'It ends with the period you paid for.',
+        heading: 'Your subscription was cancelled',
+        paragraphs: [
+          `Your ${planName} subscription won't renew. Its limits apply until it ends${until(periodEnd)}; then your account moves to the free plan.`,
+          'Nothing you created is removed.',
+        ],
+        notes: [
+          "If you didn't cancel it, change your password and contact Cipherion support.",
+        ],
+      });
+    case 'ended':
+      return build(user, {
+        subject: 'Your Cipherion subscription has ended',
+        preview: 'Your account is on the free plan now.',
+        heading: 'Your subscription has ended',
+        paragraphs: [
+          `Your ${planName} subscription has ended, and your account is on the free plan now.`,
+          'Nothing you created was removed, but you can only add more within the free limits.',
+        ],
+        notes: ['Subscribe again in Cipherion whenever you like.'],
+      });
+  }
+}
+
 // No link: the gateway doesn't know the frontend's address, and a link in an
 // unexpected security email is what phishing looks like.
 export const passwordChangedEmail = (user: Recipient, when: Date): Email =>

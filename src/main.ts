@@ -27,6 +27,8 @@ async function bootstrap() {
     new FastifyAdapter(),
     {
       instrument: ObserveInstrument,
+      // The billing webhook checks Razorpay's signature over the exact bytes.
+      rawBody: true,
     },
   );
 

@@ -1,6 +1,6 @@
 # API changes for the frontend, since the write rate limits
 
-These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #51, plus the Terms and Conditions (section 7), which aren't merged yet. The engine listener's routes, used by the desktop engine, aren't covered here.
+These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #52, plus billing (section 8), which isn't merged yet. The engine listener's routes, used by the desktop engine, aren't covered here.
 
 - **Base path:** `/api/v1`
 - **Auth:** every route needs the session cookie, as before. Section 6 only works for master accounts.
@@ -21,7 +21,8 @@ These are the gateway's API changes merged into `dev` after `feature/write-rate-
 | 4   | Refused access alerts                  | Three new notifications, three new routes                                           | New                                  | #48            |
 | 5   | Item history                           | `POST /cipseq/projects/:projectId/groups/:groupId/item-history`                     | New                                  | #41, #43, #48  |
 | 6   | Platform statistics and admin API keys | `GET /master/metrics` (changed), `/master/admin-keys…` (new)                        | Master accounts only                 | #44, #49       |
-| 7   | Terms and Conditions                   | `GET /terms/current`, `POST /terms/accept`, a new notification and `403`            | New, affects every route             | Not merged yet |
+| 7   | Terms and Conditions                   | `GET /terms/current`, `POST /terms/accept`, a new notification and `403`            | New, affects every route             | #52            |
+| 8   | Billing (paid tiers, Razorpay)         | `GET /billing/plans`, `/dashboard/billing…`, `plan` in `GET /workspace`             | New                                  | Not merged yet |
 
 ### Error bodies
 
@@ -484,7 +485,7 @@ All three answer `403` for a wrong password, or for an account with no password 
 
 ## 7. Terms and Conditions
 
-From branch `feature/terms-acceptance`, not merged yet. **This affects every signed-in user**, so the accept screen must ship before the first version is published.
+Merged in #52. **This affects every signed-in user**, so the accept screen must ship before the first version is published.
 
 ### 7.1 How it works
 
@@ -566,14 +567,204 @@ Handle it globally, like `401`: on any `403` with this `code`, show the accept s
 
 ---
 
-## 8. Other notes
+## 8. Billing: paid tiers through Razorpay
+
+From branch `feature/billing-razorpay`, not merged yet. Indian customers pay in INR, monthly or yearly, in **Razorpay Checkout** (Razorpay's own popup). Card and UPI details never pass through the frontend's code or the gateway. Management creates the tiers and prices from the admin dashboard; this frontend only shows and buys them.
+
+### 8.1 Is billing on?
+
+`GET /dashboard/billing` answers `available: false` while the gateway has no Razorpay keys. Hide the pricing and subscribe buttons then; every billing write would answer `503` with `code: "BILLING_UNAVAILABLE"`.
+
+### 8.2 Routes
+
+| Method | Path                                      | Session | What it does                                                       |
+| ------ | ----------------------------------------- | ------- | ------------------------------------------------------------------ |
+| `GET`  | `/billing/plans`                          | No      | Tiers on offer, with their prices and limits, for the pricing page |
+| `GET`  | `/dashboard/billing`                      | Yes     | `{ available, plan, subscription, details }`                       |
+| `PUT`  | `/dashboard/billing/details`              | Yes     | `{ billingState, gstin? }`: needed once before subscribing         |
+| `POST` | `/dashboard/billing/subscriptions`        | Yes     | `{ priceId }`: returns what Checkout needs                         |
+| `POST` | `/dashboard/billing/subscriptions/verify` | Yes     | The three values from Checkout's handler                           |
+| `POST` | `/dashboard/billing/cancel`               | Yes     | Cancels at the end of the paid period                              |
+| `GET`  | `/dashboard/billing/invoices`             | Yes     | Paid invoices, with a link to Razorpay's GST invoice               |
+
+`GET /billing/plans` answers:
+
+```json
+[
+  {
+    "id": "0193…",
+    "code": "pro",
+    "name": "Pro",
+    "description": "For small teams",
+    "limits": {
+      "projects": 10,
+      "groupsPerProject": 20,
+      "peoplePerGroup": 50,
+      "devices": 10,
+      "encryptionsPerMonth": null,
+      "decryptionsPerMonth": null
+    },
+    "prices": [
+      {
+        "id": "0194…",
+        "period": "MONTHLY",
+        "currency": "INR",
+        "amountMinor": 99900
+      },
+      {
+        "id": "0195…",
+        "period": "YEARLY",
+        "currency": "INR",
+        "amountMinor": 999900
+      }
+    ]
+  }
+]
+```
+
+- `amountMinor` is in **paise**, GST included: `99900` is ₹999.00.
+- A `null` limit means unlimited. The free plan's limits are in `GET /workspace` (`account.limits`), as before.
+
+### 8.3 Subscribing, step by step
+
+1. **Account type.** If `GET /dashboard/account-type` has no type yet, ask for it first (`PUT /dashboard/account-type`). Otherwise subscribing answers `409` with `code: "ACCOUNT_TYPE_REQUIRED"`.
+   1b. **Phone number.** The free plan needs none, but paying does: Razorpay asks for one on every payment. If `phoneNumber` is `null` in `GET /dashboard/profile`, ask for it and send `PATCH /dashboard/profile { "phoneNumber": "+919876543210" }` (international format: `+`, country code, number, no spaces; `400` otherwise). Show it, with a way to change or remove it (`null`), on the profile page too. Without it, both the billing details and subscribing answer `409` with `code: "PHONE_REQUIRED"`.
+2. **Billing details.** If `details` is `null` in `GET /dashboard/billing`, ask for the state and, for a company, the GSTIN, and send `PUT /dashboard/billing/details`:
+
+   ```json
+   { "billingState": "27", "gstin": "27AAPFU0939F1ZV" }
+   ```
+
+   `billingState` is the **GST state code** (`27` Maharashtra, `29` Karnataka, `07` Delhi, `33` Tamil Nadu; the full list is in the API docs). `gstin` is optional, and its first two digits must be the state code, or it answers `400`. Without it subscribing answers `409` with `code: "BILLING_DETAILS_REQUIRED"`.
+
+3. **Start the subscription:** `POST /dashboard/billing/subscriptions { "priceId": "0194…" }` answers `200`:
+
+   ```json
+   {
+     "subscriptionId": "0196…",
+     "provider": "RAZORPAY",
+     "providerSubscriptionId": "sub_Nq…",
+     "keyId": "rzp_test_…",
+     "planName": "Pro",
+     "period": "MONTHLY",
+     "amountMinor": 99900,
+     "currency": "INR",
+     "prefill": {
+       "name": "Ada Lovelace",
+       "email": "ada@cipherion.com",
+       "contact": "+919876543210"
+     }
+   }
+   ```
+
+4. **Open Razorpay Checkout** (load `https://checkout.razorpay.com/v1/checkout.js`):
+
+   ```js
+   new Razorpay({
+     key: res.keyId,
+     subscription_id: res.providerSubscriptionId,
+     // No customer_id: the gateway links the customer when it creates the
+     // subscription, and Razorpay refuses customer_id here on card payments.
+     name: 'Cipherion',
+     description: `${res.planName} (${res.period.toLowerCase()})`,
+     // From the response: without it, Razorpay asks for the phone and email again.
+     prefill: res.prefill,
+     handler: (payment) => verify(payment),
+   }).open();
+   ```
+
+5. **Verify.** Send Checkout's handler values unchanged:
+
+   ```
+   POST /dashboard/billing/subscriptions/verify
+   { "razorpay_payment_id": "pay_…", "razorpay_subscription_id": "sub_…", "razorpay_signature": "…" }
+   ```
+
+   It answers `200` with the same body as `GET /dashboard/billing`, now with the paid plan. Then reload `GET /workspace`, whose limits have changed.
+
+- **Closing Checkout without paying** changes nothing. Starting again with the same price reuses the same subscription; another price replaces it.
+- If `verify` fails or is never called (the tab closed), Razorpay tells the gateway on its own within a minute or so. Show "Payment received, activating…" and poll `GET /dashboard/billing` for a short while.
+- A UPI mandate can take a moment: `subscription.status` may be `AUTHENTICATED` before `ACTIVE`.
+
+**Errors from the subscribe route**
+
+| Status | `code`                                          | When                                                                |
+| ------ | ----------------------------------------------- | ------------------------------------------------------------------- |
+| `404`  | –                                               | The price isn't on offer any more. Reload `GET /billing/plans`      |
+| `409`  | `ACCOUNT_TYPE_REQUIRED`                         | Step 1                                                              |
+| `409`  | `PHONE_REQUIRED`                                | Step 1b (also from `PUT /dashboard/billing/details`)                |
+| `409`  | `BILLING_DETAILS_REQUIRED`                      | Step 2                                                              |
+| `409`  | `SUBSCRIPTION_EXISTS`                           | A paid subscription exists. It must end first (no plan changes yet) |
+| `409`  | `MASTER_ACCOUNT`                                | Master accounts have no limits. Hide the pricing for them           |
+| `502`  | `BILLING_PROVIDER_ERROR`                        | Razorpay refused. Show "Try again later"                            |
+| `503`  | `BILLING_UNAVAILABLE`, `BILLING_PROVIDER_ERROR` | Billing off, or Razorpay unreachable                                |
+
+### 8.4 `GET /dashboard/billing`
+
+```json
+{
+  "available": true,
+  "plan": {
+    "code": "pro",
+    "name": "Pro",
+    "status": "ACTIVE",
+    "currentPeriodEnd": "2027-01-07T10:00:00.000Z",
+    "cancelAtPeriodEnd": false
+  },
+  "subscription": {
+    "id": "0196…",
+    "status": "ACTIVE",
+    "planCode": "pro",
+    "planName": "Pro",
+    "period": "MONTHLY",
+    "amountMinor": 99900,
+    "currency": "INR",
+    "currentPeriodStart": "2026-12-07T10:00:00.000Z",
+    "currentPeriodEnd": "2027-01-07T10:00:00.000Z",
+    "cancelAtPeriodEnd": false,
+    "cancelledAt": null,
+    "endedAt": null,
+    "createdAt": "2026-12-07T09:58:00.000Z"
+  },
+  "details": {
+    "gstin": null,
+    "billingState": "27",
+    "updatedAt": "2026-12-07T09:57:00.000Z"
+  }
+}
+```
+
+- `plan` is what applies **now**: `code` is `free`, `master`, or a tier's code. Use it for the badge and the "current plan" page.
+- `subscription` is the newest one, even an ended or abandoned one. Show its status when `plan.code` is `free` but a subscription exists:
+
+  | `subscription.status`               | Show                                                                         |
+  | ----------------------------------- | ---------------------------------------------------------------------------- |
+  | `CREATED`                           | Nothing (checkout opened and not finished)                                   |
+  | `AUTHENTICATED`                     | "Activating…"                                                                |
+  | `ACTIVE`                            | Renews on `currentPeriodEnd`, or ends then if `cancelAtPeriodEnd`            |
+  | `PENDING`                           | "Renewal payment failed, retrying. Check your card or UPI mandate"           |
+  | `HALTED`                            | "Stopped after failed payments. You're on the free plan." Offer to subscribe |
+  | `CANCELLED`, `COMPLETED`, `EXPIRED` | Ended. Offer to subscribe again                                              |
+
+### 8.5 Cancel and invoices
+
+- `POST /dashboard/billing/cancel` (no body) answers `200` with the summary, `cancelAtPeriodEnd: true`. The tier stays until `currentPeriodEnd`, then the free plan applies. Nothing is refunded or deleted. There's no undo yet: to continue, subscribe again after it ends. `404` without a paid subscription.
+- `GET /dashboard/billing/invoices` lists `{ id, subscriptionId, amountMinor, taxMinor, currency, status, periodStart, periodEnd, invoiceUrl, paidAt }`, newest first. Open `invoiceUrl` in a new tab for the GST invoice; Razorpay also emails it. `periodStart` and `periodEnd` are the period the payment covers. They can be `null` for a few seconds after a payment (Razorpay sends the period separately), so sort by `paidAt` and show the period when it's there.
+
+### 8.6 In `GET /workspace`
+
+`account.limits` has a new `plan` object, the same as `plan` in 8.4. The maximums in `account.limits` are now the tier's when the user has one, and `null` means unlimited for a tier too, not only for the master. A refusal names the tier: `"The Pro plan allows 10 projects"`.
+
+---
+
+## 9. Other notes
 
 - **API docs:** `/api/v1/docs` no longer lists Better Auth routes that never worked here: `/auth/change-email`, `/auth/delete-user` (and its callback), `/auth/reset-password/{token}` and `/auth/one-time-token/generate`. Their behaviour hasn't changed. If the frontend calls any of them, it was already getting an error.
 - **Desktop sign-in** (`/auth/desktop/start`, `/begin`, `/finish`) is now in the API docs too. Its behaviour hasn't changed.
 
 ---
 
-## 9. Checklist for the frontend
+## 10. Checklist for the frontend
 
 **Archive and delete**
 
@@ -608,3 +799,12 @@ Handle it globally, like `401`: on any `403` with this `code`, show the accept s
 - [ ] Show the terms on the sign-up page from `GET /terms/current` (no session needed).
 - [ ] Show `TERMS_ACCEPTANCE_REQUIRED` from `GET /workspace` with its `acceptBy`, linking to the accept screen.
 - [ ] Handle `403` with `code: "TERMS_NOT_ACCEPTED"` on any route: open the accept screen, then retry.
+
+**Billing**
+
+- [ ] A pricing page from `GET /billing/plans` (no session), prices in rupees from paise, `null` limits as "Unlimited". Hidden when `available` is `false` and for master accounts.
+- [ ] Before subscribing: the account type, the phone number (if `phoneNumber` is `null`), then a billing details form (GST state, optional GSTIN).
+- [ ] A phone number field on the profile page (`PATCH /dashboard/profile { phoneNumber }`, `null` removes it). Not asked of free users.
+- [ ] Subscribe: `POST /dashboard/billing/subscriptions`, Razorpay Checkout with the response's `prefill`, then `…/verify`; poll `GET /dashboard/billing` if verify fails.
+- [ ] A billing page: current plan, renewal or end date, the status messages in 8.4, **Cancel** with a confirm, and the invoice list.
+- [ ] Use `account.limits.plan` in `GET /workspace` for the plan badge, and show refusals' `message` as is (it names the tier).

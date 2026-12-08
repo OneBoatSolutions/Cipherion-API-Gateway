@@ -1,6 +1,8 @@
 import { ApiProperty } from '@nestjs/swagger';
+import { SubscriptionStatus } from '../generated/cipseq/enums.js';
 
-const NULL_FOR_MASTER = 'Null for the master account, which has no limits';
+const NULL_FOR_MASTER =
+  'Null when unlimited: for the master account, or a paid tier without this limit';
 
 export class PlanUsageResponse {
   @ApiProperty({
@@ -22,11 +24,50 @@ export class MonthlyUsageResponse extends PlanUsageResponse {
   resetsAt!: Date;
 }
 
+export class CurrentPlanResponse {
+  @ApiProperty({
+    description:
+      '`free`, `master`, or the code of the paid tier (`GET /billing/plans`)',
+    example: 'free',
+  })
+  code!: string;
+
+  @ApiProperty({ example: 'Free' })
+  name!: string;
+
+  @ApiProperty({
+    enum: SubscriptionStatus,
+    nullable: true,
+    description:
+      "The paid subscription's status: `PENDING` while a failed renewal is retried (the tier holds for 3 days after the period ends). Null on the free plan and for the master",
+  })
+  status!: SubscriptionStatus | null;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'When the paid period ends. Null on the free plan',
+  })
+  currentPeriodEnd!: Date | null;
+
+  @ApiProperty({
+    description:
+      'True once the user cancelled: the tier ends with the paid period, then the free plan applies',
+  })
+  cancelAtPeriodEnd!: boolean;
+}
+
 export class PlanLimitsResponse {
   @ApiProperty({
     description: 'True for the master account, which has no limits',
   })
   master!: boolean;
+
+  @ApiProperty({
+    type: CurrentPlanResponse,
+    description: "The plan whose limits apply: a paid tier's, or the free one",
+  })
+  plan!: CurrentPlanResponse;
 
   @ApiProperty({
     type: PlanUsageResponse,

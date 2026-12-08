@@ -156,3 +156,33 @@ export type AdminApiKey = Prisma.AdminApiKeyModel
  * 
  */
 export type ApiRequestStat = Prisma.ApiRequestStatModel
+/**
+ * Model BillingPlan
+ * 
+ */
+export type BillingPlan = Prisma.BillingPlanModel
+/**
+ * Model BillingPrice
+ * 
+ */
+export type BillingPrice = Prisma.BillingPriceModel
+/**
+ * Model BillingCustomer
+ * 
+ */
+export type BillingCustomer = Prisma.BillingCustomerModel
+/**
+ * Model Subscription
+ * 
+ */
+export type Subscription = Prisma.SubscriptionModel
+/**
+ * Model BillingInvoice
+ * 
+ */
+export type BillingInvoice = Prisma.BillingInvoiceModel
+/**
+ * Model PaymentEvent
+ * 
+ */
+export type PaymentEvent = Prisma.PaymentEventModel

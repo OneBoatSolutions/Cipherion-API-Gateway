@@ -11,6 +11,7 @@
 export type * from './models/User.js'
 export type * from './models/UserSettings.js'
 export type * from './models/AccountProfile.js'
+export type * from './models/UserContact.js'
 export type * from './models/TermsVersion.js'
 export type * from './models/TermsAcceptance.js'
 export type * from './models/Session.js'

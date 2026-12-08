@@ -672,3 +672,162 @@ model ApiRequestStat {
   @@id([hour, listener, method, route, status])
   @@map("apiRequestStat")
 }
+
+// Billing (src/billing/, README "Billing"). Paid tiers are managed with an admin
+// API key; anyone without a live paid subscription is on the free plan, whose
+// limits are the FREE_PLAN_MAX_* variables. Card and UPI details never reach
+// the gateway: payment happens in the provider's checkout.
+
+enum BillingProvider {
+  RAZORPAY
+}
+
+enum BillingPeriod {
+  MONTHLY
+  YEARLY
+}
+
+// A paid tier and its limits. Null means unlimited. A limit change applies to
+// every subscriber at once.
+model BillingPlan {
+  id                     String         @id @default(uuid(7)) @db.Uuid
+  // Unique and never changed, for the frontend to recognise a tier.
+  code                   String         @unique
+  name                   String
+  description            String?
+  maxProjects            Int?
+  maxGroupsPerProject    Int?
+  maxPeoplePerGroup      Int?
+  maxDevices             Int?
+  maxEncryptionsPerMonth Int?
+  maxDecryptionsPerMonth Int?
+  // Inactive tiers aren't offered; existing subscribers keep them.
+  active                 Boolean        @default(true)
+  sortOrder              Int            @default(0)
+  createdAt              DateTime       @default(now())
+  updatedAt              DateTime       @updatedAt
+  prices                 BillingPrice[]
+
+  @@map("billingPlan")
+}
+
+// A price of a tier. Never edited, because the provider's plan can't be: a new
+// price is a new row, and subscribers stay on the one they chose.
+model BillingPrice {
+  id             String          @id @default(uuid(7)) @db.Uuid
+  planId         String          @db.Uuid
+  plan           BillingPlan     @relation(fields: [planId], references: [id], onDelete: Restrict)
+  period         BillingPeriod
+  // ISO 4217, upper case. INR only for now.
+  currency       String
+  // In the currency's smallest unit (paise for INR), tax included.
+  amountMinor    BigInt
+  provider       BillingProvider
+  // The provider's plan id (Razorpay: plan_…).
+  providerPlanId String          @unique
+  active         Boolean         @default(true)
+  createdAt      DateTime        @default(now())
+  subscriptions  Subscription[]
+
+  @@index([planId])
+  @@map("billingPrice")
+}
+
+// Who pays, as the provider knows them. GSTIN and the state are for GST
+// invoices (place of supply).
+model BillingCustomer {
+  // Better Auth user id.
+  userId             String          @id
+  provider           BillingProvider
+  providerCustomerId String          @unique
+  gstin              String?
+  // GST state code of the billing address, such as "27" (Maharashtra).
+  billingState       String
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@map("billingCustomer")
+}
+
+// The provider's statuses. CREATED: checkout not finished. AUTHENTICATED:
+// mandate set up, first charge pending. PENDING: a renewal failed and is being
+// retried. HALTED: the retries ran out.
+enum SubscriptionStatus {
+  CREATED
+  AUTHENTICATED
+  ACTIVE
+  PENDING
+  HALTED
+  PAUSED
+  CANCELLED
+  COMPLETED
+  EXPIRED
+}
+
+// One live subscription per user: a hand-written partial unique index in the
+// migration covers CREATED, AUTHENTICATED, ACTIVE and PENDING. Changed only from
+// the provider's own state (a signed webhook, or a fetch from its API), never
+// from what the browser says.
+model Subscription {
+  id                     String             @id @default(uuid(7)) @db.Uuid
+  // Better Auth user id.
+  userId                 String
+  priceId                String             @db.Uuid
+  price                  BillingPrice       @relation(fields: [priceId], references: [id], onDelete: Restrict)
+  provider               BillingProvider
+  providerSubscriptionId String             @unique
+  status                 SubscriptionStatus @default(CREATED)
+  currentPeriodStart     DateTime?
+  currentPeriodEnd       DateTime?
+  // Set when the user cancels: the subscription ends with the paid period.
+  cancelAtPeriodEnd      Boolean            @default(false)
+  cancelledAt            DateTime?
+  endedAt                DateTime?
+  // The provider's time for the state stored here, so an older webhook that
+  // arrives late never overwrites a newer state.
+  providerStateAt        DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  invoices               BillingInvoice[]
+
+  @@index([userId, status])
+  @@map("subscription")
+}
+
+// A paid invoice, from the provider's webhook. invoiceUrl is the provider's
+// hosted GST invoice.
+model BillingInvoice {
+  id                String       @id @default(uuid(7)) @db.Uuid
+  subscriptionId    String       @db.Uuid
+  subscription      Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  userId            String
+  providerInvoiceId String       @unique
+  providerPaymentId String?
+  amountMinor       BigInt
+  taxMinor          BigInt?
+  currency          String
+  status            String
+  periodStart       DateTime?
+  periodEnd         DateTime?
+  invoiceUrl        String?
+  paidAt            DateTime?
+  createdAt         DateTime     @default(now())
+
+  @@index([userId, createdAt])
+  @@map("billingInvoice")
+}
+
+// Each webhook event, stored once, so a resent event changes nothing twice.
+// Never the payload: it carries contact details and card hints.
+model PaymentEvent {
+  provider       BillingProvider
+  eventId        String
+  type           String
+  // The subscription it was about, when there is one.
+  subscriptionId String?
+  receivedAt     DateTime        @default(now())
+
+  @@id([provider, eventId])
+  @@index([receivedAt])
+  @@map("paymentEvent")
+}

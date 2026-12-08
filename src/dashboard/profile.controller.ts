@@ -22,6 +22,7 @@ import type { AuthUser } from '../auth/auth.types.js';
 import { CurrentUser } from '../auth/decorators/current-user.decorator.js';
 import { prisma } from '../lib/prisma.js';
 import { loadAccountType, toAccountTypeSummary } from './account-type.js';
+import { loadPhoneNumber, setPhoneNumber } from './contact.js';
 import {
   ProfileResponse,
   ProfileWithAccountResponse,
@@ -58,7 +59,8 @@ export class ProfileController {
   // Goes through Better Auth rather than Prisma so the user cached with the
   // session in Redis is refreshed too.
   @ApiOperation({
-    summary: "Update the signed-in user's name or profile image link",
+    summary:
+      "Update the signed-in user's name, profile image link or phone number",
   })
   @ApiOkResponse({ type: ProfileWithAccountResponse })
   @ApiBadRequestResponse({ description: 'Validation failed' })
@@ -67,8 +69,12 @@ export class ProfileController {
   async update(
     @Req() request: FastifyRequest,
     @CurrentUser() user: AuthUser,
-    @Body() { name, image }: UpdateProfileDto,
+    @Body() { name, image, phoneNumber }: UpdateProfileDto,
   ): Promise<ProfileWithAccountResponse> {
+    // Not part of Better Auth's user, so it's stored on its own.
+    if (phoneNumber !== undefined) {
+      await setPhoneNumber(user.id, phoneNumber);
+    }
     if (name === undefined && image === undefined) {
       return this.get(user);
     }
@@ -103,8 +109,13 @@ export class ProfileController {
 async function withAccountType(
   profile: Pick<ProfileResponse, keyof ProfileResponse>,
 ): Promise<ProfileWithAccountResponse> {
+  const [accountType, phoneNumber] = await Promise.all([
+    loadAccountType(profile.id),
+    loadPhoneNumber(profile.id),
+  ]);
   return {
     ...profile,
-    ...toAccountTypeSummary(await loadAccountType(profile.id)),
+    ...toAccountTypeSummary(accountType),
+    phoneNumber,
   };
 }

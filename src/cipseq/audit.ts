@@ -53,6 +53,9 @@ export type AuditAction =
   // written after the change commits (src/dashboard/account-type.ts).
   | 'account.type_set'
   | 'account.company_renamed'
+  // The phone number (src/dashboard/contact.ts). Never the number itself.
+  | 'account.phone_set'
+  | 'account.phone_removed'
   // Keys for GET /admin/metrics, managed by master accounts
   // (src/master/admin-keys.ts). Never the key itself.
   | 'admin_key.created'
@@ -61,6 +64,17 @@ export type AuditAction =
   // (src/terms/terms.ts). The row's user is the master account that created
   // the key; keyId says which key it was.
   | 'terms.published'
+  // Paid tiers and prices, changed with an admin API key (src/billing/plans.ts).
+  // Like terms.published, under the master account that created the key.
+  | 'billing.plan_created'
+  | 'billing.plan_updated'
+  | 'billing.price_created'
+  | 'billing.price_deactivated'
+  // A user's subscription (src/billing/subscriptions.ts). status_changed is
+  // written from the provider's own state, never from the browser.
+  | 'subscription.created'
+  | 'subscription.status_changed'
+  | 'subscription.cancel_requested'
   // Not written yet: deleting an account isn't possible. Named now because the
   // master metrics count it; the delete-account work must write it.
   | 'account.deleted';
@@ -112,6 +126,22 @@ type AuditMetadata =
       contentSha256: string;
       keyId: string;
       keyName: string;
+    }
+  | {
+      planId: string;
+      code: string;
+      changed?: string[];
+      priceId?: string;
+      keyId: string;
+      keyName: string;
+    }
+  | {
+      subscriptionId: string;
+      planCode: string;
+      priceId?: string;
+      from?: string;
+      to?: string;
+      source?: 'webhook' | 'checkout' | 'user';
     }
   | {
       deviceId: string;

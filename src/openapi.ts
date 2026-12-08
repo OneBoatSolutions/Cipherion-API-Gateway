@@ -78,6 +78,10 @@ export async function setupOpenApi(app: NestFastifyApplication): Promise<void> {
       'Everything the signed-in user is a part of, in one read',
     )
     .addTag('terms', 'Reading and accepting the Terms and Conditions')
+    .addTag(
+      'billing',
+      'Paid tiers and subscriptions, paid through Razorpay Checkout',
+    )
     .addTag('cipseq', 'CipSeq projects, groups and their keys')
     .addTag(
       ENGINE_TAG,

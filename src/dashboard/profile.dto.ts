@@ -7,10 +7,12 @@ import {
   IsNotEmpty,
   IsOptional,
   IsString,
+  Matches,
   MaxLength,
   ValidateBy,
   ValidateIf,
 } from 'class-validator';
+import { PHONE_NUMBER_PATTERN, PHONE_NUMBER_RULE } from './phone-number.js';
 import {
   isProfileImageUrl,
   PROFILE_IMAGE_MAX_LENGTH,
@@ -46,11 +48,23 @@ export class ProfileResponse {
   createdAt!: Date;
 }
 
+export class ContactSummary {
+  @ApiProperty({
+    type: 'string',
+    nullable: true,
+    description:
+      'In international format. Not needed for the free plan; required before billing details or subscribing. Null: none given',
+    example: '+919876543210',
+  })
+  phoneNumber!: string | null;
+}
+
 // The profile from GET and PATCH /dashboard/profile. /workspace returns the
 // account type once at its top level instead, so it keeps ProfileResponse.
 export class ProfileWithAccountResponse extends IntersectionType(
   ProfileResponse,
   AccountTypeSummary,
+  ContactSummary,
 ) {}
 
 export function toProfileResponse({
@@ -94,4 +108,17 @@ export class UpdateProfileDto {
     },
   })
   image?: string | null;
+
+  @ApiPropertyOptional({
+    type: 'string',
+    nullable: true,
+    pattern: PHONE_NUMBER_PATTERN.source,
+    description:
+      'In international format, or null to remove it. Leave it out to keep the current one. Required before paying for a plan',
+    example: '+919876543210',
+  })
+  @ValidateIf((_, value) => value !== undefined && value !== null)
+  @IsString()
+  @Matches(PHONE_NUMBER_PATTERN, { message: PHONE_NUMBER_RULE })
+  phoneNumber?: string | null;
 }

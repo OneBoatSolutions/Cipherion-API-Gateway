@@ -54,6 +54,7 @@ export const ModelName = {
   User: 'User',
   UserSettings: 'UserSettings',
   AccountProfile: 'AccountProfile',
+  UserContact: 'UserContact',
   TermsVersion: 'TermsVersion',
   TermsAcceptance: 'TermsAcceptance',
   Session: 'Session',
@@ -113,6 +114,15 @@ export const AccountProfileScalarFieldEnum = {
 } as const
 
 export type AccountProfileScalarFieldEnum = (typeof AccountProfileScalarFieldEnum)[keyof typeof AccountProfileScalarFieldEnum]
+
+
+export const UserContactScalarFieldEnum = {
+  userId: 'userId',
+  phoneNumber: 'phoneNumber',
+  updatedAt: 'updatedAt'
+} as const
+
+export type UserContactScalarFieldEnum = (typeof UserContactScalarFieldEnum)[keyof typeof UserContactScalarFieldEnum]
 
 
 export const TermsVersionScalarFieldEnum = {

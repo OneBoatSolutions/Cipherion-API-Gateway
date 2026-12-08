@@ -1,0 +1,119 @@
+import type { PlanLimit } from '../cipseq/plan-limits.js';
+import type { SubscriptionStatus } from '../generated/cipseq/enums.js';
+import { cipseqPrisma } from '../lib/cipseq-prisma.js';
+
+// Which paid tier, if any, sets a user's limits. Read on every limit check, so
+// it's kept per user for a short while; a webhook or a change made here clears
+// that user's entry, and the other gateway instances catch up within CACHE_MS.
+
+// A renewal can be late by a day or two while the provider retries the
+// payment; the tier stays this long after the paid period ends.
+export const RENEWAL_GRACE_DAYS = 3;
+const DAY_MS = 86_400_000;
+const CACHE_MS = 30_000;
+const CACHE_MAX = 10_000;
+
+export type PlanLimitValues = Record<PlanLimit, number | null>;
+
+export interface PaidPlan {
+  code: string;
+  name: string;
+  limits: PlanLimitValues;
+  status: SubscriptionStatus;
+  currentPeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+}
+
+export const PLAN_LIMIT_FIELDS = {
+  maxProjects: true,
+  maxGroupsPerProject: true,
+  maxPeoplePerGroup: true,
+  maxDevices: true,
+  maxEncryptionsPerMonth: true,
+  maxDecryptionsPerMonth: true,
+} as const;
+
+export interface PlanLimitColumns {
+  maxProjects: number | null;
+  maxGroupsPerProject: number | null;
+  maxPeoplePerGroup: number | null;
+  maxDevices: number | null;
+  maxEncryptionsPerMonth: number | null;
+  maxDecryptionsPerMonth: number | null;
+}
+
+export const toLimits = (plan: PlanLimitColumns): PlanLimitValues => ({
+  projects: plan.maxProjects,
+  groupsPerProject: plan.maxGroupsPerProject,
+  peoplePerGroup: plan.maxPeoplePerGroup,
+  devices: plan.maxDevices,
+  encryptionsPerMonth: plan.maxEncryptionsPerMonth,
+  decryptionsPerMonth: plan.maxDecryptionsPerMonth,
+});
+
+const cache = new Map<string, { value: PaidPlan | null; until: number }>();
+
+export function clearPaidPlanCache(userId?: string): void {
+  if (userId === undefined) {
+    cache.clear();
+  } else {
+    cache.delete(userId);
+  }
+}
+
+// The tier holds while the subscription is live and its paid period (plus
+// the grace for a renewal being retried) hasn't ended. A cancelled one keeps
+// its tier to the end of what was paid, with no grace. Checking the period
+// end, not only the status, means a missed webhook can't keep a tier forever.
+export async function paidPlanFor(
+  userId: string,
+  now = new Date(),
+): Promise<PaidPlan | null> {
+  const hit = cache.get(userId);
+  if (hit && hit.until > now.getTime()) {
+    return hit.value;
+  }
+  const graceStart = new Date(now.getTime() - RENEWAL_GRACE_DAYS * DAY_MS);
+  const row = await cipseqPrisma.subscription.findFirst({
+    where: {
+      userId,
+      OR: [
+        {
+          status: { in: ['ACTIVE', 'PENDING'] },
+          cancelAtPeriodEnd: false,
+          currentPeriodEnd: { gt: graceStart },
+        },
+        {
+          status: { in: ['ACTIVE', 'PENDING', 'CANCELLED', 'COMPLETED'] },
+          currentPeriodEnd: { gt: now },
+        },
+      ],
+    },
+    orderBy: { currentPeriodEnd: 'desc' },
+    select: {
+      status: true,
+      currentPeriodEnd: true,
+      cancelAtPeriodEnd: true,
+      price: {
+        select: {
+          plan: { select: { code: true, name: true, ...PLAN_LIMIT_FIELDS } },
+        },
+      },
+    },
+  });
+  const value: PaidPlan | null = row
+    ? {
+        code: row.price.plan.code,
+        name: row.price.plan.name,
+        limits: toLimits(row.price.plan),
+        status: row.status,
+        currentPeriodEnd: row.currentPeriodEnd,
+        cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+      }
+    : null;
+  if (cache.size >= CACHE_MAX) {
+    cache.clear();
+  }
+  cache.set(userId, { value, until: now.getTime() + CACHE_MS });
+  return value;
+}

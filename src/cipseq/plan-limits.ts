@@ -1,4 +1,5 @@
 import { ForbiddenException } from '@nestjs/common';
+import { type PaidPlan, paidPlanFor } from '../billing/paid-plan.js';
 import {
   FREE_PLAN_DEFAULTS,
   type FreePlanVariable,
@@ -54,26 +55,67 @@ export function freePlanMax(limit: PlanLimit): number {
 
 export const PLAN_LIMIT_REACHED = 'PLAN_LIMIT_REACHED';
 
+// The limits a user has: a paid tier's while its subscription is live
+// (src/billing/paid-plan.ts), otherwise the free plan's. Null means unlimited.
+export interface EffectivePlan {
+  code: string;
+  name: string;
+  max: (limit: PlanLimit) => number | null;
+  paid: PaidPlan | null;
+}
+
+export const FREE_PLAN_CODE = 'free';
+export const MASTER_PLAN_CODE = 'master';
+
+const FREE_PLAN: EffectivePlan = {
+  code: FREE_PLAN_CODE,
+  name: 'Free',
+  max: freePlanMax,
+  paid: null,
+};
+
+export async function effectivePlan(
+  userId: string,
+  now = new Date(),
+): Promise<EffectivePlan> {
+  const paid = await paidPlanFor(userId, now);
+  return paid
+    ? {
+        code: paid.code,
+        name: paid.name,
+        max: (limit) => paid.limits[limit],
+        paid,
+      }
+    : FREE_PLAN;
+}
+
 export function planLimitReached(
   limit: PlanLimit,
   extra: Record<string, unknown> = {},
+  plan: EffectivePlan = FREE_PLAN,
 ): ForbiddenException {
-  const max = freePlanMax(limit);
+  const max = plan.max(limit) ?? 0;
   const [one, many] = NOUNS[limit];
+  const label = plan === FREE_PLAN ? 'free' : plan.name;
   return new ForbiddenException({
     statusCode: 403,
     error: 'Forbidden',
     code: PLAN_LIMIT_REACHED,
     limit,
     max,
-    message: `The free plan allows ${max} ${max === 1 ? one : many}`,
+    message: `The ${label} plan allows ${max} ${max === 1 ? one : many}`,
     ...extra,
   });
 }
 
-function assertBelow(limit: PlanLimit, used: number): void {
-  if (used >= freePlanMax(limit)) {
-    throw planLimitReached(limit);
+function assertBelow(
+  plan: EffectivePlan,
+  limit: PlanLimit,
+  used: number,
+): void {
+  const max = plan.max(limit);
+  if (max !== null && used >= max) {
+    throw planLimitReached(limit, {}, plan);
   }
 }
 
@@ -195,10 +237,18 @@ export async function assertProjectAllowed(
   if (isMaster(user)) {
     return;
   }
+  const plan = await effectivePlan(user.id);
+  if (plan.max('projects') === null) {
+    return;
+  }
   if (tx) {
     await lockPlan(tx, 'user', user.id);
   }
-  assertBelow('projects', await countProjects(tx ?? cipseqPrisma, user.id));
+  assertBelow(
+    plan,
+    'projects',
+    await countProjects(tx ?? cipseqPrisma, user.id),
+  );
 }
 
 // The project admin's plan, so the master's projects have no limits, even
@@ -210,10 +260,15 @@ export async function assertGroupAllowed(
   if (await isMasterUserId(project.adminUserId)) {
     return;
   }
+  const plan = await effectivePlan(project.adminUserId);
+  if (plan.max('groupsPerProject') === null) {
+    return;
+  }
   if (tx) {
     await lockPlan(tx, 'project', project.id);
   }
   assertBelow(
+    plan,
     'groupsPerProject',
     await countGroups(tx ?? cipseqPrisma, project.id),
   );
@@ -231,10 +286,15 @@ export async function assertPersonAllowed(
   if (await isMasterUserId(adminUserId)) {
     return;
   }
+  const plan = await effectivePlan(adminUserId);
+  if (plan.max('peoplePerGroup') === null) {
+    return;
+  }
   if (tx) {
     await lockPlan(tx, 'group', groupId);
   }
   assertBelow(
+    plan,
     'peoplePerGroup',
     await countPeople(tx ?? cipseqPrisma, groupId, exceptInvitationId),
   );
@@ -250,10 +310,15 @@ export async function assertDeviceAllowed(
   if (isMaster(user)) {
     return;
   }
+  const plan = await effectivePlan(user.id);
+  if (plan.max('devices') === null) {
+    return;
+  }
   if (tx) {
     await lockPlan(tx, 'user', user.id);
   }
   assertBelow(
+    plan,
     'devices',
     await countDevices(tx ?? cipseqPrisma, user.id, deviceId),
   );
@@ -278,13 +343,22 @@ export async function usageRefusal(
   operation: CryptoOperation,
   now = new Date(),
 ): Promise<ForbiddenException | null> {
+  const limit = OPERATION_LIMIT[operation];
+  const plan = await effectivePlan(userId, now);
+  const max = plan.max(limit);
+  if (max === null) {
+    return null;
+  }
   await lockPlan(tx, 'usage', userId);
   const used = await tx.envelopeDelivery.count({
     where: { userId, operation, createdAt: { gte: monthStart(now) } },
   });
-  const limit = OPERATION_LIMIT[operation];
-  return used >= freePlanMax(limit)
-    ? planLimitReached(limit, { resetsAt: nextMonthStart(now).toISOString() })
+  return used >= max
+    ? planLimitReached(
+        limit,
+        { resetsAt: nextMonthStart(now).toISOString() },
+        plan,
+      )
     : null;
 }
 
@@ -297,8 +371,18 @@ export interface MonthlyUsage extends PlanUsage {
   resetsAt: Date;
 }
 
+export interface CurrentPlan {
+  code: string;
+  name: string;
+  // The paid subscription's, null on the free plan and for the master.
+  status: PaidPlan['status'] | null;
+  currentPeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+}
+
 export interface PlanLimits {
   master: boolean;
+  plan: CurrentPlan;
   projects: PlanUsage;
   groupsPerProject: number | null;
   peoplePerGroup: number | null;
@@ -313,7 +397,8 @@ export async function planLimitsFor(
   now = new Date(),
 ): Promise<PlanLimits> {
   const master = isMaster(user);
-  const max = (limit: PlanLimit) => (master ? null : freePlanMax(limit));
+  const plan = master ? null : await effectivePlan(user.id, now);
+  const max = (limit: PlanLimit) => (plan ? plan.max(limit) : null);
   const [projects, devices, deliveries] = await Promise.all([
     countProjects(cipseqPrisma, user.id),
     countDevices(cipseqPrisma, user.id),
@@ -328,6 +413,13 @@ export async function planLimitsFor(
   const resetsAt = nextMonthStart(now);
   return {
     master,
+    plan: {
+      code: plan?.code ?? MASTER_PLAN_CODE,
+      name: plan?.name ?? 'Master',
+      status: plan?.paid?.status ?? null,
+      currentPeriodEnd: plan?.paid?.currentPeriodEnd ?? null,
+      cancelAtPeriodEnd: plan?.paid?.cancelAtPeriodEnd ?? false,
+    },
     projects: { max: max('projects'), used: projects },
     groupsPerProject: max('groupsPerProject'),
     peoplePerGroup: max('peoplePerGroup'),
