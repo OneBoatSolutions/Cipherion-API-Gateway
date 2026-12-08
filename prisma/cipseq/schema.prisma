@@ -872,6 +872,7 @@ model BillingInvoice {
   paidAt            DateTime?
   createdAt         DateTime           @default(now())
   seatChanges       SeatChange[]
+  refunds           BillingRefund[]
 
   // A hand-written partial unique index on (subscriptionId, periodStart) for
   // PERIOD rows, so a period is never invoiced twice.
@@ -906,10 +907,146 @@ model PaymentEvent {
   eventId        String
   type           String
   // The subscription it was about, when there is one.
-  subscriptionId String?
-  receivedAt     DateTime        @default(now())
+  subscriptionId    String?
+  // The payment it was about (Razorpay: pay_…), so support can find a failed
+  // payment by its id.
+  providerPaymentId String?
+  // Better Auth user id of the customer, when the event names something of
+  // theirs (payment.failed for an invoice the gateway issued).
+  userId            String?
+  receivedAt        DateTime        @default(now())
 
   @@id([provider, eventId])
   @@index([receivedAt])
+  @@index([providerPaymentId])
+  @@index([userId, receivedAt])
   @@map("paymentEvent")
+}
+
+// Why a refund was made. DUPLICATE: paid twice for one thing. PAID_AFTER_END:
+// paid for a plan that had already ended. NOT_ACTIVATED: charged, and the
+// customer gave up waiting. WRONG_AMOUNT: charged more than agreed.
+enum RefundReason {
+  DUPLICATE
+  PAID_AFTER_END
+  NOT_ACTIVATED
+  WRONG_AMOUNT
+  GOODWILL
+  OTHER
+}
+
+// GATEWAY: made through POST /admin/billing/refunds. PROVIDER_DASHBOARD: made
+// on the provider's own dashboard, and learnt from its webhook.
+enum RefundSource {
+  GATEWAY
+  PROVIDER_DASHBOARD
+}
+
+// A refund of a captured payment (src/billing/refunds.ts). Created as
+// `requested` before the provider is called, and its id is the provider's
+// `receipt`, so a lost answer is found again instead of refunding twice. Then
+// `pending`, `processed` or `failed`, from the provider. Never deleted.
+model BillingRefund {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  provider          BillingProvider
+  // Razorpay: rfnd_…
+  providerRefundId  String?         @unique
+  providerPaymentId String
+  invoiceId         String?         @db.Uuid
+  invoice           BillingInvoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  subscriptionId    String?         @db.Uuid
+  // Better Auth user id of the customer.
+  userId            String
+  amountMinor       BigInt
+  currency          String
+  status            String
+  reason            RefundReason
+  // Internal, for the master accounts. Never shown to the customer.
+  note              String?
+  source            RefundSource
+  // The master account that approved it; null when made on the provider's
+  // dashboard.
+  requestedByUserId String?
+  alertId           String?         @db.Uuid
+  createdAt         DateTime        @default(now())
+  processedAt       DateTime?
+  // When the customer and the master accounts were emailed, so it happens
+  // once, from the route or the webhook, whichever confirms it first.
+  notifiedAt        DateTime?
+
+  @@index([providerPaymentId])
+  @@index([userId, createdAt])
+  @@map("billingRefund")
+}
+
+// UNSERVED_PAYMENT: a captured payment the gateway could not give anything for
+// (paid after the plan ended, or charged on a checkout it had cancelled).
+// REFUND_FAILED: the provider could not complete a refund. DISPUTE: the
+// customer's bank opened a chargeback.
+enum BillingAlertKind {
+  UNSERVED_PAYMENT
+  REFUND_FAILED
+  DISPUTE
+}
+
+enum BillingAlertResolution {
+  REFUNDED
+  REACTIVATED
+  DISMISSED
+}
+
+// Something about money a person must look at. Raised once per kind and payment
+// (or refund, or dispute), emailed to every master account, and listed at
+// GET /admin/billing/alerts until resolved.
+model BillingAlert {
+  id                String                  @id @default(uuid(7)) @db.Uuid
+  kind              BillingAlertKind
+  // What it is about, such as paid_after_end or charged_then_cancelled.
+  detail            String
+  // Better Auth user id of the customer, when known.
+  userId            String?
+  subscriptionId    String?                 @db.Uuid
+  invoiceId         String?                 @db.Uuid
+  providerPaymentId String?
+  // The refund (rfnd_…) or dispute (disp_…) it is about, if any. With the kind,
+  // what makes the alert unique.
+  subjectId         String
+  amountMinor       BigInt?
+  currency          String?
+  resolution        BillingAlertResolution?
+  resolutionNote    String?
+  resolvedAt        DateTime?
+  resolvedByUserId  String?
+  createdAt         DateTime                @default(now())
+
+  @@unique([kind, subjectId])
+  @@index([resolvedAt, createdAt])
+  @@index([userId])
+  @@map("billingAlert")
+}
+
+// A chargeback opened by the customer's bank, as the provider reports it. The
+// gateway records it and alerts; answering it happens on the provider's
+// dashboard.
+model BillingDispute {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  provider          BillingProvider
+  // Razorpay: disp_…
+  providerDisputeId String          @unique
+  providerPaymentId String
+  userId            String?
+  invoiceId         String?         @db.Uuid
+  amountMinor       BigInt
+  currency          String
+  // The provider's status: open, under_review, won, lost, closed.
+  status            String
+  reasonCode        String?
+  respondBy         DateTime?
+  // The provider's time for the state stored here.
+  providerStateAt   DateTime
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([providerPaymentId])
+  @@map("billingDispute")
 }

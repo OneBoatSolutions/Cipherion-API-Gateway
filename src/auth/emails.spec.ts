@@ -5,7 +5,10 @@ import {
   escapeHtml,
   passwordChangedEmail,
   passwordResetCodeEmail,
+  billingAlertEmail,
   billingChangeEmail,
+  refundEmail,
+  refundNoticeEmail,
   subscriptionEmail,
   termsPublishedEmail,
   verificationCodeEmail,
@@ -175,6 +178,52 @@ describe('auth emails', () => {
     expect(email.html).toContain('&lt;b&gt;Pro&lt;/b&gt;');
     expect(email.html).not.toContain('<img src=x>');
     expect(email.text).toContain('Sat, 05 Dec 2026 10:00:00 GMT');
+  });
+
+  it('alerts the master accounts once, escaping the customer name', () => {
+    const email = billingAlertEmail(user, {
+      kind: 'DISPUTE',
+      detail: 'dispute_open',
+      customer: 'Acme <img src=x>',
+      amount: '₹297.00',
+      providerPaymentId: 'pay_1',
+      respondBy: new Date('2027-05-10T00:00:00Z'),
+    });
+    expect(email.subject).toBe('A Cipherion payment is disputed');
+    expect(email.html).not.toContain('<img src=x>');
+    expect(email.text).toContain('dispute open');
+    expect(email.text).toContain('Payment: pay_1.');
+    expect(email.text).toContain('Mon, 10 May 2027 00:00:00 GMT');
+    expect(email.text).toContain("don't refund the payment as well");
+  });
+
+  it('tells a customer their refund is on its way, and the masters who approved it', () => {
+    const refund = refundEmail(user, {
+      amount: '₹297.00',
+      providerPaymentId: 'pay_1',
+    });
+    expect(refund.subject).toBe('Cipherion has refunded your payment');
+    expect(refund.text).toContain('₹297.00 of your payment pay_1');
+    expect(refund.text).toContain('5–7 working days');
+
+    const notice = refundNoticeEmail(user, {
+      customer: 'Acme',
+      amount: '₹297.00',
+      providerPaymentId: 'pay_1',
+      reason: 'paid after end',
+      approvedBy: { name: 'Grace <b>', keyName: 'Dashboard' },
+    });
+    expect(notice.html).toContain('Grace &lt;b&gt;');
+    expect(notice.text).toContain('(paid after end)');
+    expect(
+      refundNoticeEmail(user, {
+        customer: 'Acme',
+        amount: '₹297.00',
+        providerPaymentId: 'pay_1',
+        reason: null,
+        approvedBy: null,
+      }).text,
+    ).toContain("made on Razorpay's dashboard");
   });
 
   describe('subscription emails', () => {

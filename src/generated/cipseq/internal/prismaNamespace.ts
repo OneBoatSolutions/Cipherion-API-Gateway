@@ -426,7 +426,10 @@ export const ModelName = {
   Subscription: 'Subscription',
   BillingInvoice: 'BillingInvoice',
   SeatChange: 'SeatChange',
-  PaymentEvent: 'PaymentEvent'
+  PaymentEvent: 'PaymentEvent',
+  BillingRefund: 'BillingRefund',
+  BillingAlert: 'BillingAlert',
+  BillingDispute: 'BillingDispute'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -442,7 +445,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "project" | "projectKeys" | "projectKeyVersion" | "group" | "groupKeys" | "groupKeyVersion" | "groupMember" | "groupInvitation" | "device" | "deviceCertificate" | "deviceCertificateAttempt" | "deviceCertificateNotice" | "groupDevice" | "deviceEnvelope" | "envelopeJob" | "auditEvent" | "envelopeDelivery" | "accessRefusal" | "accessRefusalNotice" | "deviceFormerGroup" | "masterMetricsSnapshot" | "adminApiKey" | "apiRequestStat" | "billingPlan" | "billingPrice" | "billingCustomer" | "subscription" | "billingInvoice" | "seatChange" | "paymentEvent"
+    modelProps: "project" | "projectKeys" | "projectKeyVersion" | "group" | "groupKeys" | "groupKeyVersion" | "groupMember" | "groupInvitation" | "device" | "deviceCertificate" | "deviceCertificateAttempt" | "deviceCertificateNotice" | "groupDevice" | "deviceEnvelope" | "envelopeJob" | "auditEvent" | "envelopeDelivery" | "accessRefusal" | "accessRefusalNotice" | "deviceFormerGroup" | "masterMetricsSnapshot" | "adminApiKey" | "apiRequestStat" | "billingPlan" | "billingPrice" | "billingCustomer" | "subscription" | "billingInvoice" | "seatChange" | "paymentEvent" | "billingRefund" | "billingAlert" | "billingDispute"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2666,6 +2669,228 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    BillingRefund: {
+      payload: Prisma.$BillingRefundPayload<ExtArgs>
+      fields: Prisma.BillingRefundFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BillingRefundFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingRefundPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BillingRefundFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingRefundPayload>
+        }
+        findFirst: {
+          args: Prisma.BillingRefundFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingRefundPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BillingRefundFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingRefundPayload>
+        }
+        findMany: {
+          args: Prisma.BillingRefundFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingRefundPayload>[]
+        }
+        create: {
+          args: Prisma.BillingRefundCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingRefundPayload>
+        }
+        createMany: {
+          args: Prisma.BillingRefundCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BillingRefundCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingRefundPayload>[]
+        }
+        delete: {
+          args: Prisma.BillingRefundDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingRefundPayload>
+        }
+        update: {
+          args: Prisma.BillingRefundUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingRefundPayload>
+        }
+        deleteMany: {
+          args: Prisma.BillingRefundDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BillingRefundUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BillingRefundUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingRefundPayload>[]
+        }
+        upsert: {
+          args: Prisma.BillingRefundUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingRefundPayload>
+        }
+        aggregate: {
+          args: Prisma.BillingRefundAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBillingRefund>
+        }
+        groupBy: {
+          args: Prisma.BillingRefundGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BillingRefundGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BillingRefundCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BillingRefundCountAggregateOutputType> | number
+        }
+      }
+    }
+    BillingAlert: {
+      payload: Prisma.$BillingAlertPayload<ExtArgs>
+      fields: Prisma.BillingAlertFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BillingAlertFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingAlertPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BillingAlertFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingAlertPayload>
+        }
+        findFirst: {
+          args: Prisma.BillingAlertFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingAlertPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BillingAlertFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingAlertPayload>
+        }
+        findMany: {
+          args: Prisma.BillingAlertFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingAlertPayload>[]
+        }
+        create: {
+          args: Prisma.BillingAlertCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingAlertPayload>
+        }
+        createMany: {
+          args: Prisma.BillingAlertCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BillingAlertCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingAlertPayload>[]
+        }
+        delete: {
+          args: Prisma.BillingAlertDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingAlertPayload>
+        }
+        update: {
+          args: Prisma.BillingAlertUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingAlertPayload>
+        }
+        deleteMany: {
+          args: Prisma.BillingAlertDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BillingAlertUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BillingAlertUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingAlertPayload>[]
+        }
+        upsert: {
+          args: Prisma.BillingAlertUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingAlertPayload>
+        }
+        aggregate: {
+          args: Prisma.BillingAlertAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBillingAlert>
+        }
+        groupBy: {
+          args: Prisma.BillingAlertGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BillingAlertGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BillingAlertCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BillingAlertCountAggregateOutputType> | number
+        }
+      }
+    }
+    BillingDispute: {
+      payload: Prisma.$BillingDisputePayload<ExtArgs>
+      fields: Prisma.BillingDisputeFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.BillingDisputeFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingDisputePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.BillingDisputeFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingDisputePayload>
+        }
+        findFirst: {
+          args: Prisma.BillingDisputeFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingDisputePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.BillingDisputeFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingDisputePayload>
+        }
+        findMany: {
+          args: Prisma.BillingDisputeFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingDisputePayload>[]
+        }
+        create: {
+          args: Prisma.BillingDisputeCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingDisputePayload>
+        }
+        createMany: {
+          args: Prisma.BillingDisputeCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.BillingDisputeCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingDisputePayload>[]
+        }
+        delete: {
+          args: Prisma.BillingDisputeDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingDisputePayload>
+        }
+        update: {
+          args: Prisma.BillingDisputeUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingDisputePayload>
+        }
+        deleteMany: {
+          args: Prisma.BillingDisputeDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.BillingDisputeUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.BillingDisputeUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingDisputePayload>[]
+        }
+        upsert: {
+          args: Prisma.BillingDisputeUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$BillingDisputePayload>
+        }
+        aggregate: {
+          args: Prisma.BillingDisputeAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateBillingDispute>
+        }
+        groupBy: {
+          args: Prisma.BillingDisputeGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BillingDisputeGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.BillingDisputeCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.BillingDisputeCountAggregateOutputType> | number
+        }
+      }
+    }
   }
 } & {
   other: {
@@ -3157,10 +3382,77 @@ export const PaymentEventScalarFieldEnum = {
   eventId: 'eventId',
   type: 'type',
   subscriptionId: 'subscriptionId',
+  providerPaymentId: 'providerPaymentId',
+  userId: 'userId',
   receivedAt: 'receivedAt'
 } as const
 
 export type PaymentEventScalarFieldEnum = (typeof PaymentEventScalarFieldEnum)[keyof typeof PaymentEventScalarFieldEnum]
+
+
+export const BillingRefundScalarFieldEnum = {
+  id: 'id',
+  provider: 'provider',
+  providerRefundId: 'providerRefundId',
+  providerPaymentId: 'providerPaymentId',
+  invoiceId: 'invoiceId',
+  subscriptionId: 'subscriptionId',
+  userId: 'userId',
+  amountMinor: 'amountMinor',
+  currency: 'currency',
+  status: 'status',
+  reason: 'reason',
+  note: 'note',
+  source: 'source',
+  requestedByUserId: 'requestedByUserId',
+  alertId: 'alertId',
+  createdAt: 'createdAt',
+  processedAt: 'processedAt',
+  notifiedAt: 'notifiedAt'
+} as const
+
+export type BillingRefundScalarFieldEnum = (typeof BillingRefundScalarFieldEnum)[keyof typeof BillingRefundScalarFieldEnum]
+
+
+export const BillingAlertScalarFieldEnum = {
+  id: 'id',
+  kind: 'kind',
+  detail: 'detail',
+  userId: 'userId',
+  subscriptionId: 'subscriptionId',
+  invoiceId: 'invoiceId',
+  providerPaymentId: 'providerPaymentId',
+  subjectId: 'subjectId',
+  amountMinor: 'amountMinor',
+  currency: 'currency',
+  resolution: 'resolution',
+  resolutionNote: 'resolutionNote',
+  resolvedAt: 'resolvedAt',
+  resolvedByUserId: 'resolvedByUserId',
+  createdAt: 'createdAt'
+} as const
+
+export type BillingAlertScalarFieldEnum = (typeof BillingAlertScalarFieldEnum)[keyof typeof BillingAlertScalarFieldEnum]
+
+
+export const BillingDisputeScalarFieldEnum = {
+  id: 'id',
+  provider: 'provider',
+  providerDisputeId: 'providerDisputeId',
+  providerPaymentId: 'providerPaymentId',
+  userId: 'userId',
+  invoiceId: 'invoiceId',
+  amountMinor: 'amountMinor',
+  currency: 'currency',
+  status: 'status',
+  reasonCode: 'reasonCode',
+  respondBy: 'respondBy',
+  providerStateAt: 'providerStateAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type BillingDisputeScalarFieldEnum = (typeof BillingDisputeScalarFieldEnum)[keyof typeof BillingDisputeScalarFieldEnum]
 
 
 export const SortOrder = {
@@ -3603,6 +3895,62 @@ export type ListEnumSeatChangeEffectFieldRefInput<$PrismaModel> = FieldRefInputT
 
 
 /**
+ * Reference to a field of type 'RefundReason'
+ */
+export type EnumRefundReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RefundReason'>
+    
+
+
+/**
+ * Reference to a field of type 'RefundReason[]'
+ */
+export type ListEnumRefundReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RefundReason[]'>
+    
+
+
+/**
+ * Reference to a field of type 'RefundSource'
+ */
+export type EnumRefundSourceFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RefundSource'>
+    
+
+
+/**
+ * Reference to a field of type 'RefundSource[]'
+ */
+export type ListEnumRefundSourceFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RefundSource[]'>
+    
+
+
+/**
+ * Reference to a field of type 'BillingAlertKind'
+ */
+export type EnumBillingAlertKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BillingAlertKind'>
+    
+
+
+/**
+ * Reference to a field of type 'BillingAlertKind[]'
+ */
+export type ListEnumBillingAlertKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BillingAlertKind[]'>
+    
+
+
+/**
+ * Reference to a field of type 'BillingAlertResolution'
+ */
+export type EnumBillingAlertResolutionFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BillingAlertResolution'>
+    
+
+
+/**
+ * Reference to a field of type 'BillingAlertResolution[]'
+ */
+export type ListEnumBillingAlertResolutionFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BillingAlertResolution[]'>
+    
+
+
+/**
  * Reference to a field of type 'Float'
  */
 export type FloatFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Float'>
@@ -3796,6 +4144,9 @@ export type GlobalOmitConfig = {
   billingInvoice?: Prisma.BillingInvoiceOmit
   seatChange?: Prisma.SeatChangeOmit
   paymentEvent?: Prisma.PaymentEventOmit
+  billingRefund?: Prisma.BillingRefundOmit
+  billingAlert?: Prisma.BillingAlertOmit
+  billingDispute?: Prisma.BillingDisputeOmit
 }
 
 /* Types for Logging */

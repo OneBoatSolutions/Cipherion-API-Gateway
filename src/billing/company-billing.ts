@@ -9,17 +9,19 @@ import type {
 } from '../generated/cipseq/enums.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 import { mailer } from '../lib/mailer.js';
-import { prisma } from '../lib/prisma.js';
 import { findMasterAccounts } from '../master/admin-keys.js';
 import {
   afterChange,
   type Client,
   conflict,
+  customerName,
+  formatInr,
   isUniqueViolation,
   LIVE,
   type StateChange,
   SUBSCRIPTION_EXISTS,
 } from './billing-common.js';
+import { type AlertInput, notifyAlert, raiseAlert } from './alerts.js';
 import type { InvoiceLine, ProviderInvoice } from './billing-provider.js';
 import { clearPaidPlanCache, RENEWAL_GRACE_DAYS } from './paid-plan.js';
 import { billingProvider, razorpayConfig } from './razorpay.js';
@@ -47,6 +49,8 @@ const FIRST_INVOICE_DAYS = 7;
 const OVERDUE_PAYABLE_DAYS = 30;
 // Razorpay's smallest amount: ₹1.
 const MIN_INVOICE_MINOR = 100n;
+// An invoice paid after the gateway had cancelled it or let it expire.
+export const PAID_LATE = 'paid_late';
 const RUN_EVERY_MS = HOUR_MS;
 
 const PERIOD_WORD: Record<BillingPeriod, string> = {
@@ -66,11 +70,6 @@ const plusDays = (date: Date, days: number) =>
 // When Razorpay stops accepting payment of an invoice due at `dueAt`.
 const payableUntil = (dueAt: Date, terms: number) =>
   terms > 0 ? plusDays(dueAt, OVERDUE_PAYABLE_DAYS) : dueAt;
-
-const formatInr = (amountMinor: bigint | number) =>
-  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(
-    Number(amountMinor) / 100,
-  );
 
 const lockSubscription = (
   tx: Pick<typeof cipseqPrisma, '$executeRaw'>,
@@ -94,6 +93,8 @@ export interface InvoiceView {
   invoiceUrl: string | null;
   providerOrderId: string | null;
   paidAt: Date | null;
+  // Refunded so far, or on its way back (refunds that haven't failed).
+  refundedMinor: number;
 }
 
 export const INVOICE_VIEW_FIELDS = {
@@ -111,9 +112,17 @@ export const INVOICE_VIEW_FIELDS = {
   invoiceUrl: true,
   providerOrderId: true,
   paidAt: true,
+  refunds: {
+    where: { status: { not: 'failed' } },
+    select: { amountMinor: true },
+  },
 } as const;
 
-export const toInvoiceView = (row: {
+export const toInvoiceView = ({
+  refunds = [],
+  ...row
+}: {
+  refunds?: { amountMinor: bigint }[];
   id: string;
   subscriptionId: string;
   kind: BillingInvoiceKind;
@@ -132,6 +141,9 @@ export const toInvoiceView = (row: {
   ...row,
   amountMinor: Number(row.amountMinor),
   taxMinor: row.taxMinor === null ? null : Number(row.taxMinor),
+  refundedMinor: Number(
+    refunds.reduce((sum, { amountMinor }) => sum + amountMinor, 0n),
+  ),
 });
 
 interface PriceForInvoice {
@@ -306,27 +318,77 @@ export async function firstInvoiceOf(
   return row ? toInvoiceView(row) : null;
 }
 
+export type InvoiceSource =
+  'webhook' | 'checkout' | 'reconcile' | 'renewal' | 'user' | 'admin';
+
+// The provider's word on an invoice before the gateway gives up on it. Paid,
+// expired, or cancelled by someone else: applied, and its status returned.
+// Still open and `cancel` set: cancelled at the provider, and 'cancelled'
+// returned for the caller to record. A cancel refused because it was paid that
+// moment is fetched again and applied. Throws while the provider can't
+// answer, so nothing is ended on a guess.
+export async function settleInvoice(
+  providerInvoiceId: string,
+  { cancel, source }: { cancel: boolean; source: InvoiceSource },
+): Promise<string> {
+  const provider = billingProvider();
+  let invoice = await provider.fetchInvoice(providerInvoiceId);
+  if (invoice.status === 'issued' && cancel) {
+    try {
+      await provider.cancelInvoice(providerInvoiceId);
+      return 'cancelled';
+    } catch (error) {
+      invoice = await provider.fetchInvoice(providerInvoiceId);
+      if (invoice.status === 'issued') {
+        throw error;
+      }
+    }
+  }
+  if (invoice.status !== 'issued') {
+    const outcome = await cipseqPrisma.$transaction((tx) =>
+      applyInvoiceState(tx, invoice, source),
+    );
+    afterInvoiceOutcome(outcome);
+  }
+  return invoice.status;
+}
+
 // A subscription whose first invoice was never paid, replaced by another
-// choice: its invoices are cancelled at the provider, then it ends.
+// choice or abandoned: its invoices are settled with the provider, then it
+// ends. 'paid' when Razorpay says one was paid after all: the plan has just
+// been started instead, and nothing ends.
 export async function endUnpaidSubscription(
   subscriptionId: string,
   actorUserId: string,
   now = new Date(),
-): Promise<void> {
-  const provider = billingProvider();
+  source: InvoiceSource = 'user',
+): Promise<'ended' | 'paid'> {
   const open = await cipseqPrisma.billingInvoice.findMany({
     where: { subscriptionId, status: 'issued' },
     select: { id: true, providerInvoiceId: true },
   });
+  const cancelled: string[] = [];
+  let paid = false;
   for (const invoice of open) {
-    await provider.cancelInvoice(invoice.providerInvoiceId);
+    const status = await settleInvoice(invoice.providerInvoiceId, {
+      cancel: true,
+      source,
+    });
+    if (status === 'cancelled') {
+      cancelled.push(invoice.id);
+    } else if (status === 'paid') {
+      paid = true;
+    }
   }
   await cipseqPrisma.$transaction(async (tx) => {
     await lockSubscription(tx, subscriptionId);
     await tx.billingInvoice.updateMany({
-      where: { id: { in: open.map(({ id }) => id) }, status: 'issued' },
+      where: { id: { in: cancelled }, status: 'issued' },
       data: { status: 'cancelled' },
     });
+    if (paid) {
+      return;
+    }
     const { count } = await tx.subscription.updateMany({
       where: { id: subscriptionId, status: 'CREATED' },
       data: { status: 'EXPIRED', endedAt: now },
@@ -336,11 +398,17 @@ export async function endUnpaidSubscription(
         actorUserId,
         'subscription.status_changed',
         null,
-        { subscriptionId, from: 'CREATED', to: 'EXPIRED', source: 'user' },
+        { subscriptionId, from: 'CREATED', to: 'EXPIRED', source },
         tx,
       );
     }
   });
+  if (paid) {
+    logger.log(
+      `Subscription ${subscriptionId} was paid before it could be ended`,
+    );
+  }
+  return paid ? 'paid' : 'ended';
 }
 
 export interface InvoiceOutcome {
@@ -349,6 +417,8 @@ export interface InvoiceOutcome {
   // Seats went up: a renewal invoice issued for fewer is cancelled and issued
   // again.
   refreshRenewalOf: string | null;
+  // A payment the gateway couldn't serve, for the master accounts.
+  alert: AlertInput | null;
 }
 
 const SUBSCRIPTION_FOR_INVOICE = {
@@ -368,7 +438,7 @@ const SUBSCRIPTION_FOR_INVOICE = {
 export async function applyInvoiceState(
   tx: Client,
   invoice: ProviderInvoice,
-  source: 'webhook' | 'checkout',
+  source: InvoiceSource,
   now = new Date(),
 ): Promise<InvoiceOutcome | null> {
   const found = await tx.billingInvoice.findUnique({
@@ -400,6 +470,7 @@ export async function applyInvoiceState(
     userId: sub.userId,
     change: null,
     refreshRenewalOf: null,
+    alert: null,
   };
   const change = (to: SubscriptionStatus, periodEnd: Date | null) =>
     sub.status === to
@@ -431,13 +502,16 @@ export async function applyInvoiceState(
   };
 
   if (invoice.status === 'paid') {
-    if (row.status === 'paid') {
+    if (row.status === 'paid' || row.status === PAID_LATE) {
       return null;
     }
+    // Paid although the gateway had already given up on it (a cancel that
+    // raced the payment). Not 'paid': another invoice may hold its period.
+    const abandoned = row.status !== 'issued';
     await tx.billingInvoice.update({
       where: { id: row.id },
       data: {
-        status: 'paid',
+        status: abandoned ? PAID_LATE : 'paid',
         paidAt: invoice.paidAt ?? now,
         providerPaymentId: invoice.providerPaymentId,
         amountMinor: invoice.amountMinor,
@@ -456,15 +530,24 @@ export async function applyInvoiceState(
         seats: row.seats,
         amountMinor: String(invoice.amountMinor),
         source,
+        ...(abandoned ? { late: true } : {}),
       },
       tx,
     );
-    if (!LIVE.includes(sub.status)) {
-      // Paid after the subscription ended: nothing is switched back on by
-      // itself. Refund it, or set the company up again, by hand.
-      logger.warn(
-        `Invoice ${row.id} was paid after subscription ${sub.id} ended`,
-      );
+    if (abandoned || !LIVE.includes(sub.status)) {
+      // Nothing is switched back on by itself: a master account refunds it,
+      // or sets the company up again, by hand.
+      outcome.alert = await raiseAlert(tx, {
+        kind: 'UNSERVED_PAYMENT',
+        detail: abandoned ? 'paid_after_cancel' : 'paid_after_end',
+        subjectId: invoice.providerPaymentId ?? invoice.providerInvoiceId,
+        userId: sub.userId,
+        subscriptionId: sub.id,
+        invoiceId: row.id,
+        providerPaymentId: invoice.providerPaymentId,
+        amountMinor: invoice.amountMinor,
+        currency: invoice.currency,
+      });
       return outcome;
     }
     if (row.kind === 'PERIOD') {
@@ -557,6 +640,7 @@ export function afterInvoiceOutcome(outcome: InvoiceOutcome | null): void {
   }
   clearPaidPlanCache(outcome.userId);
   afterChange(outcome.change);
+  notifyAlert(outcome.alert);
   if (outcome.refreshRenewalOf) {
     void cancelStaleRenewal(outcome.refreshRenewalOf);
   }
@@ -592,7 +676,14 @@ export async function cancelStaleRenewal(
       select: { id: true, providerInvoiceId: true },
     });
     for (const invoice of stale) {
-      await billingProvider().cancelInvoice(invoice.providerInvoiceId);
+      // Paid meanwhile (for the old count): applied, and kept.
+      const status = await settleInvoice(invoice.providerInvoiceId, {
+        cancel: true,
+        source: 'renewal',
+      });
+      if (status !== 'cancelled') {
+        continue;
+      }
       await cipseqPrisma.$transaction(async (tx) => {
         const { count } = await tx.billingInvoice.updateMany({
           where: { id: invoice.id, status: 'issued' },
@@ -1096,9 +1187,16 @@ async function endOfPeriod(
     result = 'expired';
   }
   if (to === 'EXPIRED' && next?.status === 'issued') {
-    await billingProvider()
-      .cancelInvoice(next.providerInvoiceId)
-      .catch(() => undefined);
+    // Asked first: an invoice paid with its webhook lost starts the period
+    // instead. Throws while Razorpay can't answer, and the next run tries
+    // again, so a paid invoice is never marked cancelled.
+    const status = await settleInvoice(next.providerInvoiceId, {
+      cancel: true,
+      source: 'renewal',
+    });
+    if (status === 'paid') {
+      return 'rolled';
+    }
   }
   const change = await cipseqPrisma.$transaction(async (tx) => {
     await lockSubscription(tx, sub.id);
@@ -1172,7 +1270,8 @@ async function endOfPeriod(
 }
 
 // A first invoice never paid: Razorpay's invoice.expired normally ends the
-// subscription; this catches a lost webhook a day later.
+// subscription; this catches a lost webhook a day later. One paid with its
+// webhook lost is applied instead (endUnpaidSubscription asks first).
 async function expireAbandoned(now: Date): Promise<number> {
   const abandoned = await cipseqPrisma.subscription.findMany({
     where: {
@@ -1185,8 +1284,12 @@ async function expireAbandoned(now: Date): Promise<number> {
   let ended = 0;
   for (const sub of abandoned) {
     try {
-      await endUnpaidSubscription(sub.id, sub.userId, now);
-      ended++;
+      if (
+        (await endUnpaidSubscription(sub.id, sub.userId, now, 'renewal')) ===
+        'ended'
+      ) {
+        ended++;
+      }
     } catch (error) {
       logger.error(
         `Could not end unpaid subscription ${sub.id}: ${error instanceof Error ? error.name : 'unknown error'}`,
@@ -1235,17 +1338,6 @@ async function remindOverdue(now: Date): Promise<number> {
     }
   }
   return overdue.length;
-}
-
-async function customerName(userId: string): Promise<string> {
-  const [user, profile] = await Promise.all([
-    prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
-    prisma.accountProfile.findUnique({
-      where: { userId },
-      select: { companyName: true },
-    }),
-  ]);
-  return profile?.companyName ?? user?.name ?? 'A customer';
 }
 
 // Started from main.ts: a minute after startup, then every hour. A run never

@@ -8,6 +8,7 @@ import {
   Param,
   Patch,
   Post,
+  Query,
   Req,
 } from '@nestjs/common';
 import {
@@ -15,6 +16,7 @@ import {
   ApiBadRequestResponse,
   ApiConflictResponse,
   ApiCreatedResponse,
+  ApiForbiddenResponse,
   ApiNotFoundResponse,
   ApiOkResponse,
   ApiOperation,
@@ -41,13 +43,35 @@ import {
   listCompanySubscriptions,
   updateCompanySubscription,
 } from '../billing/company-admin.js';
+import { listAlerts, resolveAlert } from '../billing/alerts.js';
 import {
   createPlan,
   createPrice,
   deactivatePrice,
+  keyOwner,
   listPlansForAdmin,
   updatePlan,
 } from '../billing/plans.js';
+import { createRefund, listRefunds } from '../billing/refunds.js';
+import {
+  customerBilling,
+  lookupPayment,
+  resyncCustomer,
+} from '../billing/support.js';
+import {
+  AlertListQuery,
+  AlertParams,
+  AlertResponse,
+  CreateRefundDto,
+  CustomerBillingResponse,
+  CustomerQuery,
+  PaymentLookupResponse,
+  PaymentParams,
+  RefundResponse,
+  ResolveAlertDto,
+  ResyncResponse,
+  UserParams,
+} from '../billing/support.dto.js';
 import { ADMIN_KEY_AUTH } from './admin-key-scheme.js';
 import { AdminKeyOnly } from './admin-key.guard.js';
 
@@ -246,5 +270,148 @@ export class AdminBillingController {
     @Body() dto: UpdateCompanySubscriptionDto,
   ): Promise<CompanySubscriptionResponse> {
     return updateCompanySubscription(request.adminKeyId!, subscriptionId, dto);
+  }
+
+  @ApiOperation({
+    summary: "One customer's billing: subscriptions, invoices, refunds, alerts",
+    description: [
+      ADMIN_KEY_AUTH,
+      '',
+      'Look up by `email` or `userId`. For support: what was charged, what was applied, and what Razorpay told the gateway (`paymentEvents`, including failed payments).',
+    ].join('\n'),
+  })
+  @ApiOkResponse({ type: CustomerBillingResponse })
+  @ApiBadRequestResponse({ description: 'Neither `email` nor `userId`' })
+  @Header('Cache-Control', 'no-store')
+  @Get('customers')
+  customer(@Query() query: CustomerQuery): Promise<CustomerBillingResponse> {
+    return customerBilling(query);
+  }
+
+  @ApiOperation({
+    summary: "Re-sync one customer's billing from Razorpay",
+    description: [
+      ADMIN_KEY_AUTH,
+      '',
+      "Asks Razorpay about the customer's open invoices and autopay subscriptions (with their charges), and applies what a lost webhook should have said, exactly as the webhook would. Never cancels or refunds anything. The hourly job does the same for everyone.",
+    ].join('\n'),
+  })
+  @ApiParam({ name: 'userId' })
+  @ApiOkResponse({ type: ResyncResponse })
+  @ApiServiceUnavailableResponse({
+    description: '`code: BILLING_UNAVAILABLE`: Razorpay is not configured',
+  })
+  @HttpCode(200)
+  @Post('customers/:userId/resync')
+  resync(@Param() { userId }: UserParams): Promise<ResyncResponse> {
+    return resyncCustomer(userId);
+  }
+
+  @ApiOperation({
+    summary: 'Look up a Razorpay payment: was the customer charged?',
+    description: [
+      ADMIN_KEY_AUTH,
+      '',
+      "Reads the payment from Razorpay now (never card, UPI or contact details), with the invoice it paid, its refunds, disputes and alerts, and a `summary` of what to tell the customer. A failed or uncaptured payment is returned by the bank or Razorpay by itself; a captured one that wasn't served needs a refund.",
+    ].join('\n'),
+  })
+  @ApiParam({ name: 'paymentId', example: 'pay_29QQoUBi66xm2f' })
+  @ApiOkResponse({ type: PaymentLookupResponse })
+  @ApiBadGatewayResponse({
+    description:
+      '`code: BILLING_PROVIDER_ERROR`: Razorpay refused it (such as no payment with that id)',
+  })
+  @Header('Cache-Control', 'no-store')
+  @Get('payments/:paymentId')
+  payment(
+    @Param() { paymentId }: PaymentParams,
+  ): Promise<PaymentLookupResponse> {
+    return lookupPayment(paymentId);
+  }
+
+  @ApiOperation({
+    summary: 'List billing alerts',
+    description: [
+      ADMIN_KEY_AUTH,
+      '',
+      "Money a person must look at: `UNSERVED_PAYMENT` (paid for nothing: refund it), `REFUND_FAILED`, and `DISPUTE` (answer it on Razorpay's dashboard, and don't refund as well). Each is emailed to every master account once. Newest first, up to 200.",
+    ].join('\n'),
+  })
+  @ApiOkResponse({ type: [AlertResponse] })
+  @Header('Cache-Control', 'no-store')
+  @Get('alerts')
+  alerts(@Query() { status }: AlertListQuery): Promise<AlertResponse[]> {
+    return listAlerts(status ?? 'open');
+  }
+
+  @ApiOperation({
+    summary: 'Resolve a billing alert without a refund',
+    description: [
+      ADMIN_KEY_AUTH,
+      '',
+      'For an alert handled another way. A refund with `alertId` resolves it as `REFUNDED` by itself. Answers `200` with the alert, also when it was already resolved.',
+    ].join('\n'),
+  })
+  @ApiParam({ name: 'alertId', format: 'uuid' })
+  @ApiOkResponse({ type: AlertResponse })
+  @HttpCode(200)
+  @Post('alerts/:alertId/resolve')
+  async resolve(
+    @Req() request: FastifyRequest,
+    @Param() { alertId }: AlertParams,
+    @Body() { resolution, note }: ResolveAlertDto,
+  ): Promise<AlertResponse> {
+    const key = await keyOwner(request.adminKeyId!);
+    return resolveAlert(alertId, resolution, note ?? null, key.createdByUserId);
+  }
+
+  @ApiOperation({
+    summary: 'Refund a payment',
+    description: [
+      ADMIN_KEY_AUTH,
+      '',
+      "Needs a master account's email and password in the body as well as the admin API key, so a key alone can't refund. Returns the money to the card, UPI or bank account that paid (5–7 working days); it can't be sent anywhere else. Refused for a payment that was never captured (the bank or Razorpay returns it by itself) or is disputed. Up to what hasn't been refunded yet. A refund never changes a plan.",
+      '',
+      "If Razorpay doesn't answer, it answers `503 REFUND_UNCONFIRMED` with the `refundId`: don't refund again; its webhook settles it. The customer and every master account are emailed once it is confirmed.",
+      RECORDED,
+    ].join('\n'),
+  })
+  @ApiCreatedResponse({ type: RefundResponse })
+  @ApiBadRequestResponse({ description: 'A field is missing or invalid' })
+  @ApiForbiddenResponse({
+    description:
+      'Wrong password, or the approver is not a master account (the same answer)',
+  })
+  @ApiConflictResponse({
+    description:
+      '`code: PAYMENT_NOT_CAPTURED`, `PAYMENT_DISPUTED` or `REFUND_EXCEEDS_PAYMENT` (with `remainingMinor`)',
+  })
+  @ApiTooManyRequestsResponse({
+    description: 'Too many wrong passwords for that master account',
+  })
+  @ApiBadGatewayResponse({
+    description: '`code: BILLING_PROVIDER_ERROR`: Razorpay refused it',
+  })
+  @ApiServiceUnavailableResponse({
+    description:
+      '`code: REFUND_UNCONFIRMED`: no answer from Razorpay, or `BILLING_UNAVAILABLE`',
+  })
+  @Post('refunds')
+  refund(
+    @Req() request: FastifyRequest,
+    @Body() dto: CreateRefundDto,
+  ): Promise<RefundResponse> {
+    return createRefund(request.adminKeyId!, dto);
+  }
+
+  @ApiOperation({
+    summary: 'List refunds',
+    description: `${ADMIN_KEY_AUTH}\n\nThrough the gateway and on Razorpay's dashboard. Newest first, up to 200.`,
+  })
+  @ApiOkResponse({ type: [RefundResponse] })
+  @Header('Cache-Control', 'no-store')
+  @Get('refunds')
+  refunds(): Promise<RefundResponse[]> {
+    return listRefunds();
   }
 }

@@ -89,6 +89,18 @@ vi.mock('./paid-plan.js', () => ({
   clearPaidPlanCache: mocks.clearPaidPlanCache,
 }));
 vi.mock('./company-billing.js', () => company);
+const alerts = vi.hoisted(() => ({
+  raiseAlert: vi.fn(),
+  notifyAlert: vi.fn(),
+}));
+vi.mock('./alerts.js', () => alerts);
+const refunds = vi.hoisted(() => ({
+  applyRefundEvent: vi.fn(),
+  applyDisputeEvent: vi.fn(),
+  invoiceForPayment: vi.fn(),
+  notifyRefund: vi.fn(),
+}));
+vi.mock('./refunds.js', () => refunds);
 vi.mock('./seats.js', () => ({ countSeatsUsed: vi.fn() }));
 vi.mock('./razorpay.js', () => ({
   billingProvider: () => provider,
@@ -197,6 +209,8 @@ describe('subscriptions', () => {
           eventId: 'evt_1',
           type: 'subscription.activated',
           subscriptionId: 'sub_1',
+          providerPaymentId: null,
+          userId: null,
         },
       });
       expect(db.$executeRaw.mock.calls[0]).toContain(
@@ -401,6 +415,96 @@ describe('subscriptions', () => {
       await handleWebhook(Buffer.from('{}'), {});
       await settle();
       expect(mocks.send).not.toHaveBeenCalled();
+      expect(alerts.raiseAlert).not.toHaveBeenCalled();
+    });
+
+    it('raises an alert when a checkout ends after Razorpay charged it', async () => {
+      const raised = { kind: 'UNSERVED_PAYMENT' };
+      alerts.raiseAlert.mockResolvedValue(raised);
+      provider.parseWebhook.mockReturnValue({
+        ...event,
+        subscription: { ...active, status: 'CANCELLED', paidCount: 1 },
+      });
+      db.subscription.findUnique.mockResolvedValue({
+        ...STORED,
+        price: {
+          amountMinor: 99_900n,
+          currency: 'INR',
+          plan: { code: 'pro', name: 'Pro' },
+        },
+      });
+
+      await handleWebhook(Buffer.from('{}'), {});
+
+      expect(alerts.raiseAlert).toHaveBeenCalledWith(db, {
+        kind: 'UNSERVED_PAYMENT',
+        detail: 'charged_then_cancelled',
+        subjectId: 'sub_1',
+        userId: user.id,
+        subscriptionId: STORED.id,
+        amountMinor: 99_900n,
+        currency: 'INR',
+      });
+      expect(alerts.notifyAlert).toHaveBeenCalledWith(raised);
+    });
+
+    it('records a refund event and emails about it after the commit', async () => {
+      const refund = {
+        providerRefundId: 'rfnd_1',
+        providerPaymentId: 'pay_1',
+        amountMinor: 29_700n,
+        currency: 'INR',
+        status: 'processed',
+        receipt: 'refund-1',
+        createdAt: null,
+      };
+      provider.parseWebhook.mockReturnValue({
+        eventId: 'evt_9',
+        type: 'refund.processed',
+        createdAt: new Date(),
+        refund,
+      });
+      refunds.applyRefundEvent.mockResolvedValue({
+        notify: 'refund-1',
+        alert: null,
+      });
+
+      await handleWebhook(Buffer.from('{}'), {});
+
+      expect(db.paymentEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          type: 'refund.processed',
+          providerPaymentId: 'pay_1',
+        }),
+      });
+      expect(refunds.applyRefundEvent).toHaveBeenCalledWith(db, refund);
+      expect(refunds.notifyRefund).toHaveBeenCalledWith('refund-1');
+      expect(db.subscription.update).not.toHaveBeenCalled();
+    });
+
+    it('records a failed payment against the customer whose invoice it was', async () => {
+      provider.parseWebhook.mockReturnValue({
+        eventId: 'evt_8',
+        type: 'payment.failed',
+        createdAt: new Date(),
+        payment: {
+          providerPaymentId: 'pay_2',
+          providerOrderId: 'order_1',
+          providerInvoiceId: null,
+        },
+      });
+      refunds.invoiceForPayment.mockResolvedValue({ userId: user.id });
+
+      await handleWebhook(Buffer.from('{}'), {});
+
+      expect(db.paymentEvent.create).toHaveBeenCalledWith({
+        data: expect.objectContaining({
+          type: 'payment.failed',
+          providerPaymentId: 'pay_2',
+          userId: user.id,
+        }),
+      });
+      expect(company.applyInvoiceState).not.toHaveBeenCalled();
     });
   });
 
@@ -642,6 +746,100 @@ describe('subscriptions', () => {
         expect(company.subscribeByInvoice).toHaveBeenCalledWith(
           expect.objectContaining({ seats: 5 }),
         );
+      });
+
+      it('refuses to replace a checkout whose invoice turns out to be paid', async () => {
+        db.subscription.findFirst.mockResolvedValue({
+          id: STORED.id,
+          status: 'CREATED',
+          priceId: COMPANY_PRICE.id,
+          collection: 'INVOICE',
+          seats: 3,
+          providerSubscriptionId: null,
+        });
+        company.endUnpaidSubscription.mockResolvedValue('paid');
+
+        await expect(
+          refusal(subscribe(user, COMPANY_PRICE.id, 5)),
+        ).resolves.toMatchObject({ code: 'SUBSCRIPTION_EXISTS' });
+        expect(company.subscribeByInvoice).not.toHaveBeenCalled();
+      });
+    });
+
+    describe('replacing an autopay checkout', () => {
+      const unpaid = {
+        id: STORED.id,
+        status: 'CREATED',
+        priceId: 'price-old',
+        collection: 'AUTOPAY',
+        seats: 1,
+        providerSubscriptionId: 'sub_1',
+      };
+
+      it('asks Razorpay first, and refuses if it was paid meanwhile', async () => {
+        db.subscription.findFirst.mockResolvedValue(unpaid);
+        provider.fetchSubscription.mockResolvedValue(active);
+        db.subscription.findUnique.mockResolvedValue({
+          ...STORED,
+          providerStateAt: null,
+          price: {
+            amountMinor: 99_900n,
+            currency: 'INR',
+            plan: { code: 'pro', name: 'Pro' },
+          },
+        });
+
+        await expect(refusal(subscribe(user, PRICE.id))).resolves.toMatchObject(
+          { code: 'SUBSCRIPTION_EXISTS' },
+        );
+        expect(provider.fetchSubscription).toHaveBeenCalledWith('sub_1');
+        expect(provider.cancelSubscription).not.toHaveBeenCalled();
+        expect(provider.createSubscription).not.toHaveBeenCalled();
+        // The payment the webhook hasn't brought yet is applied now.
+        expect(db.subscription.update).toHaveBeenCalledWith(
+          expect.objectContaining({
+            data: expect.objectContaining({ status: 'ACTIVE' }),
+          }),
+        );
+      });
+
+      it('cancels it when still unpaid, then starts the new one', async () => {
+        db.subscription.findFirst.mockResolvedValue(unpaid);
+        provider.fetchSubscription.mockResolvedValue({
+          ...active,
+          status: 'CREATED',
+        });
+        provider.cancelSubscription.mockResolvedValue({
+          ...active,
+          status: 'CANCELLED',
+          paidCount: 0,
+        });
+        db.subscription.findUnique.mockResolvedValue({
+          ...STORED,
+          price: {
+            amountMinor: 99_900n,
+            currency: 'INR',
+            plan: { code: 'pro', name: 'Pro' },
+          },
+        });
+        provider.createSubscription.mockResolvedValue({
+          ...active,
+          providerSubscriptionId: 'sub_2',
+          status: 'CREATED',
+        });
+        db.subscription.create.mockResolvedValue({
+          id: 'subscription-2',
+          providerSubscriptionId: 'sub_2',
+        });
+
+        await expect(subscribe(user, PRICE.id)).resolves.toMatchObject({
+          providerSubscriptionId: 'sub_2',
+        });
+        expect(provider.cancelSubscription).toHaveBeenCalledWith(
+          'sub_1',
+          false,
+        );
+        expect(alerts.raiseAlert).not.toHaveBeenCalled();
       });
     });
   });

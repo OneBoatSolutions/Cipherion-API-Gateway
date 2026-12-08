@@ -15,6 +15,50 @@ export interface ProviderSubscriptionState {
   currentPeriodStart: Date | null;
   currentPeriodEnd: Date | null;
   endedAt: Date | null;
+  // How many charges the provider has collected on it. A subscription that
+  // ends without ever being active here, yet has one, took money it didn't
+  // serve.
+  paidCount: number;
+}
+
+// A payment as the provider reports it. Never the card, UPI, email or phone
+// details the provider also holds.
+export interface ProviderPayment {
+  providerPaymentId: string;
+  // Razorpay: created, authorized, captured, refunded or failed.
+  status: string;
+  captured: boolean;
+  amountMinor: bigint;
+  refundedMinor: bigint;
+  currency: string;
+  // card, upi, netbanking, wallet…
+  method: string | null;
+  providerOrderId: string | null;
+  providerInvoiceId: string | null;
+  createdAt: Date | null;
+}
+
+export interface ProviderRefund {
+  providerRefundId: string;
+  providerPaymentId: string;
+  amountMinor: bigint;
+  currency: string;
+  // Razorpay: pending, processed or failed.
+  status: string;
+  // What the gateway sent: its own refund row's id.
+  receipt: string | null;
+  createdAt: Date | null;
+}
+
+export interface ProviderDispute {
+  providerDisputeId: string;
+  providerPaymentId: string;
+  amountMinor: bigint;
+  currency: string;
+  // Razorpay: open, under_review, won, lost or closed.
+  status: string;
+  reasonCode: string | null;
+  respondBy: Date | null;
 }
 
 export interface ProviderInvoice {
@@ -54,6 +98,10 @@ export interface ProviderEvent {
   // period in the same event is the period it paid for, which Razorpay leaves
   // out of the invoice itself.
   chargedInvoiceId?: string | null;
+  // payment.failed, and the payment behind a refund or dispute.
+  payment?: ProviderPayment;
+  refund?: ProviderRefund;
+  dispute?: ProviderDispute;
 }
 
 export interface CheckoutProof {
@@ -127,6 +175,20 @@ export interface BillingProviderClient {
   }): Promise<ProviderInvoice>;
   fetchInvoice(providerInvoiceId: string): Promise<ProviderInvoice>;
   cancelInvoice(providerInvoiceId: string): Promise<ProviderInvoice>;
+  // The charges of an autopay subscription, newest first (up to 100).
+  listSubscriptionInvoices(
+    providerSubscriptionId: string,
+  ): Promise<ProviderInvoice[]>;
+  fetchPayment(providerPaymentId: string): Promise<ProviderPayment>;
+  // Returns the money to the card or account that paid. Never retried: after a
+  // lost answer, find it with listPaymentRefunds() by its receipt.
+  createRefund(input: {
+    providerPaymentId: string;
+    amountMinor: bigint;
+    receipt: string;
+    notes: Record<string, string>;
+  }): Promise<ProviderRefund>;
+  listPaymentRefunds(providerPaymentId: string): Promise<ProviderRefund[]>;
   // Throws BadRequestException when the signature doesn't match. Returns null
   // for an event the gateway doesn't use.
   parseWebhook(

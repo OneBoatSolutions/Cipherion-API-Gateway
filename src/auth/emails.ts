@@ -378,8 +378,132 @@ export const overdueInvoiceEmail = (
       `${details.customer} hasn't paid an invoice of ${details.amount}, due on ${details.dueAt.toUTCString()}.`,
       `Their plan stays in place: invoices with payment terms never switch it off. Follow up with them, or end the subscription with the admin API (invoice ${details.invoiceId}).`,
     ],
+    notes: ['You get this once per invoice, from the hourly renewal job.'],
+  });
+
+export interface BillingAlertDetails {
+  kind: 'UNSERVED_PAYMENT' | 'REFUND_FAILED' | 'DISPUTE';
+  // Such as paid_after_end, charged_then_cancelled or a dispute's status.
+  detail: string;
+  // The company's name, or the account's name.
+  customer: string;
+  // Formatted, such as "₹1,650.00", or null when unknown.
+  amount: string | null;
+  providerPaymentId: string | null;
+  // DISPUTE: the provider's deadline for an answer.
+  respondBy?: Date | null;
+}
+
+const ALERT_TEXT: Record<
+  BillingAlertDetails['kind'],
+  { subject: string; heading: string; action: string }
+> = {
+  UNSERVED_PAYMENT: {
+    subject: 'A Cipherion payment needs a refund or a fix',
+    heading: 'A customer paid for nothing',
+    action:
+      'The gateway does not refund by itself. Check it with GET /admin/billing/payments/{paymentId}, then refund it with POST /admin/billing/refunds, or resolve the alert if the customer was looked after another way.',
+  },
+  REFUND_FAILED: {
+    subject: 'A Cipherion refund failed',
+    heading: 'A refund failed',
+    action:
+      "Razorpay could not return the money. Check the refund on Razorpay's dashboard and contact the customer.",
+  },
+  DISPUTE: {
+    subject: 'A Cipherion payment is disputed',
+    heading: 'A payment is disputed',
+    action:
+      "The customer's bank has opened a chargeback. Answer it on Razorpay's dashboard, and don't refund the payment as well: the money would go back twice.",
+  },
+};
+
+// To every master account, once per alert (src/billing/alerts.ts). Names are
+// escaped in layout().
+export function billingAlertEmail(
+  user: Recipient,
+  details: BillingAlertDetails,
+): Email {
+  const text = ALERT_TEXT[details.kind];
+  return build(user, {
+    subject: text.subject,
+    preview: `${details.customer}: ${details.detail.replaceAll('_', ' ')}.`,
+    heading: text.heading,
+    paragraphs: [
+      `Customer: ${details.customer}. What happened: ${details.detail.replaceAll('_', ' ')}.`,
+      [
+        details.amount ? `Amount: ${details.amount}.` : null,
+        details.providerPaymentId
+          ? `Payment: ${details.providerPaymentId}.`
+          : null,
+        details.respondBy
+          ? `Answer by: ${details.respondBy.toUTCString()}.`
+          : null,
+      ]
+        .filter(Boolean)
+        .join(' '),
+      text.action,
+    ].filter((line) => line !== ''),
     notes: [
-      'You get this once per invoice, from the hourly renewal job.',
+      'You get this once per alert. Open alerts are listed at GET /admin/billing/alerts.',
+    ],
+  });
+}
+
+export interface RefundNoticeDetails {
+  customer: string;
+  amount: string;
+  providerPaymentId: string;
+  // Such as "duplicate"; null for one made on Razorpay's dashboard.
+  reason: string | null;
+  // The approving master account and the admin API key; null for one made on
+  // Razorpay's dashboard.
+  approvedBy: { name: string; keyName: string } | null;
+}
+
+// To every master account, once per refund. Names are escaped in layout().
+export const refundNoticeEmail = (
+  user: Recipient,
+  details: RefundNoticeDetails,
+): Email =>
+  build(user, {
+    subject: 'A Cipherion customer was refunded',
+    preview: `${details.customer}: ${details.amount}.`,
+    heading: 'A customer was refunded',
+    paragraphs: [
+      `${details.customer} was refunded ${details.amount} of payment ${details.providerPaymentId}${details.reason ? ` (${details.reason})` : ''}.`,
+      details.approvedBy
+        ? `Approved by ${details.approvedBy.name}, with the admin API key "${details.approvedBy.keyName}".`
+        : "It was made on Razorpay's dashboard, not through Cipherion.",
+    ],
+    notes: [
+      "If you don't know about this refund, revoke that admin API key and change that master account's password.",
+    ],
+  });
+
+export interface RefundEmailDetails {
+  // Formatted, such as "₹1,650.00".
+  amount: string;
+  // The payment it returns, as the customer's bank statement shows it.
+  providerPaymentId: string;
+}
+
+// To the customer, once per refund, the first time the gateway learns of it.
+export const refundEmail = (
+  user: Recipient,
+  details: RefundEmailDetails,
+): Email =>
+  build(user, {
+    subject: 'Cipherion has refunded your payment',
+    preview: `${details.amount} is on its way back to you.`,
+    heading: 'Your refund is on its way',
+    paragraphs: [
+      `We've refunded ${details.amount} of your payment ${details.providerPaymentId}.`,
+      'It goes back to the card, UPI or bank account you paid with. Banks usually take 5–7 working days to show it.',
+    ],
+    notes: [
+      'Your refund receipt comes from Razorpay, our payment provider.',
+      "If it hasn't arrived after 7 working days, contact Cipherion support with the payment id above.",
     ],
   });
 

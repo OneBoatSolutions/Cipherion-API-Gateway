@@ -4,6 +4,7 @@ import {
   applyInvoiceState,
   changeSeats,
   runInvoiceRenewals,
+  settleInvoice,
   subscribeByInvoice,
 } from './company-billing.js';
 
@@ -30,10 +31,12 @@ const db = vi.hoisted(() => ({
   },
   billingCustomer: { findUnique: vi.fn(), findUniqueOrThrow: vi.fn() },
   seatChange: { create: vi.fn() },
+  billingAlert: { createMany: vi.fn() },
 }));
 const provider = vi.hoisted(() => ({
   provider: 'RAZORPAY',
   createInvoice: vi.fn(),
+  fetchInvoice: vi.fn(),
   cancelInvoice: vi.fn(),
 }));
 const mocks = vi.hoisted(() => ({
@@ -401,6 +404,156 @@ describe('company billing', () => {
       });
       expect(outcome?.change).toMatchObject({ to: 'EXPIRED' });
     });
+
+    it('raises one alert for a payment after the plan ended, and starts nothing', async () => {
+      given(invoiceRow(), sub({ status: 'EXPIRED' }));
+      db.billingAlert.createMany.mockResolvedValue({ count: 1 });
+
+      const outcome = await applyInvoiceState(tx, paid, 'webhook');
+
+      expect(db.billingInvoice.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: 'paid' }),
+        }),
+      );
+      expect(db.subscription.update).not.toHaveBeenCalled();
+      expect(db.billingAlert.createMany).toHaveBeenCalledWith({
+        data: [
+          expect.objectContaining({
+            kind: 'UNSERVED_PAYMENT',
+            detail: 'paid_after_end',
+            subjectId: 'pay_1',
+            providerPaymentId: 'pay_1',
+            amountMinor: 29_700n,
+          }),
+        ],
+        skipDuplicates: true,
+      });
+      expect(outcome?.alert).toMatchObject({ detail: 'paid_after_end' });
+
+      // Found again (the webhook and the hourly check): no second alert.
+      vi.clearAllMocks();
+      given(invoiceRow(), sub({ status: 'EXPIRED' }));
+      db.billingAlert.createMany.mockResolvedValue({ count: 0 });
+      await expect(
+        applyInvoiceState(tx, paid, 'reconcile'),
+      ).resolves.toMatchObject({ alert: null });
+    });
+
+    it("stores a payment for an invoice it had cancelled as paid_late, so the period's other invoice stands", async () => {
+      given(invoiceRow({ status: 'cancelled' }), sub());
+      db.billingAlert.createMany.mockResolvedValue({ count: 1 });
+
+      const outcome = await applyInvoiceState(tx, paid, 'webhook');
+
+      expect(db.billingInvoice.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: 'paid_late' }),
+        }),
+      );
+      expect(db.subscription.update).not.toHaveBeenCalled();
+      expect(outcome?.alert).toMatchObject({ detail: 'paid_after_cancel' });
+
+      // And never again.
+      given(invoiceRow({ status: 'paid_late' }), sub());
+      await expect(applyInvoiceState(tx, paid, 'webhook')).resolves.toBeNull();
+    });
+  });
+
+  describe('settleInvoice', () => {
+    const given = (row: Record<string, unknown>) => {
+      db.billingInvoice.findUnique.mockResolvedValue({
+        subscriptionId: 'subscription-1',
+        kind: 'PERIOD',
+      });
+      db.billingInvoice.findUniqueOrThrow.mockResolvedValue({
+        id: 'invoice-1',
+        kind: 'PERIOD',
+        seats: 3,
+        periodStart: null,
+        periodEnd: null,
+        ...row,
+      });
+      db.subscription.findUniqueOrThrow.mockResolvedValue({
+        id: 'subscription-1',
+        userId: 'user-1',
+        status: 'CREATED',
+        seats: 3,
+        currentPeriodEnd: null,
+        price: {
+          period: 'MONTHLY',
+          plan: { code: 'business', name: 'Business' },
+        },
+      });
+    };
+
+    it('applies an invoice paid with its webhook lost, and cancels nothing', async () => {
+      given({ status: 'issued' });
+      provider.fetchInvoice.mockResolvedValue({
+        ...issued(29_700n),
+        status: 'paid',
+        providerPaymentId: 'pay_1',
+        paidAt: START,
+      });
+
+      await expect(
+        settleInvoice('inv_1', { cancel: true, source: 'renewal' }),
+      ).resolves.toBe('paid');
+      expect(provider.cancelInvoice).not.toHaveBeenCalled();
+      expect(db.subscription.update).toHaveBeenCalledWith(
+        expect.objectContaining({
+          data: expect.objectContaining({ status: 'ACTIVE' }),
+        }),
+      );
+    });
+
+    it('cancels one still open, and leaves recording it to the caller', async () => {
+      provider.fetchInvoice.mockResolvedValue(issued(29_700n));
+      provider.cancelInvoice.mockResolvedValue({
+        ...issued(29_700n),
+        status: 'cancelled',
+      });
+
+      await expect(
+        settleInvoice('inv_1', { cancel: true, source: 'user' }),
+      ).resolves.toBe('cancelled');
+      expect(db.billingInvoice.update).not.toHaveBeenCalled();
+    });
+
+    it('applies the payment when the cancel is refused because it was just paid', async () => {
+      given({ status: 'issued' });
+      provider.fetchInvoice
+        .mockResolvedValueOnce(issued(29_700n))
+        .mockResolvedValueOnce({
+          ...issued(29_700n),
+          status: 'paid',
+          providerPaymentId: 'pay_1',
+          paidAt: START,
+        });
+      provider.cancelInvoice.mockRejectedValue(new Error('refused'));
+
+      await expect(
+        settleInvoice('inv_1', { cancel: true, source: 'user' }),
+      ).resolves.toBe('paid');
+      expect(db.subscription.update).toHaveBeenCalled();
+    });
+
+    it("throws when Razorpay can't answer, so nothing is ended on a guess", async () => {
+      provider.fetchInvoice.mockRejectedValue(new Error('down'));
+      await expect(
+        settleInvoice('inv_1', { cancel: true, source: 'renewal' }),
+      ).rejects.toThrow('down');
+      expect(provider.cancelInvoice).not.toHaveBeenCalled();
+    });
+
+    it('only reads, with cancel off (the hourly check)', async () => {
+      provider.fetchInvoice.mockResolvedValue(issued(29_700n));
+      await expect(
+        settleInvoice('inv_1', { cancel: false, source: 'reconcile' }),
+      ).resolves.toBe('issued');
+      expect(provider.cancelInvoice).not.toHaveBeenCalled();
+      expect(db.$transaction).not.toHaveBeenCalled();
+    });
   });
 
   describe('changeSeats', () => {
@@ -669,10 +822,16 @@ describe('company billing', () => {
       expect(provider.cancelInvoice).not.toHaveBeenCalled();
 
       unpaid();
+      // Asked first: still unpaid at Razorpay.
+      provider.fetchInvoice.mockResolvedValue({
+        providerInvoiceId: 'inv_2',
+        status: 'issued',
+      });
       const after = new Date(END.getTime() + 3 * DAY + 60_000);
       await expect(runInvoiceRenewals(after)).resolves.toMatchObject({
         expired: 1,
       });
+      expect(provider.fetchInvoice).toHaveBeenCalledWith('inv_2');
       expect(db.subscription.update).toHaveBeenLastCalledWith({
         where: { id: 'subscription-1' },
         data: { status: 'EXPIRED', endedAt: END },

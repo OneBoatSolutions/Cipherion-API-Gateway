@@ -50,7 +50,31 @@ export type Client = Pick<
   | 'seatChange'
   | 'paymentEvent'
   | 'auditEvent'
+  | 'billingAlert'
+  | 'billingRefund'
+  | 'billingDispute'
 >;
+
+export const formatInr = (amountMinor: bigint | number) =>
+  new Intl.NumberFormat('en-IN', { style: 'currency', currency: 'INR' }).format(
+    Number(amountMinor) / 100,
+  );
+
+// The company's name, or the account's name, for emails to the master
+// accounts. Never the email address.
+export async function customerName(userId: string | null): Promise<string> {
+  if (!userId) {
+    return 'An unknown customer';
+  }
+  const [user, profile] = await Promise.all([
+    prisma.user.findUnique({ where: { id: userId }, select: { name: true } }),
+    prisma.accountProfile.findUnique({
+      where: { userId },
+      select: { companyName: true },
+    }),
+  ]);
+  return profile?.companyName ?? user?.name ?? 'A customer';
+}
 
 export const conflict = (
   code: string,
