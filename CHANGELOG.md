@@ -8,6 +8,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Changed
 
+- The admin routes' authentication text in the API docs is one shared constant (`ADMIN_KEY_AUTH`, `src/admin/admin-key-scheme.ts`), used by the terms and billing admin routes. The text is unchanged.
 - The API docs have an `adminKey` security scheme (bearer token) on every `/admin` route, so Swagger UI's **Authorize** can take an admin API key. Before this, `/admin/metrics` pointed at a `bearer` scheme the document didn't define.
 - The lookup of master accounts for emails is `findMasterAccounts()` (`src/master/admin-keys.ts`), shared by the admin key and terms emails. Behaviour is unchanged.
 - The API docs no longer list Better Auth routes that can't work with this configuration: `/auth/change-email` and `/auth/delete-user` (with its callback) aren't enabled, `/auth/reset-password/{token}` always answers `404`, and `/auth/one-time-token/generate` refuses client requests. The routes themselves are unchanged.
@@ -26,6 +27,16 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ### Added
 
+- Billing: paid tiers for customers in India, paid in INR through Razorpay subscriptions, monthly or yearly (`src/billing/`, README "Billing").
+  - **Tiers (admin API key):** `POST`/`GET /api/v1/admin/billing/plans`, `PATCH /admin/billing/plans/:planId` (name, limits, active, order; a limit change applies to existing subscribers), `POST /admin/billing/plans/:planId/prices` (creates the Razorpay plan first) and `DELETE /admin/billing/prices/:priceId` (no longer offered; subscribers keep it). A price is never edited: a new price is a new row. Each change is audited as `billing.*` and emailed to every master account.
+  - **Users:** `GET /api/v1/billing/plans` (no session), `GET /dashboard/billing`, `PUT /dashboard/billing/details` (GST state code and optional GSTIN; creates or updates the Razorpay customer), `POST /dashboard/billing/subscriptions` (returns what Razorpay Checkout needs, with `prefill`), `POST /dashboard/billing/subscriptions/verify`, `POST /dashboard/billing/cancel` (at the end of the period) and `GET /dashboard/billing/invoices`. Subscribing answers `409` with `ACCOUNT_TYPE_REQUIRED`, `PHONE_REQUIRED`, `BILLING_DETAILS_REQUIRED`, `SUBSCRIPTION_EXISTS` or `MASTER_ACCOUNT`. The Razorpay customer is linked when the subscription is created, not in Checkout, which refuses `customer_id` on card payments.
+  - **Webhook:** `POST /api/v1/billing/webhooks/razorpay`, checked against the raw body (`rawBody: true` in `main.ts`). Each event id is stored once (`paymentEvent`), a status from an older event never overwrites a newer one, and each change and its audit row (`subscription.*`) commit together under a lock. A status changes only from Razorpay's own state (a webhook or a fetch), never from what the browser sends. Users are emailed when a subscription starts, fails to renew, halts, is cancelled for the period end, or ends (`subscriptionEmail`); Razorpay sends the receipts and GST invoices.
+  - **Invoices:** Razorpay's invoice is stored with its link. Its period comes from the invoice, or from the `subscription.charged` event that names it, because Razorpay leaves it out of some invoices (UPI). Nothing financial is changed.
+  - **Limits:** `effectivePlan()` (`src/cipseq/plan-limits.ts`) reads the paid tier through `paidPlanFor()` (`src/billing/paid-plan.ts`, cached 30 seconds). A tier holds while the subscription is active, retrying a renewal, or cancelled at the period end, until 3 days after the period ends. Refusals name the tier. `GET /workspace` returns the `plan` (`code`, `name`, `status`, `currentPeriodEnd`, `cancelAtPeriodEnd`).
+  - **Configuration:** optional `RAZORPAY_KEY_ID`, `RAZORPAY_KEY_SECRET` and `RAZORPAY_WEBHOOK_SECRET` (all three or none). Without them the billing routes answer `503` with `BILLING_UNAVAILABLE` and everyone stays on the free plan. The secrets, webhook payloads, provider responses and card or UPI details are never logged or stored.
+  - **Migration** `cipseq_billing` (CipSeq database): `billingPlan`, `billingPrice`, `billingCustomer`, `subscription` (one live subscription per user, a hand-written partial unique index), `billingInvoice` and `paymentEvent`.
+  - **Tests:** unit tests for the Razorpay client, signatures, state changes, webhooks and paid plans; `test/billing.e2e-spec.ts` fakes Razorpay's API through `fetch`.
+- Phone number on the profile: `PATCH /api/v1/dashboard/profile` takes `phoneNumber` (international format such as `+919876543210`, or `null` to remove it), and the profile returns it. It's required only to pay for a plan (`409 PHONE_REQUIRED`), never for the free plan, and is sent to Razorpay as the customer's contact. Audited as `account.phone_set` and `account.phone_removed` without the number, and never logged. Migration `user_contact` (auth database): table `userContact`, with a CHECK on the format.
 - Terms and Conditions (`src/terms/`, README "Terms and Conditions").
   - **Publishing (admin API key):** `POST /api/v1/admin/terms` `{ version, content }` publishes a new version, current at once; `GET /api/v1/admin/terms` lists them with `acceptedCount`, and `GET /api/v1/admin/terms/:termsVersionId` returns one with its text. Versions are never edited: an update is a new version. A label that exists answers `409`.
   - **Records:** each publish is audited as `terms.published` (version, SHA-256, key id and name) under the master account that created the key, and every master account is emailed (`termsPublishedEmail`).
@@ -54,6 +65,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
     - stores only the route template, never the path.
 
     API and engine call counts start when this is deployed.
+
   - **Snapshot:** the stored snapshot now has a version, and one from an older version is refreshed at startup.
   - **Migration:** `cipseq_platform_statistics`, which adds the tables `adminApiKey` and `apiRequestStat` and the enum `RequestListener`.
   - **Tests:** unit tests for the counter, the statistics, the ranges, the keys, the key guard, the password check and the email, plus `test/admin-metrics.e2e-spec.ts`.
@@ -90,6 +102,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
   - a hand-written partial unique index that allows one open notice per recipient, device and group.
 
   A group or project delete clears its notices and former-group rows. It keeps the refusal records.
+
 - Unit tests in `src/cipseq/access-refusals.spec.ts`, `src/cipseq/envelope-delivery.spec.ts` and `src/engine/removed-device-hook.spec.ts`, and e2e tests in `test/device-certificates.e2e-spec.ts`, under "refused access".
 - `POST /cipseq/projects/:projectId/groups/:groupId/leave`: a member or the acting admin leaves a group, answering `204`. It works like being revoked (`memberFromGroupWrites()`): their devices lose the group's envelopes and the keys don't rotate. The project admin gets `400`, and someone not in the group `404`. Audited as `group.member_left` with the group's name.
 - Device operating system: `POST /cipseq/devices` takes an optional `os` (`WINDOWS`, `MACOS`, `LINUX`, `ANDROID`, `IOS` or `OTHER`), stored in `device.os` and returned on the device, in workspace `devices` and on a group's pending devices (`null` when not sent). Engines that don't send it keep working.

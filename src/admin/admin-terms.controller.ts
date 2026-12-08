@@ -31,19 +31,12 @@ import {
   publishTerms,
   TERMS_ACCEPTANCE_DAYS,
 } from '../terms/terms.js';
+import { ADMIN_KEY_AUTH } from './admin-key-scheme.js';
 import { AdminKeyOnly } from './admin-key.guard.js';
 
 // Publishing the Terms and Conditions from the admin dashboard. Versions are
 // never edited or removed: an update is a new version, which every user must
 // accept again.
-const ADMIN_KEY_AUTH = [
-  '**Authentication: an admin API key, sent as a bearer token.** Every request needs the header',
-  '`Authorization: Bearer cip_admin_<43 characters>`. There is no session cookie here: a signed-in browser session',
-  "is ignored, and a missing, wrong or revoked key answers `404`, so the route isn't revealed.",
-  'A master account creates the key with `POST /master/admin-keys`, and it is shown only once.',
-  'In Swagger UI, click **Authorize**, paste the key (without `Bearer `) under **adminKey**, then try the route.',
-  "Call these routes from the admin dashboard's server, never from a browser, so the key stays secret.",
-].join(' ');
 
 @ApiTags('admin')
 @ApiNotFoundResponse({

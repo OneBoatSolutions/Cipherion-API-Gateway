@@ -73,7 +73,13 @@ export const ModelName = {
   DeviceFormerGroup: 'DeviceFormerGroup',
   MasterMetricsSnapshot: 'MasterMetricsSnapshot',
   AdminApiKey: 'AdminApiKey',
-  ApiRequestStat: 'ApiRequestStat'
+  ApiRequestStat: 'ApiRequestStat',
+  BillingPlan: 'BillingPlan',
+  BillingPrice: 'BillingPrice',
+  BillingCustomer: 'BillingCustomer',
+  Subscription: 'Subscription',
+  BillingInvoice: 'BillingInvoice',
+  PaymentEvent: 'PaymentEvent'
 } as const
 
 export type ModelName = (typeof ModelName)[keyof typeof ModelName]
@@ -423,6 +429,105 @@ export const ApiRequestStatScalarFieldEnum = {
 } as const
 
 export type ApiRequestStatScalarFieldEnum = (typeof ApiRequestStatScalarFieldEnum)[keyof typeof ApiRequestStatScalarFieldEnum]
+
+
+export const BillingPlanScalarFieldEnum = {
+  id: 'id',
+  code: 'code',
+  name: 'name',
+  description: 'description',
+  maxProjects: 'maxProjects',
+  maxGroupsPerProject: 'maxGroupsPerProject',
+  maxPeoplePerGroup: 'maxPeoplePerGroup',
+  maxDevices: 'maxDevices',
+  maxEncryptionsPerMonth: 'maxEncryptionsPerMonth',
+  maxDecryptionsPerMonth: 'maxDecryptionsPerMonth',
+  active: 'active',
+  sortOrder: 'sortOrder',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type BillingPlanScalarFieldEnum = (typeof BillingPlanScalarFieldEnum)[keyof typeof BillingPlanScalarFieldEnum]
+
+
+export const BillingPriceScalarFieldEnum = {
+  id: 'id',
+  planId: 'planId',
+  period: 'period',
+  currency: 'currency',
+  amountMinor: 'amountMinor',
+  provider: 'provider',
+  providerPlanId: 'providerPlanId',
+  active: 'active',
+  createdAt: 'createdAt'
+} as const
+
+export type BillingPriceScalarFieldEnum = (typeof BillingPriceScalarFieldEnum)[keyof typeof BillingPriceScalarFieldEnum]
+
+
+export const BillingCustomerScalarFieldEnum = {
+  userId: 'userId',
+  provider: 'provider',
+  providerCustomerId: 'providerCustomerId',
+  gstin: 'gstin',
+  billingState: 'billingState',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type BillingCustomerScalarFieldEnum = (typeof BillingCustomerScalarFieldEnum)[keyof typeof BillingCustomerScalarFieldEnum]
+
+
+export const SubscriptionScalarFieldEnum = {
+  id: 'id',
+  userId: 'userId',
+  priceId: 'priceId',
+  provider: 'provider',
+  providerSubscriptionId: 'providerSubscriptionId',
+  status: 'status',
+  currentPeriodStart: 'currentPeriodStart',
+  currentPeriodEnd: 'currentPeriodEnd',
+  cancelAtPeriodEnd: 'cancelAtPeriodEnd',
+  cancelledAt: 'cancelledAt',
+  endedAt: 'endedAt',
+  providerStateAt: 'providerStateAt',
+  createdAt: 'createdAt',
+  updatedAt: 'updatedAt'
+} as const
+
+export type SubscriptionScalarFieldEnum = (typeof SubscriptionScalarFieldEnum)[keyof typeof SubscriptionScalarFieldEnum]
+
+
+export const BillingInvoiceScalarFieldEnum = {
+  id: 'id',
+  subscriptionId: 'subscriptionId',
+  userId: 'userId',
+  providerInvoiceId: 'providerInvoiceId',
+  providerPaymentId: 'providerPaymentId',
+  amountMinor: 'amountMinor',
+  taxMinor: 'taxMinor',
+  currency: 'currency',
+  status: 'status',
+  periodStart: 'periodStart',
+  periodEnd: 'periodEnd',
+  invoiceUrl: 'invoiceUrl',
+  paidAt: 'paidAt',
+  createdAt: 'createdAt'
+} as const
+
+export type BillingInvoiceScalarFieldEnum = (typeof BillingInvoiceScalarFieldEnum)[keyof typeof BillingInvoiceScalarFieldEnum]
+
+
+export const PaymentEventScalarFieldEnum = {
+  provider: 'provider',
+  eventId: 'eventId',
+  type: 'type',
+  subscriptionId: 'subscriptionId',
+  receivedAt: 'receivedAt'
+} as const
+
+export type PaymentEventScalarFieldEnum = (typeof PaymentEventScalarFieldEnum)[keyof typeof PaymentEventScalarFieldEnum]
 
 
 export const SortOrder = {

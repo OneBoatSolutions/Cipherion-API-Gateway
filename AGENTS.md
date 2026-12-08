@@ -20,10 +20,11 @@ Instructions for AI coding agents (Claude Code, Codex, Windsurf, Cursor, etc.) w
 - Metrics (`src/cipseq/metrics.ts`): encryptions and decryptions are counted only from `envelopeDelivery`, never from audit rows. Every successful delivery writes one, with its `device.envelope_delivered` audit row and the same `requestId`, in the delivery's transaction. Metrics queries are `$queryRaw` tagged templates (column names only from a whitelist), and buckets are in UTC with every bucket present. Anything the caller can't see answers `404`, like an unknown id
 - Operation audit (`src/cipseq/operation-audit.ts`, README "Operation audit"): the engine's own `requestId` keys the delivery row, and its result updates that row. Refused fetches never write a row, so every `envelopeDelivery` row stays one delivered operation. A repeated fetch (same device, same body) returns the same answer without a new row; anything else under that id is `409`. The engine's values (`dataKind`, `mimeType`, `sizeBytes`, `itemHash`, the result) are device claims: never use them for authorization or billing, and never log them. Item history is only for the group's admins, in POST bodies, never URLs
 - Refused access (`src/cipseq/access-refusals.ts`, README "Refused access"): a refused attempt by a known device goes to `accessRefusal`, never `envelopeDelivery`, through `recordGroupRefusal()` (a device not approved for a live group, in `deliver()`'s transaction) or `noteRemovedDeviceAttempt()` (a revoked, deleted or lost device, from the engine listener's `onResponse` hook, because the session guard answers `401` before the certificate is looked at). Both write under the device lock, audit `device.access_refused` without the `itemHash`, and add to one open `accessRefusalNotice` per recipient, device and group. Emails go through `sendAccessAlerts()` only after the commit, throttled with `countInWindow()`. Device delete saves the groups it was in (`saveFormerGroups()`) before removing its approvals, so its former groups' admins can still be alerted
-- Account type (`accountProfile` in the auth database, `src/dashboard/account-type.ts`): `INDIVIDUAL` or `COMPANY`, for choosing a subscription tier. It's set once through `setAccountType()` (a different type answers `409`); read it with `loadAccountType()`, never by switching on a missing row elsewhere. A hand-written CHECK keeps `companyName` set exactly for `COMPANY`. Changes are audited as `account.type_set` and `account.company_renamed` in CipSeq's `auditEvent`, after the auth-database write commits (two databases, no shared transaction): a failed audit write is logged, not thrown. Don't log account changes to the console
+- Account type (`accountProfile` in the auth database, `src/dashboard/account-type.ts`): `INDIVIDUAL` or `COMPANY`, for choosing a subscription tier. It's set once through `setAccountType()` (a different type answers `409`); read it with `loadAccountType()`, never by switching on a missing row elsewhere. A hand-written CHECK keeps `companyName` set exactly for `COMPANY`. Changes are audited as `account.type_set` and `account.company_renamed` in CipSeq's `auditEvent`, after the auth-database write commits (two databases, no shared transaction): a failed audit write is logged, not thrown. Don't log account changes to the console. The phone number (`userContact`, `src/dashboard/contact.ts`, format in `phone-number.ts`) is set through `PATCH /dashboard/profile` and required only to pay for a plan (`409 PHONE_REQUIRED`), never for the free plan; never log it or put it in an audit row
 - Free plan and master account (`src/cipseq/plan-limits.ts`): every account except those in `MASTER_EMAILS` (comma-separated, verified addresses only) is limited by the `FREE_PLAN_MAX_*` variables, read on each call. A new limit or a new route that creates a limited thing goes through an `assert*Allowed()` there: once before any KMS call or passphrase attempt, then again with `tx` inside an interactive `$transaction` that also writes the row, so `lockPlan()` makes count-then-write safe. Refusals are `403` with `code: PLAN_LIMIT_REACHED`; on the engine routes they're returned, not thrown (`usageRefusal()`). Group and people limits follow the project admin's plan, the rest the caller's. Master-only routes go in `src/master/` behind `@MasterOnly()`, which answers `404` to everyone else. `GET /master/metrics` serves the stored `masterMetricsSnapshot` row, refreshed at each 6-hour UTC boundary by `src/master/master-metrics-snapshot.ts` (started from `main.ts`); add a new metric to `masterMetrics()`, never to the controller, and e2e tests call `refreshMasterMetrics()` before reading it. e2e tests run with the limits lifted (`test/setup-e2e.ts`); `test/plan-limits.e2e-spec.ts` sets the defaults back
 - Platform statistics and admin API keys (README "Platform statistics", "Admin API keys"): `GET /master/metrics` (session, master account) and `GET /admin/metrics` (`@AdminKeyOnly()`, `src/admin/`) return the same response through `metricsFor()` (`src/master/metrics-query.ts`). Add a statistic to `platformStats()` (`src/master/platform-stats.ts`), rebuild it in `reviveStats()`, and raise `SNAPSHOT_VERSION` when the stored shape changes. Every request on both ports is counted by `src/lib/request-stats.ts` by route template (never the path); a new route is counted automatically, and the exclusions are listed there. Admin keys are managed only by master accounts, entering their password each time (`confirmPassword()`, `src/auth/password-check.ts`); only a key's SHA-256 is stored, and a key is never logged, audited or emailed
 - Terms and Conditions (`src/terms/`, README "Terms and Conditions"): versions live in the auth database and are never edited (an update is a new version), published only through `/admin/terms` with an admin API key, each one audited as `terms.published` and emailed to every master account. The `AuthGuard` calls `assertTermsAccepted()` on every signed-in route on both ports; past the deadline a route answers `403 TERMS_NOT_ACCEPTED` unless it has `@TermsExempt()`, which only the workspace and the terms routes get. Keep the check cheap: it reads the cached current version, and the acceptance only after the deadline. e2e tests run with `TERMS_CHECKS.enabled = false` (`test/setup-e2e.ts`); `test/terms.e2e-spec.ts` turns it on and removes every version it publishes, because the dev database is shared
+- Billing (`src/billing/`, README "Billing"): paid tiers in the CipSeq database, managed only through `/admin/billing` with an admin API key (audited as `billing.*` and emailed to every master account), paid through Razorpay subscriptions. Talk to a payment provider only through the `BillingProviderClient` interface (`src/billing/billing-provider.ts`; Razorpay in `razorpay.ts`): call it first, outside any transaction, and never retry a create. A subscription's status changes only from the provider's own state (a signed webhook, or a fetch from its API), never from what the browser sends; apply it with `applySubscriptionState()` / `handleWebhook()`, which lock the subscription, ignore older states and store each webhook's event id in the same transaction. A price is never edited: a new price is a new row. Limit checks read the tier through `effectivePlan()` (`src/cipseq/plan-limits.ts`) and `paidPlanFor()` (`src/billing/paid-plan.ts`, cached 30 seconds; clear it with `clearPaidPlanCache()` after any change); the free plan stays on the `FREE_PLAN_MAX_*` variables. Never log or store the `RAZORPAY_*` secrets, a webhook payload, a provider response body, card or UPI details; log ids, statuses and the provider's error code. The webhook needs `rawBody: true` on the app (`src/main.ts`, and `test/billing.e2e-spec.ts`, which fakes Razorpay's API through `fetch`)
 - Better Auth for authentication ([src/auth.ts](src/auth.ts)). Email sign-in requires a verified email. Keep `advanced.disableOriginCheck: false`: Better Auth otherwise skips its origin, callback URL and CSRF checks when `NODE_ENV=test`. e2e tests that need a signed-in user use `signUpVerified()` (`test/helpers/users.ts`)
 - Rate limits on the main app (`src/lib/rate-limit.ts`): every new `POST`, `PATCH`, `PUT` or `DELETE` route gets `@RateLimit()` (`src/lib/rate-limit.guard.ts`, 60 writes a minute per user, fails closed with `503`), and every request passes the per-IP hook (`src/lib/ip-rate-limit.ts`, 600 a minute, lets requests through while Redis is down). Count with `countInWindow()`, never a new Redis script, and read a client IP only through `clientIp()` (`src/lib/client-ip.ts`). e2e tests run with the limits lifted (`test/setup-e2e.ts`); `test/rate-limits.e2e-spec.ts` sets the defaults back
 - Email: send only through `mailer.send()` (`src/lib/mailer.ts`), never awaited by a request and never from anywhere else, with templates in `src/auth/emails.ts` (escape anything a user typed). Never log an email address, code, link or token; log the user id and error code. Verification and password reset use 6-digit codes from Better Auth's `emailOTP` plugin, never links: don't set `emailVerification.sendVerificationEmail` or `emailAndPassword.sendResetPassword` (ours would silently win over the plugin's and send links), and keep the link routes and unused plugin routes in `DISABLED_AUTH_PATHS` (`src/auth.ts`). `test/setup-e2e.ts` replaces the mailer in e2e tests, which read codes from its calls
@@ -89,6 +90,7 @@ When the user types **`cm`** (or asks "give me commit message", "commit message"
 
 ````markdown
 ### Commit message
+
 ```
 <type>(<scope>): <imperative summary, max 72 chars>
 
@@ -97,24 +99,30 @@ When the user types **`cm`** (or asks "give me commit message", "commit message"
 ```
 
 ### PR title
+
 ```
 <type>(<scope>): <summary>
 ```
 
 ### PR description (`feature/<name>` → `dev`)
+
 ```markdown
 ## Summary
+
 <1–3 sentences on what this PR does and why>
 
 ## Changes
+
 - <change>
 - <change>
 
 ## How to test
+
 1. <step>
 2. <step>
 
 ## Checklist
+
 - [ ] Lint and tests pass
 - [ ] CHANGELOG.md updated
 - [ ] ROADMAP.md updated
@@ -122,6 +130,7 @@ When the user types **`cm`** (or asks "give me commit message", "commit message"
 - [ ] Migrations included (if schema changed)
 
 ## Notes
+
 <breaking changes, new env vars, migrations, follow-ups — or "None">
 ```
 ````

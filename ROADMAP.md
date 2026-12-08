@@ -55,7 +55,15 @@
 - [x] Account type, individual or company with a company name, set once (`PUT /dashboard/account-type`), shown in profile, settings and `/workspace`
 - [x] Free-plan limits until there's billing (1 project, 2 groups per project, 3 people per group, 1 device, 500 encryptions and 500 decryptions a month), each set in the environment, with usage in `/workspace`
 - [x] Master accounts (`MASTER_EMAILS`) without limits, and platform metrics for them (`GET /api/v1/master/metrics`) in 6-hour, daily, weekly and monthly buckets
-- [ ] Billing/subscription (provider not chosen; tables live in the CipSeq database). Refuse to start a subscription until the account type is set, and collect the tax id and country with the provider. Replace the free-plan environment variables with per-tier limits
+- [x] Billing/subscription: paid tiers through Razorpay subscriptions (INR, monthly or yearly, cancel at period end), with tiers, limits and prices managed with an admin API key, signed webhooks, GST details, and the account type and a phone number required before paying. Paid tiers set the limits; the free plan stays on the environment variables
+- [x] Phone number on the profile (`PATCH /dashboard/profile`), required only to pay for a plan
+- [ ] Company plans per seat, paid by invoice (Razorpay can't change the seat count of a subscription in India): seats counted across the company's groups, prorated invoices for added seats, a renewal job
+- [ ] The free tier as a `billingPlan` row instead of the `FREE_PLAN_MAX_*` variables
+- [ ] Upgrade and downgrade between tiers, with proration
+- [ ] A payment provider for customers outside India, in their currencies
+- [ ] A daily check of subscriptions against Razorpay, in case a webhook is lost
+- [ ] Bank transfer (NEFT/RTGS) on invoices through Razorpay Smart Collect
+- [ ] Verify phone numbers with a code
 - [x] Master metrics served from a snapshot refreshed every 6 hours (00:00, 06:00, 12:00, 18:00 UTC), so the endpoint answers at once
 - [ ] An "all time" period for the master metrics, and daily totals so each 6-hour refresh stays fast as the data grows
 - [ ] A way to change the master list without a restart, if it changes often

@@ -25,6 +25,26 @@ const mocks = vi.hoisted(() => ({
 
 vi.mock('../lib/cipseq-prisma.js', () => ({ cipseqPrisma: mocks }));
 vi.mock('../lib/prisma.js', () => ({ prisma: { user: mocks.user } }));
+const billing = vi.hoisted(() => ({ paidPlanFor: vi.fn() }));
+vi.mock('../billing/paid-plan.js', () => billing);
+
+const PERIOD_END = new Date('2027-01-15T00:00:00.000Z');
+const pro = (limits: Partial<Record<string, number | null>> = {}) => ({
+  code: 'pro',
+  name: 'Pro',
+  limits: {
+    projects: 10,
+    groupsPerProject: 20,
+    peoplePerGroup: 50,
+    devices: 5,
+    encryptionsPerMonth: null,
+    decryptionsPerMonth: null,
+    ...limits,
+  },
+  status: 'ACTIVE',
+  currentPeriodEnd: PERIOD_END,
+  cancelAtPeriodEnd: false,
+});
 
 const MASTERS = 'Boss@Cipherion.test, ops@cipherion.test';
 const master = {
@@ -47,6 +67,7 @@ describe('plan limits', () => {
     vi.resetAllMocks();
     vi.stubEnv('MASTER_EMAILS', MASTERS);
     resetMasterCache();
+    billing.paidPlanFor.mockResolvedValue(null);
   });
 
   afterEach(() => {
@@ -158,6 +179,31 @@ describe('plan limits', () => {
       expect(mocks.project.count).not.toHaveBeenCalled();
       expect(mocks.$executeRaw).not.toHaveBeenCalled();
     });
+
+    it("uses a paid tier's limit and names the tier", async () => {
+      billing.paidPlanFor.mockResolvedValue(pro());
+      mocks.project.count.mockResolvedValue(9);
+      await expect(assertProjectAllowed(user)).resolves.toBeUndefined();
+
+      mocks.project.count.mockResolvedValue(10);
+      await expect(refusal(assertProjectAllowed(user))).resolves.toMatchObject({
+        code: 'PLAN_LIMIT_REACHED',
+        limit: 'projects',
+        max: 10,
+        message: 'The Pro plan allows 10 projects',
+      });
+      expect(billing.paidPlanFor).toHaveBeenCalledWith(
+        user.id,
+        expect.any(Date),
+      );
+    });
+
+    it('counts nothing when the tier is unlimited', async () => {
+      billing.paidPlanFor.mockResolvedValue(pro({ projects: null }));
+      await assertProjectAllowed(user, tx);
+      expect(mocks.project.count).not.toHaveBeenCalled();
+      expect(mocks.$executeRaw).not.toHaveBeenCalled();
+    });
   });
 
   describe('assertGroupAllowed', () => {
@@ -176,6 +222,17 @@ describe('plan limits', () => {
       mocks.user.findUnique.mockResolvedValue(master);
       await assertGroupAllowed({ ...project, adminUserId: master.id });
       expect(mocks.group.count).not.toHaveBeenCalled();
+    });
+
+    it("follows the project admin's tier", async () => {
+      mocks.user.findUnique.mockResolvedValue(user);
+      billing.paidPlanFor.mockResolvedValue(pro());
+      mocks.group.count.mockResolvedValue(2);
+      await expect(assertGroupAllowed(project)).resolves.toBeUndefined();
+      expect(billing.paidPlanFor).toHaveBeenCalledWith(
+        project.adminUserId,
+        expect.any(Date),
+      );
     });
   });
 
@@ -265,6 +322,25 @@ describe('plan limits', () => {
         resetsAt: '2026-12-01T00:00:00.000Z',
       });
     });
+
+    it('neither locks nor counts on an unlimited tier', async () => {
+      billing.paidPlanFor.mockResolvedValue(pro());
+      await expect(
+        usageRefusal(tx, user.id, 'ENCRYPT', now),
+      ).resolves.toBeNull();
+      expect(mocks.envelopeDelivery.count).not.toHaveBeenCalled();
+      expect(mocks.$executeRaw).not.toHaveBeenCalled();
+    });
+
+    it("refuses at a paid tier's monthly limit", async () => {
+      billing.paidPlanFor.mockResolvedValue(pro({ encryptionsPerMonth: 3 }));
+      mocks.envelopeDelivery.count.mockResolvedValue(3);
+      const refused = await usageRefusal(tx, user.id, 'ENCRYPT', now);
+      expect(refused?.getResponse()).toMatchObject({
+        max: 3,
+        message: 'The Pro plan allows 3 encryptions a month',
+      });
+    });
   });
 
   describe('planLimitsFor', () => {
@@ -281,6 +357,13 @@ describe('plan limits', () => {
     it('gives the free-plan maximums and what is used', async () => {
       await expect(planLimitsFor(user, now)).resolves.toEqual({
         master: false,
+        plan: {
+          code: 'free',
+          name: 'Free',
+          status: null,
+          currentPeriodEnd: null,
+          cancelAtPeriodEnd: false,
+        },
         projects: { max: 1, used: 1 },
         groupsPerProject: 2,
         peoplePerGroup: 3,
@@ -298,10 +381,31 @@ describe('plan limits', () => {
       });
     });
 
+    it("gives a subscriber the tier's maximums and its period", async () => {
+      billing.paidPlanFor.mockResolvedValue(
+        pro({ projects: 10, devices: null }),
+      );
+      await expect(planLimitsFor(user, now)).resolves.toMatchObject({
+        master: false,
+        plan: {
+          code: 'pro',
+          name: 'Pro',
+          status: 'ACTIVE',
+          currentPeriodEnd: PERIOD_END,
+          cancelAtPeriodEnd: false,
+        },
+        projects: { max: 10, used: 1 },
+        devices: { max: null, used: 2 },
+        encryptions: { max: null, used: 7 },
+      });
+    });
+
     it('gives the master no maximums', async () => {
       const limits = await planLimitsFor(master, now);
+      expect(billing.paidPlanFor).not.toHaveBeenCalled();
       expect(limits).toMatchObject({
         master: true,
+        plan: { code: 'master', status: null },
         projects: { max: null, used: 1 },
         groupsPerProject: null,
         peoplePerGroup: null,

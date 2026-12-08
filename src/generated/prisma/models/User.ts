@@ -202,6 +202,7 @@ export type UserWhereInput = {
   accounts?: Prisma.AccountListRelationFilter
   settings?: Prisma.XOR<Prisma.UserSettingsNullableScalarRelationFilter, Prisma.UserSettingsWhereInput> | null
   accountProfile?: Prisma.XOR<Prisma.AccountProfileNullableScalarRelationFilter, Prisma.AccountProfileWhereInput> | null
+  contact?: Prisma.XOR<Prisma.UserContactNullableScalarRelationFilter, Prisma.UserContactWhereInput> | null
   termsAccepted?: Prisma.TermsAcceptanceListRelationFilter
 }
 
@@ -217,6 +218,7 @@ export type UserOrderByWithRelationInput = {
   accounts?: Prisma.AccountOrderByRelationAggregateInput
   settings?: Prisma.UserSettingsOrderByWithRelationInput
   accountProfile?: Prisma.AccountProfileOrderByWithRelationInput
+  contact?: Prisma.UserContactOrderByWithRelationInput
   termsAccepted?: Prisma.TermsAcceptanceOrderByRelationAggregateInput
 }
 
@@ -235,6 +237,7 @@ export type UserWhereUniqueInput = Prisma.AtLeast<{
   accounts?: Prisma.AccountListRelationFilter
   settings?: Prisma.XOR<Prisma.UserSettingsNullableScalarRelationFilter, Prisma.UserSettingsWhereInput> | null
   accountProfile?: Prisma.XOR<Prisma.AccountProfileNullableScalarRelationFilter, Prisma.AccountProfileWhereInput> | null
+  contact?: Prisma.XOR<Prisma.UserContactNullableScalarRelationFilter, Prisma.UserContactWhereInput> | null
   termsAccepted?: Prisma.TermsAcceptanceListRelationFilter
 }, "id" | "email">
 
@@ -276,6 +279,7 @@ export type UserCreateInput = {
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsCreateNestedOneWithoutUserInput
   accountProfile?: Prisma.AccountProfileCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactCreateNestedOneWithoutUserInput
   termsAccepted?: Prisma.TermsAcceptanceCreateNestedManyWithoutUserInput
 }
 
@@ -291,6 +295,7 @@ export type UserUncheckedCreateInput = {
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsUncheckedCreateNestedOneWithoutUserInput
   accountProfile?: Prisma.AccountProfileUncheckedCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactUncheckedCreateNestedOneWithoutUserInput
   termsAccepted?: Prisma.TermsAcceptanceUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -306,6 +311,7 @@ export type UserUpdateInput = {
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUpdateOneWithoutUserNestedInput
   accountProfile?: Prisma.AccountProfileUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUpdateOneWithoutUserNestedInput
   termsAccepted?: Prisma.TermsAcceptanceUpdateManyWithoutUserNestedInput
 }
 
@@ -321,6 +327,7 @@ export type UserUncheckedUpdateInput = {
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUncheckedUpdateOneWithoutUserNestedInput
   accountProfile?: Prisma.AccountProfileUncheckedUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUncheckedUpdateOneWithoutUserNestedInput
   termsAccepted?: Prisma.TermsAcceptanceUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -433,6 +440,20 @@ export type UserUpdateOneRequiredWithoutAccountProfileNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutAccountProfileInput, Prisma.UserUpdateWithoutAccountProfileInput>, Prisma.UserUncheckedUpdateWithoutAccountProfileInput>
 }
 
+export type UserCreateNestedOneWithoutContactInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutContactInput, Prisma.UserUncheckedCreateWithoutContactInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutContactInput
+  connect?: Prisma.UserWhereUniqueInput
+}
+
+export type UserUpdateOneRequiredWithoutContactNestedInput = {
+  create?: Prisma.XOR<Prisma.UserCreateWithoutContactInput, Prisma.UserUncheckedCreateWithoutContactInput>
+  connectOrCreate?: Prisma.UserCreateOrConnectWithoutContactInput
+  upsert?: Prisma.UserUpsertWithoutContactInput
+  connect?: Prisma.UserWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.UserUpdateToOneWithWhereWithoutContactInput, Prisma.UserUpdateWithoutContactInput>, Prisma.UserUncheckedUpdateWithoutContactInput>
+}
+
 export type UserCreateNestedOneWithoutTermsAcceptedInput = {
   create?: Prisma.XOR<Prisma.UserCreateWithoutTermsAcceptedInput, Prisma.UserUncheckedCreateWithoutTermsAcceptedInput>
   connectOrCreate?: Prisma.UserCreateOrConnectWithoutTermsAcceptedInput
@@ -486,6 +507,7 @@ export type UserCreateWithoutSettingsInput = {
   sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
   accountProfile?: Prisma.AccountProfileCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactCreateNestedOneWithoutUserInput
   termsAccepted?: Prisma.TermsAcceptanceCreateNestedManyWithoutUserInput
 }
 
@@ -500,6 +522,7 @@ export type UserUncheckedCreateWithoutSettingsInput = {
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
   accountProfile?: Prisma.AccountProfileUncheckedCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactUncheckedCreateNestedOneWithoutUserInput
   termsAccepted?: Prisma.TermsAcceptanceUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -530,6 +553,7 @@ export type UserUpdateWithoutSettingsInput = {
   sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
   accountProfile?: Prisma.AccountProfileUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUpdateOneWithoutUserNestedInput
   termsAccepted?: Prisma.TermsAcceptanceUpdateManyWithoutUserNestedInput
 }
 
@@ -544,6 +568,7 @@ export type UserUncheckedUpdateWithoutSettingsInput = {
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
   accountProfile?: Prisma.AccountProfileUncheckedUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUncheckedUpdateOneWithoutUserNestedInput
   termsAccepted?: Prisma.TermsAcceptanceUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -558,6 +583,7 @@ export type UserCreateWithoutAccountProfileInput = {
   sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactCreateNestedOneWithoutUserInput
   termsAccepted?: Prisma.TermsAcceptanceCreateNestedManyWithoutUserInput
 }
 
@@ -572,6 +598,7 @@ export type UserUncheckedCreateWithoutAccountProfileInput = {
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsUncheckedCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactUncheckedCreateNestedOneWithoutUserInput
   termsAccepted?: Prisma.TermsAcceptanceUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -602,6 +629,7 @@ export type UserUpdateWithoutAccountProfileInput = {
   sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUpdateOneWithoutUserNestedInput
   termsAccepted?: Prisma.TermsAcceptanceUpdateManyWithoutUserNestedInput
 }
 
@@ -616,6 +644,83 @@ export type UserUncheckedUpdateWithoutAccountProfileInput = {
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUncheckedUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUncheckedUpdateOneWithoutUserNestedInput
+  termsAccepted?: Prisma.TermsAcceptanceUncheckedUpdateManyWithoutUserNestedInput
+}
+
+export type UserCreateWithoutContactInput = {
+  id?: string
+  name: string
+  email: string
+  emailVerified?: boolean
+  image?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
+  accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
+  settings?: Prisma.UserSettingsCreateNestedOneWithoutUserInput
+  accountProfile?: Prisma.AccountProfileCreateNestedOneWithoutUserInput
+  termsAccepted?: Prisma.TermsAcceptanceCreateNestedManyWithoutUserInput
+}
+
+export type UserUncheckedCreateWithoutContactInput = {
+  id?: string
+  name: string
+  email: string
+  emailVerified?: boolean
+  image?: string | null
+  createdAt?: Date | string
+  updatedAt?: Date | string
+  sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
+  accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
+  settings?: Prisma.UserSettingsUncheckedCreateNestedOneWithoutUserInput
+  accountProfile?: Prisma.AccountProfileUncheckedCreateNestedOneWithoutUserInput
+  termsAccepted?: Prisma.TermsAcceptanceUncheckedCreateNestedManyWithoutUserInput
+}
+
+export type UserCreateOrConnectWithoutContactInput = {
+  where: Prisma.UserWhereUniqueInput
+  create: Prisma.XOR<Prisma.UserCreateWithoutContactInput, Prisma.UserUncheckedCreateWithoutContactInput>
+}
+
+export type UserUpsertWithoutContactInput = {
+  update: Prisma.XOR<Prisma.UserUpdateWithoutContactInput, Prisma.UserUncheckedUpdateWithoutContactInput>
+  create: Prisma.XOR<Prisma.UserCreateWithoutContactInput, Prisma.UserUncheckedCreateWithoutContactInput>
+  where?: Prisma.UserWhereInput
+}
+
+export type UserUpdateToOneWithWhereWithoutContactInput = {
+  where?: Prisma.UserWhereInput
+  data: Prisma.XOR<Prisma.UserUpdateWithoutContactInput, Prisma.UserUncheckedUpdateWithoutContactInput>
+}
+
+export type UserUpdateWithoutContactInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
+  accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
+  settings?: Prisma.UserSettingsUpdateOneWithoutUserNestedInput
+  accountProfile?: Prisma.AccountProfileUpdateOneWithoutUserNestedInput
+  termsAccepted?: Prisma.TermsAcceptanceUpdateManyWithoutUserNestedInput
+}
+
+export type UserUncheckedUpdateWithoutContactInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.StringFieldUpdateOperationsInput | string
+  email?: Prisma.StringFieldUpdateOperationsInput | string
+  emailVerified?: Prisma.BoolFieldUpdateOperationsInput | boolean
+  image?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  updatedAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
+  accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
+  settings?: Prisma.UserSettingsUncheckedUpdateOneWithoutUserNestedInput
+  accountProfile?: Prisma.AccountProfileUncheckedUpdateOneWithoutUserNestedInput
   termsAccepted?: Prisma.TermsAcceptanceUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -631,6 +736,7 @@ export type UserCreateWithoutTermsAcceptedInput = {
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsCreateNestedOneWithoutUserInput
   accountProfile?: Prisma.AccountProfileCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactCreateNestedOneWithoutUserInput
 }
 
 export type UserUncheckedCreateWithoutTermsAcceptedInput = {
@@ -645,6 +751,7 @@ export type UserUncheckedCreateWithoutTermsAcceptedInput = {
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsUncheckedCreateNestedOneWithoutUserInput
   accountProfile?: Prisma.AccountProfileUncheckedCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactUncheckedCreateNestedOneWithoutUserInput
 }
 
 export type UserCreateOrConnectWithoutTermsAcceptedInput = {
@@ -675,6 +782,7 @@ export type UserUpdateWithoutTermsAcceptedInput = {
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUpdateOneWithoutUserNestedInput
   accountProfile?: Prisma.AccountProfileUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUpdateOneWithoutUserNestedInput
 }
 
 export type UserUncheckedUpdateWithoutTermsAcceptedInput = {
@@ -689,6 +797,7 @@ export type UserUncheckedUpdateWithoutTermsAcceptedInput = {
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUncheckedUpdateOneWithoutUserNestedInput
   accountProfile?: Prisma.AccountProfileUncheckedUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUncheckedUpdateOneWithoutUserNestedInput
 }
 
 export type UserCreateWithoutSessionsInput = {
@@ -702,6 +811,7 @@ export type UserCreateWithoutSessionsInput = {
   accounts?: Prisma.AccountCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsCreateNestedOneWithoutUserInput
   accountProfile?: Prisma.AccountProfileCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactCreateNestedOneWithoutUserInput
   termsAccepted?: Prisma.TermsAcceptanceCreateNestedManyWithoutUserInput
 }
 
@@ -716,6 +826,7 @@ export type UserUncheckedCreateWithoutSessionsInput = {
   accounts?: Prisma.AccountUncheckedCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsUncheckedCreateNestedOneWithoutUserInput
   accountProfile?: Prisma.AccountProfileUncheckedCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactUncheckedCreateNestedOneWithoutUserInput
   termsAccepted?: Prisma.TermsAcceptanceUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -746,6 +857,7 @@ export type UserUpdateWithoutSessionsInput = {
   accounts?: Prisma.AccountUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUpdateOneWithoutUserNestedInput
   accountProfile?: Prisma.AccountProfileUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUpdateOneWithoutUserNestedInput
   termsAccepted?: Prisma.TermsAcceptanceUpdateManyWithoutUserNestedInput
 }
 
@@ -760,6 +872,7 @@ export type UserUncheckedUpdateWithoutSessionsInput = {
   accounts?: Prisma.AccountUncheckedUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUncheckedUpdateOneWithoutUserNestedInput
   accountProfile?: Prisma.AccountProfileUncheckedUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUncheckedUpdateOneWithoutUserNestedInput
   termsAccepted?: Prisma.TermsAcceptanceUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -774,6 +887,7 @@ export type UserCreateWithoutAccountsInput = {
   sessions?: Prisma.SessionCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsCreateNestedOneWithoutUserInput
   accountProfile?: Prisma.AccountProfileCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactCreateNestedOneWithoutUserInput
   termsAccepted?: Prisma.TermsAcceptanceCreateNestedManyWithoutUserInput
 }
 
@@ -788,6 +902,7 @@ export type UserUncheckedCreateWithoutAccountsInput = {
   sessions?: Prisma.SessionUncheckedCreateNestedManyWithoutUserInput
   settings?: Prisma.UserSettingsUncheckedCreateNestedOneWithoutUserInput
   accountProfile?: Prisma.AccountProfileUncheckedCreateNestedOneWithoutUserInput
+  contact?: Prisma.UserContactUncheckedCreateNestedOneWithoutUserInput
   termsAccepted?: Prisma.TermsAcceptanceUncheckedCreateNestedManyWithoutUserInput
 }
 
@@ -818,6 +933,7 @@ export type UserUpdateWithoutAccountsInput = {
   sessions?: Prisma.SessionUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUpdateOneWithoutUserNestedInput
   accountProfile?: Prisma.AccountProfileUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUpdateOneWithoutUserNestedInput
   termsAccepted?: Prisma.TermsAcceptanceUpdateManyWithoutUserNestedInput
 }
 
@@ -832,6 +948,7 @@ export type UserUncheckedUpdateWithoutAccountsInput = {
   sessions?: Prisma.SessionUncheckedUpdateManyWithoutUserNestedInput
   settings?: Prisma.UserSettingsUncheckedUpdateOneWithoutUserNestedInput
   accountProfile?: Prisma.AccountProfileUncheckedUpdateOneWithoutUserNestedInput
+  contact?: Prisma.UserContactUncheckedUpdateOneWithoutUserNestedInput
   termsAccepted?: Prisma.TermsAcceptanceUncheckedUpdateManyWithoutUserNestedInput
 }
 
@@ -896,6 +1013,7 @@ export type UserSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = r
   accounts?: boolean | Prisma.User$accountsArgs<ExtArgs>
   settings?: boolean | Prisma.User$settingsArgs<ExtArgs>
   accountProfile?: boolean | Prisma.User$accountProfileArgs<ExtArgs>
+  contact?: boolean | Prisma.User$contactArgs<ExtArgs>
   termsAccepted?: boolean | Prisma.User$termsAcceptedArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["user"]>
@@ -936,6 +1054,7 @@ export type UserInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = 
   accounts?: boolean | Prisma.User$accountsArgs<ExtArgs>
   settings?: boolean | Prisma.User$settingsArgs<ExtArgs>
   accountProfile?: boolean | Prisma.User$accountProfileArgs<ExtArgs>
+  contact?: boolean | Prisma.User$contactArgs<ExtArgs>
   termsAccepted?: boolean | Prisma.User$termsAcceptedArgs<ExtArgs>
   _count?: boolean | Prisma.UserCountOutputTypeDefaultArgs<ExtArgs>
 }
@@ -949,6 +1068,7 @@ export type $UserPayload<ExtArgs extends runtime.Types.Extensions.InternalArgs =
     accounts: Prisma.$AccountPayload<ExtArgs>[]
     settings: Prisma.$UserSettingsPayload<ExtArgs> | null
     accountProfile: Prisma.$AccountProfilePayload<ExtArgs> | null
+    contact: Prisma.$UserContactPayload<ExtArgs> | null
     termsAccepted: Prisma.$TermsAcceptancePayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
@@ -1357,6 +1477,7 @@ export interface Prisma__UserClient<T, Null = never, ExtArgs extends runtime.Typ
   accounts<T extends Prisma.User$accountsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$accountsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AccountPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   settings<T extends Prisma.User$settingsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$settingsArgs<ExtArgs>>): Prisma.Prisma__UserSettingsClient<runtime.Types.Result.GetResult<Prisma.$UserSettingsPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   accountProfile<T extends Prisma.User$accountProfileArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$accountProfileArgs<ExtArgs>>): Prisma.Prisma__AccountProfileClient<runtime.Types.Result.GetResult<Prisma.$AccountProfilePayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
+  contact<T extends Prisma.User$contactArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$contactArgs<ExtArgs>>): Prisma.Prisma__UserContactClient<runtime.Types.Result.GetResult<Prisma.$UserContactPayload<ExtArgs>, T, "findUniqueOrThrow", GlobalOmitOptions> | null, null, ExtArgs, GlobalOmitOptions>
   termsAccepted<T extends Prisma.User$termsAcceptedArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.User$termsAcceptedArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$TermsAcceptancePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
@@ -1870,6 +1991,25 @@ export type User$accountProfileArgs<ExtArgs extends runtime.Types.Extensions.Int
    */
   include?: Prisma.AccountProfileInclude<ExtArgs> | null
   where?: Prisma.AccountProfileWhereInput
+}
+
+/**
+ * User.contact
+ */
+export type User$contactArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the UserContact
+   */
+  select?: Prisma.UserContactSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the UserContact
+   */
+  omit?: Prisma.UserContactOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.UserContactInclude<ExtArgs> | null
+  where?: Prisma.UserContactWhereInput
 }
 
 /**

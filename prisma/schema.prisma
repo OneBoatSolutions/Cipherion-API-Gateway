@@ -31,6 +31,7 @@ model User {
   accounts       Account[]
   settings       UserSettings?
   accountProfile AccountProfile?
+  contact        UserContact?
   termsAccepted  TermsAcceptance[]
 
   @@unique([email])
@@ -71,6 +72,19 @@ model AccountProfile {
   updatedAt   DateTime    @updatedAt
 
   @@map("accountProfile")
+}
+
+// The user's phone number, set on the profile (src/dashboard/contact.ts). Not
+// needed for the free plan; required before paying for one, because the payment
+// provider asks for it. No row means none was given. Never logged.
+model UserContact {
+  userId      String   @id
+  user        User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  // E.164, such as +919876543210.
+  phoneNumber String
+  updatedAt   DateTime @updatedAt
+
+  @@map("userContact")
 }
 
 // The Terms and Conditions, one row per published version, never changed after

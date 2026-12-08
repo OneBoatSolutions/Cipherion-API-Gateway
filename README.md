@@ -2,12 +2,12 @@
 
 A unified API gateway for the Cipherion product suite. It gives clients a single entry point, with shared authentication, rate limiting, validation and observability, and it hosts the backends of these products as modules of the same service:
 
-| Product | Description | Status |
-| --- | --- | --- |
-| **Dashboard** | Backend of the Cipherion web dashboard: profile, settings, account activity, billing/subscription | In progress |
-| **CipSeq** | Projects, groups, invitations, devices and key management. All crypto runs in the Cipherion KMS (gRPC over TLS); CipSeq stores the wrapped keys in its own PostgreSQL database | In progress |
-| **Cipherion EnQrypt** | Encryption service | Deferred |
-| **Zentriq** | Zentriq service | Deferred |
+| Product               | Description                                                                                                                                                                    | Status      |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------- |
+| **Dashboard**         | Backend of the Cipherion web dashboard: profile, settings, account activity, billing/subscription                                                                              | In progress |
+| **CipSeq**            | Projects, groups, invitations, devices and key management. All crypto runs in the Cipherion KMS (gRPC over TLS); CipSeq stores the wrapped keys in its own PostgreSQL database | In progress |
+| **Cipherion EnQrypt** | Encryption service                                                                                                                                                             | Deferred    |
+| **Zentriq**           | Zentriq service                                                                                                                                                                | Deferred    |
 
 > **Status:** early development. The core runtime (NestJS on Fastify, environment validation, Prisma/PostgreSQL, Redis, Better Auth and Nest Observe) is set up, and the auth, Dashboard and CipSeq project endpoints are live under `/api/v1`. The rest of the Dashboard and CipSeq modules are being built.
 
@@ -40,24 +40,24 @@ The console app sits behind Traefik on `PORT`. The [engine listener](#engine-lis
 - **Request validation**: a global `ValidationPipe` that removes unknown fields, rejects requests containing them, and returns errors in one consistent format.
 - **Configuration safety**: environment variables are checked with Joi when the app starts, so a misconfigured deployment fails immediately.
 - **Observability**: tracing, metrics, logs and error tracking through [NestJS Observe](https://observe.nestjs.com).
-- **Dashboard** *(in progress)*: profile, settings and account activity for the signed-in user. Billing/subscription is deferred.
-- **CipSeq** *(in progress)*: projects, groups, key rotation, in-app invitations, device registration and revocation, device certificates, and delivering keys to devices over the engine listener (available; the encrypt and decrypt response is not yet the full agreed contract). CipSeq calls the Cipherion KMS over gRPC for every crypto operation and keeps its data, including an audit event for each operation, in a separate PostgreSQL database.
-- **EnQrypt and Zentriq** *(deferred)*.
+- **Dashboard** _(in progress)_: profile, settings and account activity for the signed-in user, and paid tiers through Razorpay subscriptions for customers in India ([Billing](#billing)).
+- **CipSeq** _(in progress)_: projects, groups, key rotation, in-app invitations, device registration and revocation, device certificates, and delivering keys to devices over the engine listener (available; the encrypt and decrypt response is not yet the full agreed contract). CipSeq calls the Cipherion KMS over gRPC for every crypto operation and keeps its data, including an audit event for each operation, in a separate PostgreSQL database.
+- **EnQrypt and Zentriq** _(deferred)_.
 
 ## Tech stack
 
-| Area | Technology |
-| --- | --- |
-| Runtime | Node.js 22.23.2+, TypeScript (ESM) |
-| Framework | NestJS 12 with the Fastify adapter |
-| Database | PostgreSQL, Prisma ORM 7 (`@prisma/adapter-pg` driver adapter) |
-| Cache | Redis 7, `ioredis` |
-| KMS client | gRPC with mutual TLS (`@grpc/grpc-js`), types generated from `.proto` by `ts-proto` through `buf` |
-| Auth | Better Auth with the Prisma adapter and Redis secondary storage |
-| Validation | class-validator, class-transformer, Joi (environment) |
-| Observability | `@nestjs/observe` |
-| API docs | `@nestjs/swagger` (Swagger UI) with Better Auth's `openAPI()` plugin |
-| Tooling | Vitest, oxlint, Prettier |
+| Area          | Technology                                                                                        |
+| ------------- | ------------------------------------------------------------------------------------------------- |
+| Runtime       | Node.js 22.23.2+, TypeScript (ESM)                                                                |
+| Framework     | NestJS 12 with the Fastify adapter                                                                |
+| Database      | PostgreSQL, Prisma ORM 7 (`@prisma/adapter-pg` driver adapter)                                    |
+| Cache         | Redis 7, `ioredis`                                                                                |
+| KMS client    | gRPC with mutual TLS (`@grpc/grpc-js`), types generated from `.proto` by `ts-proto` through `buf` |
+| Auth          | Better Auth with the Prisma adapter and Redis secondary storage                                   |
+| Validation    | class-validator, class-transformer, Joi (environment)                                             |
+| Observability | `@nestjs/observe`                                                                                 |
+| API docs      | `@nestjs/swagger` (Swagger UI) with Better Auth's `openAPI()` plugin                              |
+| Tooling       | Vitest, oxlint, Prettier                                                                          |
 
 ## Project structure
 
@@ -160,48 +160,51 @@ The Prisma CLI configs (`prisma7.config.ts`, `prisma7.cipseq.config.ts`) choose 
 
 See [docs/environment.md](docs/environment.md) for when each one is required, local and production values, and the two CA files that are easy to mix up.
 
-| Variable | Required | Default | Description |
-| --- | --- | --- | --- |
-| `NODE_ENV` | No | `development` | `development`, `test` or `production` |
-| `PORT` | No | `3000` | Port the gateway listens on (binds to `0.0.0.0`) |
-| `DATABASE_URL` | **Yes** | – | Auth database (users, sessions, settings), e.g. `postgresql://postgres:password@localhost:5432/cipherion_gateway` |
-| `CIPSEQ_DATABASE_URL` | **Yes** | – | CipSeq database (projects, groups, keys, devices, audit, billing), e.g. `postgresql://postgres:password@localhost:5432/cipherion_cipseq`. Must be a different database from `DATABASE_URL` when `NODE_ENV=production` |
-| `BETTER_AUTH_SECRET` | **Yes** | – | Secret used to sign sessions. Must be **at least 32 characters** |
-| `BETTER_AUTH_URL` | **Yes** | – | Public base URL of the gateway, e.g. `http://localhost:3000` |
-| `AUTH_TRUSTED_ORIGINS` | **Yes** | – | Comma-separated list of origins allowed to call auth endpoints (for example, the dashboard URL) |
-| `DATABASE_CA_CERT` | No | – | Path to a PEM file of CAs to trust for **both** databases' TLS certificates, for a Postgres signed by a private CA (self-hosted, or a platform's own CA). It may hold several CAs, so a CA can be rotated by listing the old and new one together. Leave unset when a public CA signed it. The certificate and host name are always verified, and the `sslmode` in the URL is ignored while this is set (`sslmode=disable` still disables TLS) |
-| `REDIS_URL` | **Yes** | – | Redis connection string (`redis://` or `rediss://` for TLS; `rediss://` is required when `NODE_ENV=production`), e.g. `redis://localhost:6379` |
-| `REDIS_CA_CERT` | No | – | Path to a PEM CA to trust for Redis's TLS certificate, for a self-signed one such as the local docker Redis. Only with `rediss://`; leave unset when a public CA signed it. The certificate is always verified |
-| `EMAIL_HOST` | **Yes**, except `NODE_ENV=test` | – | SMTP server for verification, password reset and password changed emails, e.g. `localhost` (Mailpit) |
-| `EMAIL_PORT` | **Yes**, except `NODE_ENV=test` | – | SMTP port. `465` uses TLS from the start, other ports upgrade with STARTTLS. Production requires TLS |
-| `EMAIL_USER`, `EMAIL_PASS` | No | – | SMTP login, both or neither (Mailpit takes none). `EMAIL_PASS` is **secret** |
-| `EMAIL_FROM` | **Yes**, except `NODE_ENV=test` | – | Sender of those emails, e.g. `Cipherion <no-reply@cipherion.com>`. Most providers only send as the login's own address |
-| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No | – | Google sign-in, on when both are set. Redirect URI: `<BETTER_AUTH_URL>/api/v1/auth/callback/google` |
-| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | No | – | GitHub sign-in, on when both are set. Redirect URI: `<BETTER_AUTH_URL>/api/v1/auth/callback/github` |
-| `SOCIAL_REDIRECT_BASE_URL` | No | `BETTER_AUTH_URL` | Origin Google and GitHub send the user back to. Set it to the dashboard's origin when the dashboard proxies `/api/v1/auth/*` to the gateway (otherwise sign-in fails with `state_mismatch`). The redirect URIs then become `<SOCIAL_REDIRECT_BASE_URL>/api/v1/auth/callback/google` and `/github`. No trailing slash |
-| `KMS_ADDRESS` | **Yes** | – | Cipherion KMS gRPC address as `host:port`, e.g. `localhost:50051` |
-| `KMS_CA_CERT` | **Yes** | – | Path to the PEM CA certificate that signed the KMS server certificate |
-| `KMS_CLIENT_CERT` | **Yes** | – | Path to the gateway's PEM client certificate (mutual TLS), signed by a CA the KMS trusts |
-| `KMS_CLIENT_KEY` | **Yes** | – | Path to the gateway's PEM client private key |
-| `DEVICE_ENGINE_ENABLED` | No | `false` | Starts the engine's TLS listener. `false` closes the port, and nothing turns the certificate checks off |
-| `DEVICE_ENGINE_HOST` | No | `0.0.0.0` | Listener address (`127.0.0.1` locally) |
-| `DEVICE_ENGINE_PORT` | No | `3443` | Listener port. Must differ from `PORT` |
-| `DEVICE_TLS_KEY` | When enabled | – | **Secret.** Path to the private key of the active server key |
-| `DEVICE_TLS_CERT` | When enabled | – | Path to its certificate |
-| `DEVICE_TLS_PIN_FILE` | When enabled | – | Path to the active pin. Start-up refuses a key that doesn't match it |
-| `DEVICE_CA_BUNDLE` | When enabled | – | Path to the device CAs (`device-ca-trust.pem`), holding every CA currently in a slot. Not the same file as `KMS_CA_CERT` |
-| `MASTER_EMAILS` | No | – | Comma-separated emails of the master accounts: no free-plan limits, and the only ones that can read `GET /api/v1/master/metrics`, e.g. `you@cipherion.com,ops@cipherion.com`. Each counts only once its address is verified. Unset means no master. The old `MASTER_EMAIL` is refused at startup |
-| `FREE_PLAN_MAX_PROJECTS` | No | `1` | Projects a non-master user can be admin of (deleted ones don't count) |
-| `FREE_PLAN_MAX_GROUPS_PER_PROJECT` | No | `2` | Live groups per project of a non-master admin |
-| `FREE_PLAN_MAX_PEOPLE_PER_GROUP` | No | `3` | Members besides the project admin plus open invitations, per group of a non-master admin |
-| `FREE_PLAN_MAX_DEVICES` | No | `1` | Active devices per non-master user (revoked ones don't count) |
-| `FREE_PLAN_MAX_ENCRYPTIONS_PER_MONTH` | No | `500` | Encryptions per non-master user per calendar month (UTC) |
-| `FREE_PLAN_MAX_DECRYPTIONS_PER_MONTH` | No | `500` | Decryptions per non-master user per calendar month (UTC), counted apart from encryptions |
-| `SKIP_MIGRATIONS` | No | `false` | `true` stops the container entrypoint from applying migrations, when a release job runs them instead |
-| `MIGRATE_ATTEMPTS` | No | `5` | Tries per database for the entrypoint's migrations, while the database is still starting |
-| `MIGRATE_RETRY_SECONDS` | No | `5` | Seconds between those tries |
-| `OBSERVE_APP_KEY` | No | – | NestJS Observe app key |
-| `OBSERVE_APP_SECRET` | No | – | NestJS Observe app secret |
+| Variable                                   | Required                        | Default           | Description                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------------------------------------------ | ------------------------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `NODE_ENV`                                 | No                              | `development`     | `development`, `test` or `production`                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `PORT`                                     | No                              | `3000`            | Port the gateway listens on (binds to `0.0.0.0`)                                                                                                                                                                                                                                                                                                                                                                                               |
+| `DATABASE_URL`                             | **Yes**                         | –                 | Auth database (users, sessions, settings), e.g. `postgresql://postgres:password@localhost:5432/cipherion_gateway`                                                                                                                                                                                                                                                                                                                              |
+| `CIPSEQ_DATABASE_URL`                      | **Yes**                         | –                 | CipSeq database (projects, groups, keys, devices, audit, billing), e.g. `postgresql://postgres:password@localhost:5432/cipherion_cipseq`. Must be a different database from `DATABASE_URL` when `NODE_ENV=production`                                                                                                                                                                                                                          |
+| `BETTER_AUTH_SECRET`                       | **Yes**                         | –                 | Secret used to sign sessions. Must be **at least 32 characters**                                                                                                                                                                                                                                                                                                                                                                               |
+| `BETTER_AUTH_URL`                          | **Yes**                         | –                 | Public base URL of the gateway, e.g. `http://localhost:3000`                                                                                                                                                                                                                                                                                                                                                                                   |
+| `AUTH_TRUSTED_ORIGINS`                     | **Yes**                         | –                 | Comma-separated list of origins allowed to call auth endpoints (for example, the dashboard URL)                                                                                                                                                                                                                                                                                                                                                |
+| `DATABASE_CA_CERT`                         | No                              | –                 | Path to a PEM file of CAs to trust for **both** databases' TLS certificates, for a Postgres signed by a private CA (self-hosted, or a platform's own CA). It may hold several CAs, so a CA can be rotated by listing the old and new one together. Leave unset when a public CA signed it. The certificate and host name are always verified, and the `sslmode` in the URL is ignored while this is set (`sslmode=disable` still disables TLS) |
+| `REDIS_URL`                                | **Yes**                         | –                 | Redis connection string (`redis://` or `rediss://` for TLS; `rediss://` is required when `NODE_ENV=production`), e.g. `redis://localhost:6379`                                                                                                                                                                                                                                                                                                 |
+| `REDIS_CA_CERT`                            | No                              | –                 | Path to a PEM CA to trust for Redis's TLS certificate, for a self-signed one such as the local docker Redis. Only with `rediss://`; leave unset when a public CA signed it. The certificate is always verified                                                                                                                                                                                                                                 |
+| `EMAIL_HOST`                               | **Yes**, except `NODE_ENV=test` | –                 | SMTP server for verification, password reset and password changed emails, e.g. `localhost` (Mailpit)                                                                                                                                                                                                                                                                                                                                           |
+| `EMAIL_PORT`                               | **Yes**, except `NODE_ENV=test` | –                 | SMTP port. `465` uses TLS from the start, other ports upgrade with STARTTLS. Production requires TLS                                                                                                                                                                                                                                                                                                                                           |
+| `EMAIL_USER`, `EMAIL_PASS`                 | No                              | –                 | SMTP login, both or neither (Mailpit takes none). `EMAIL_PASS` is **secret**                                                                                                                                                                                                                                                                                                                                                                   |
+| `EMAIL_FROM`                               | **Yes**, except `NODE_ENV=test` | –                 | Sender of those emails, e.g. `Cipherion <no-reply@cipherion.com>`. Most providers only send as the login's own address                                                                                                                                                                                                                                                                                                                         |
+| `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` | No                              | –                 | Google sign-in, on when both are set. Redirect URI: `<BETTER_AUTH_URL>/api/v1/auth/callback/google`                                                                                                                                                                                                                                                                                                                                            |
+| `GITHUB_CLIENT_ID`, `GITHUB_CLIENT_SECRET` | No                              | –                 | GitHub sign-in, on when both are set. Redirect URI: `<BETTER_AUTH_URL>/api/v1/auth/callback/github`                                                                                                                                                                                                                                                                                                                                            |
+| `SOCIAL_REDIRECT_BASE_URL`                 | No                              | `BETTER_AUTH_URL` | Origin Google and GitHub send the user back to. Set it to the dashboard's origin when the dashboard proxies `/api/v1/auth/*` to the gateway (otherwise sign-in fails with `state_mismatch`). The redirect URIs then become `<SOCIAL_REDIRECT_BASE_URL>/api/v1/auth/callback/google` and `/github`. No trailing slash                                                                                                                           |
+| `KMS_ADDRESS`                              | **Yes**                         | –                 | Cipherion KMS gRPC address as `host:port`, e.g. `localhost:50051`                                                                                                                                                                                                                                                                                                                                                                              |
+| `KMS_CA_CERT`                              | **Yes**                         | –                 | Path to the PEM CA certificate that signed the KMS server certificate                                                                                                                                                                                                                                                                                                                                                                          |
+| `KMS_CLIENT_CERT`                          | **Yes**                         | –                 | Path to the gateway's PEM client certificate (mutual TLS), signed by a CA the KMS trusts                                                                                                                                                                                                                                                                                                                                                       |
+| `KMS_CLIENT_KEY`                           | **Yes**                         | –                 | Path to the gateway's PEM client private key                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `DEVICE_ENGINE_ENABLED`                    | No                              | `false`           | Starts the engine's TLS listener. `false` closes the port, and nothing turns the certificate checks off                                                                                                                                                                                                                                                                                                                                        |
+| `DEVICE_ENGINE_HOST`                       | No                              | `0.0.0.0`         | Listener address (`127.0.0.1` locally)                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `DEVICE_ENGINE_PORT`                       | No                              | `3443`            | Listener port. Must differ from `PORT`                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `DEVICE_TLS_KEY`                           | When enabled                    | –                 | **Secret.** Path to the private key of the active server key                                                                                                                                                                                                                                                                                                                                                                                   |
+| `DEVICE_TLS_CERT`                          | When enabled                    | –                 | Path to its certificate                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| `DEVICE_TLS_PIN_FILE`                      | When enabled                    | –                 | Path to the active pin. Start-up refuses a key that doesn't match it                                                                                                                                                                                                                                                                                                                                                                           |
+| `DEVICE_CA_BUNDLE`                         | When enabled                    | –                 | Path to the device CAs (`device-ca-trust.pem`), holding every CA currently in a slot. Not the same file as `KMS_CA_CERT`                                                                                                                                                                                                                                                                                                                       |
+| `MASTER_EMAILS`                            | No                              | –                 | Comma-separated emails of the master accounts: no free-plan limits, and the only ones that can read `GET /api/v1/master/metrics`, e.g. `you@cipherion.com,ops@cipherion.com`. Each counts only once its address is verified. Unset means no master. The old `MASTER_EMAIL` is refused at startup                                                                                                                                               |
+| `FREE_PLAN_MAX_PROJECTS`                   | No                              | `1`               | Projects a non-master user can be admin of (deleted ones don't count)                                                                                                                                                                                                                                                                                                                                                                          |
+| `FREE_PLAN_MAX_GROUPS_PER_PROJECT`         | No                              | `2`               | Live groups per project of a non-master admin                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `FREE_PLAN_MAX_PEOPLE_PER_GROUP`           | No                              | `3`               | Members besides the project admin plus open invitations, per group of a non-master admin                                                                                                                                                                                                                                                                                                                                                       |
+| `FREE_PLAN_MAX_DEVICES`                    | No                              | `1`               | Active devices per non-master user (revoked ones don't count)                                                                                                                                                                                                                                                                                                                                                                                  |
+| `FREE_PLAN_MAX_ENCRYPTIONS_PER_MONTH`      | No                              | `500`             | Encryptions per non-master user per calendar month (UTC)                                                                                                                                                                                                                                                                                                                                                                                       |
+| `FREE_PLAN_MAX_DECRYPTIONS_PER_MONTH`      | No                              | `500`             | Decryptions per non-master user per calendar month (UTC), counted apart from encryptions                                                                                                                                                                                                                                                                                                                                                       |
+| `RAZORPAY_KEY_ID`                          | No                              | –                 | Razorpay key id for [billing](#billing), `rzp_test_…` or `rzp_live_…`. Public: Checkout gets it. All three `RAZORPAY_*` or none; without them billing answers `503`                                                                                                                                                                                                                                                                            |
+| `RAZORPAY_KEY_SECRET`                      | No                              | –                 | Razorpay key secret. Signs the API calls and checks Checkout's signature                                                                                                                                                                                                                                                                                                                                                                       |
+| `RAZORPAY_WEBHOOK_SECRET`                  | No                              | –                 | The secret set on the Razorpay webhook, at least 8 characters                                                                                                                                                                                                                                                                                                                                                                                  |
+| `SKIP_MIGRATIONS`                          | No                              | `false`           | `true` stops the container entrypoint from applying migrations, when a release job runs them instead                                                                                                                                                                                                                                                                                                                                           |
+| `MIGRATE_ATTEMPTS`                         | No                              | `5`               | Tries per database for the entrypoint's migrations, while the database is still starting                                                                                                                                                                                                                                                                                                                                                       |
+| `MIGRATE_RETRY_SECONDS`                    | No                              | `5`               | Seconds between those tries                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `OBSERVE_APP_KEY`                          | No                              | –                 | NestJS Observe app key                                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `OBSERVE_APP_SECRET`                       | No                              | –                 | NestJS Observe app secret                                                                                                                                                                                                                                                                                                                                                                                                                      |
 
 To generate a strong `BETTER_AUTH_SECRET`:
 
@@ -242,9 +245,9 @@ KMS_CLIENT_KEY=/home/you/.cipherion/kms-tls/gateway.key
 
 There are two Prisma setups, one per database. Every Prisma command needs `--config` to pick one:
 
-| Database | Config | Schema | Client |
-| --- | --- | --- | --- |
-| Auth (`DATABASE_URL`) | `prisma7.config.ts` | `prisma/schema.prisma` | `src/generated/prisma` |
+| Database                       | Config                     | Schema                        | Client                 |
+| ------------------------------ | -------------------------- | ----------------------------- | ---------------------- |
+| Auth (`DATABASE_URL`)          | `prisma7.config.ts`        | `prisma/schema.prisma`        | `src/generated/prisma` |
 | CipSeq (`CIPSEQ_DATABASE_URL`) | `prisma7.cipseq.config.ts` | `prisma/cipseq/schema.prisma` | `src/generated/cipseq` |
 
 ```bash
@@ -283,14 +286,14 @@ The gateway calls the KMS through `kmsCall()` (`src/kms/kms-call.ts`):
 - **No retries:** creating or rotating keys twice isn't safe.
 - **Error mapping:**
 
-  | gRPC status from the KMS | HTTP status |
-  | --- | --- |
-  | `UNAVAILABLE`, `DEADLINE_EXCEEDED` | `503` |
-  | `INVALID_ARGUMENT`, `FAILED_PRECONDITION` | `400` |
-  | `NOT_FOUND` | `404` |
-  | `ALREADY_EXISTS` | `409` |
-  | `PERMISSION_DENIED` from an RPC listed in `PASSPHRASE_CHECKING_METHODS` (project rotation, group keys) | `403` |
-  | anything else | `502` |
+  | gRPC status from the KMS                                                                               | HTTP status |
+  | ------------------------------------------------------------------------------------------------------ | ----------- |
+  | `UNAVAILABLE`, `DEADLINE_EXCEEDED`                                                                     | `503`       |
+  | `INVALID_ARGUMENT`, `FAILED_PRECONDITION`                                                              | `400`       |
+  | `NOT_FOUND`                                                                                            | `404`       |
+  | `ALREADY_EXISTS`                                                                                       | `409`       |
+  | `PERMISSION_DENIED` from an RPC listed in `PASSPHRASE_CHECKING_METHODS` (project rotation, group keys) | `403`       |
+  | anything else                                                                                          | `502`       |
 
 - **No leaks:** clients get a generic message; the gRPC details go only to the `[KMS]` log. Request data, which includes passphrases, is never logged.
 
@@ -306,6 +309,7 @@ LOG   [KMS] Connection restored
 ### 5. Startup checks and connection logs
 
 Before Nest starts, the gateway checks every dependency at once, each with a 5-second timeout:
+
 - `SELECT 1` on both databases
 - `PING` to Redis
 - a `grpc.health.v1` check that the KMS answers `SERVING`
@@ -313,14 +317,14 @@ Before Nest starts, the gateway checks every dependency at once, each with a 5-s
 
 If any fails, it logs each failure and why, then **exits with that dependency's code**, so Docker, Kubernetes or systemd treat it as a failed start and you can tell which one it was:
 
-| Exit code | Unreachable |
-| --- | --- |
-| `10` | Auth database |
-| `11` | CipSeq database |
-| `12` | Redis |
-| `13` | KMS |
-| `14` | SMTP server |
-| `1` | Not a dependency: invalid configuration, such as a failed env validation or an unreadable certificate |
+| Exit code | Unreachable                                                                                           |
+| --------- | ----------------------------------------------------------------------------------------------------- |
+| `10`      | Auth database                                                                                         |
+| `11`      | CipSeq database                                                                                       |
+| `12`      | Redis                                                                                                 |
+| `13`      | KMS                                                                                                   |
+| `14`      | SMTP server                                                                                           |
+| `1`       | Not a dependency: invalid configuration, such as a failed env validation or an unreadable certificate |
 
 When several fail, every one is logged and the lowest code is used.
 
@@ -335,13 +339,13 @@ Only host, port and path are logged, never a user or password. In tests (`NODE_E
 
 While the gateway runs, each dependency logs **one** error when its connection is lost, with the reason, and **one** line when it's back:
 
-| Dependency | Log context | How it's watched | Example reason |
-| --- | --- | --- | --- |
-| Auth database | `[Database]` | `SELECT 1` every 5 s | `ECONNREFUSED`, `57P01 terminating connection due to administrator command` |
-| CipSeq database | `[CipSeqDatabase]` | `SELECT 1` every 5 s | same as above |
-| Redis | `[Redis]` | the client's connection events | `ECONNREFUSED`, `SELF_SIGNED_CERT_IN_CHAIN` |
-| KMS | `[KMS]` | the gRPC channel's state | `ECONNREFUSED`, `TLS: tlsv1 alert unknown ca` |
-| SMTP server | `[Mailer]` | a login every 60 s, and any failed send | `ESOCKET`, `ETIMEDOUT`, `EAUTH` |
+| Dependency      | Log context        | How it's watched                        | Example reason                                                              |
+| --------------- | ------------------ | --------------------------------------- | --------------------------------------------------------------------------- |
+| Auth database   | `[Database]`       | `SELECT 1` every 5 s                    | `ECONNREFUSED`, `57P01 terminating connection due to administrator command` |
+| CipSeq database | `[CipSeqDatabase]` | `SELECT 1` every 5 s                    | same as above                                                               |
+| Redis           | `[Redis]`          | the client's connection events          | `ECONNREFUSED`, `SELF_SIGNED_CERT_IN_CHAIN`                                 |
+| KMS             | `[KMS]`            | the gRPC channel's state                | `ECONNREFUSED`, `TLS: tlsv1 alert unknown ca`                               |
+| SMTP server     | `[Mailer]`         | a login every 60 s, and any failed send | `ESOCKET`, `ETIMEDOUT`, `EAUTH`                                             |
 
 ```
 ERROR [Database] Connection lost, reconnecting: ECONNREFUSED
@@ -352,6 +356,7 @@ LOG   [Mailer] Connection restored (3 emails not sent during the outage)
 During an SMTP outage, failed emails aren't logged one by one. The restored line gives the count. `/ready` reports outages in its response but doesn't log them.
 
 **System events.** Every startup connection, lost connection and restored connection is also written to the `systemEvent` table in the auth database. Each row has:
+
 - the service and the event (`CONNECTION_ESTABLISHED`, `CONNECTION_LOST` or `CONNECTION_RESTORED`)
 - the reason, for a lost connection
 - the gateway instance (`hostname:pid`)
@@ -385,29 +390,29 @@ The API documentation is at http://localhost:3000/api/v1/docs.
 
 ## Scripts
 
-| Command | Description |
-| --- | --- |
-| `npm run start` | Start the app |
-| `npm run start:dev` | Start in watch mode |
-| `npm run start:debug` | Start in debug mode with watch |
-| `npm run build` | Compile to `dist/` |
-| `npm run start:prod` | Run the compiled build (`node dist/main`) |
-| `npm run lint` | Lint `src/` and `test/` with oxlint (type-aware) |
-| `npm run format` | Format code with Prettier |
-| `npm run test` | Run unit tests (Vitest) |
-| `npm run test:watch` | Run unit tests in watch mode |
-| `npm run test:cov` | Run unit tests with coverage |
-| `npm run test:e2e` | Run end-to-end tests (needs both databases, Redis and the KMS running locally) |
-| `npm run proto:generate` | Regenerate the typed KMS gRPC client from `proto/kms` into `src/generated/kms` |
+| Command                     | Description                                                                                                                                                                                                                                    |
+| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run start`             | Start the app                                                                                                                                                                                                                                  |
+| `npm run start:dev`         | Start in watch mode                                                                                                                                                                                                                            |
+| `npm run start:debug`       | Start in debug mode with watch                                                                                                                                                                                                                 |
+| `npm run build`             | Compile to `dist/`                                                                                                                                                                                                                             |
+| `npm run start:prod`        | Run the compiled build (`node dist/main`)                                                                                                                                                                                                      |
+| `npm run lint`              | Lint `src/` and `test/` with oxlint (type-aware)                                                                                                                                                                                               |
+| `npm run format`            | Format code with Prettier                                                                                                                                                                                                                      |
+| `npm run test`              | Run unit tests (Vitest)                                                                                                                                                                                                                        |
+| `npm run test:watch`        | Run unit tests in watch mode                                                                                                                                                                                                                   |
+| `npm run test:cov`          | Run unit tests with coverage                                                                                                                                                                                                                   |
+| `npm run test:e2e`          | Run end-to-end tests (needs both databases, Redis and the KMS running locally)                                                                                                                                                                 |
+| `npm run proto:generate`    | Regenerate the typed KMS gRPC client from `proto/kms` into `src/generated/kms`                                                                                                                                                                 |
 | `npm run users:migrate-ids` | One-off: gives users created before UUID ids a UUID v4, in both databases, and signs them out. Dry run by default; `-- --apply` makes the change. Stop the gateway and back up both databases first. Safe to rerun, and resumes if interrupted |
 
 ## API documentation
 
 Outside production, the gateway serves an OpenAPI 3.1 document:
 
-| Path | Description |
-| --- | --- |
-| `/api/v1/docs` | Swagger UI |
+| Path                | Description                                                         |
+| ------------------- | ------------------------------------------------------------------- |
+| `/api/v1/docs`      | Swagger UI                                                          |
 | `/api/v1/docs-json` | The OpenAPI document as JSON (for Postman, client generators, etc.) |
 
 The document combines the gateway's own controllers with every Better Auth endpoint, generated by Better Auth's `openAPI()` plugin and listed under `/api/v1/auth` with the `auth` tag. The docs routes need no session.
@@ -427,7 +432,9 @@ export class ExampleController {
   @ApiCookieAuth()
   @ApiOkResponse({ type: ProfileResponse })
   @Get('me')
-  me(@CurrentUser() user: AuthUser): ProfileResponse { /* … */ }
+  me(@CurrentUser() user: AuthUser): ProfileResponse {
+    /* … */
+  }
 }
 ```
 
@@ -435,23 +442,23 @@ export class ExampleController {
 
 Better Auth is mounted at `/api/v1/auth/*`. Sessions are returned as cookies, and browsers can only call these endpoints from an origin listed in `AUTH_TRUSTED_ORIGINS` (CORS with credentials). Better Auth also checks the `Origin` header of state-changing requests against that list, so the curl examples below send one.
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `POST` | `/api/v1/auth/sign-up/email` | Create an account (`name`, `email`, `password`). Returns no session; emails a 6-digit verification code |
-| `POST` | `/api/v1/auth/email-otp/verify-email` | Verify the address (`email`, `otp`). Returns `{ status: true, token: null, user }` and creates no session. 5 per minute per IP |
-| `POST` | `/api/v1/auth/email-otp/send-verification-otp` | Send a new code (`email`, `type: "email-verification"`; any other `type` answers `400`). Answers the same whether or not the account exists. 3 per minute per IP |
-| `POST` | `/api/v1/auth/sign-in/email` | Sign in (`email`, `password`) and receive the session cookie. `403` `EMAIL_NOT_VERIFIED` until verified, which also sends a new code |
-| `POST` | `/api/v1/auth/email-otp/request-password-reset` | Email a reset code (`email`). Answers the same whether or not the account exists. 3 per minute per IP |
-| `POST` | `/api/v1/auth/email-otp/reset-password` | Set the new password (`email`, `otp`, `password`). Works once; ends every session and marks the email verified. 5 per minute per IP |
-| `POST` | `/api/v1/auth/change-password` | Signed in: `currentPassword`, `newPassword`. Always signs out every other session, keeps this one with a fresh cookie, and emails the owner |
-| `POST` | `/api/v1/auth/sign-in/social` | `provider` (`google` or `github`), `callbackURL`, optional `errorCallbackURL`. Returns `{ url }` for the browser; `404` if that provider isn't configured |
-| `GET` | `/api/v1/auth/callback/:provider` | Where Google or GitHub send the user back. Sets the session cookie and redirects to `callbackURL`. `504` after 10 seconds |
-| `GET` | `/api/v1/auth/desktop/start` | Opened by the CipSeQ desktop agent in the browser: `provider`, `port` (1024–65535), `state`, `challenge` (S256), `challenge_method=S256`. Keeps the flow in Redis for 10 minutes and redirects to `/desktop/begin`. A malformed link or an unconfigured provider answers a `400` page; 20 starts per minute per IP |
-| `GET` | `/api/v1/auth/desktop/begin` | `flow`. On `SOCIAL_REDIRECT_BASE_URL` (else `BETTER_AUTH_URL`): sets the OAuth state cookie and redirects to Google or GitHub. Once per flow |
-| `GET` | `/api/v1/auth/desktop/finish` | Where the provider sign-in ends. Takes the flow once, makes a one-time code for a session newer than the flow, clears the browser's session cookie, and redirects to `http://127.0.0.1:<port>/callback?code=…&state=…` (or `error=…`) |
-| `POST` | `/api/v1/auth/one-time-token/verify` | The agent redeems the code: `token`, `verifier` (PKCE). Returns `{ session, user }` and the signed token in `set-auth-token`. Each code works once, for 3 minutes, only with its verifier; 10 per minute per IP. Codes can't be made over HTTP (`/one-time-token/generate` answers `400`) |
-| `GET` | `/api/v1/auth/get-session` | Current user and session, or `null` |
-| `POST` | `/api/v1/auth/sign-out` | End the current session |
+| Method | Path                                            | Description                                                                                                                                                                                                                                                                                                        |
+| ------ | ----------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST` | `/api/v1/auth/sign-up/email`                    | Create an account (`name`, `email`, `password`). Returns no session; emails a 6-digit verification code                                                                                                                                                                                                            |
+| `POST` | `/api/v1/auth/email-otp/verify-email`           | Verify the address (`email`, `otp`). Returns `{ status: true, token: null, user }` and creates no session. 5 per minute per IP                                                                                                                                                                                     |
+| `POST` | `/api/v1/auth/email-otp/send-verification-otp`  | Send a new code (`email`, `type: "email-verification"`; any other `type` answers `400`). Answers the same whether or not the account exists. 3 per minute per IP                                                                                                                                                   |
+| `POST` | `/api/v1/auth/sign-in/email`                    | Sign in (`email`, `password`) and receive the session cookie. `403` `EMAIL_NOT_VERIFIED` until verified, which also sends a new code                                                                                                                                                                               |
+| `POST` | `/api/v1/auth/email-otp/request-password-reset` | Email a reset code (`email`). Answers the same whether or not the account exists. 3 per minute per IP                                                                                                                                                                                                              |
+| `POST` | `/api/v1/auth/email-otp/reset-password`         | Set the new password (`email`, `otp`, `password`). Works once; ends every session and marks the email verified. 5 per minute per IP                                                                                                                                                                                |
+| `POST` | `/api/v1/auth/change-password`                  | Signed in: `currentPassword`, `newPassword`. Always signs out every other session, keeps this one with a fresh cookie, and emails the owner                                                                                                                                                                        |
+| `POST` | `/api/v1/auth/sign-in/social`                   | `provider` (`google` or `github`), `callbackURL`, optional `errorCallbackURL`. Returns `{ url }` for the browser; `404` if that provider isn't configured                                                                                                                                                          |
+| `GET`  | `/api/v1/auth/callback/:provider`               | Where Google or GitHub send the user back. Sets the session cookie and redirects to `callbackURL`. `504` after 10 seconds                                                                                                                                                                                          |
+| `GET`  | `/api/v1/auth/desktop/start`                    | Opened by the CipSeQ desktop agent in the browser: `provider`, `port` (1024–65535), `state`, `challenge` (S256), `challenge_method=S256`. Keeps the flow in Redis for 10 minutes and redirects to `/desktop/begin`. A malformed link or an unconfigured provider answers a `400` page; 20 starts per minute per IP |
+| `GET`  | `/api/v1/auth/desktop/begin`                    | `flow`. On `SOCIAL_REDIRECT_BASE_URL` (else `BETTER_AUTH_URL`): sets the OAuth state cookie and redirects to Google or GitHub. Once per flow                                                                                                                                                                       |
+| `GET`  | `/api/v1/auth/desktop/finish`                   | Where the provider sign-in ends. Takes the flow once, makes a one-time code for a session newer than the flow, clears the browser's session cookie, and redirects to `http://127.0.0.1:<port>/callback?code=…&state=…` (or `error=…`)                                                                              |
+| `POST` | `/api/v1/auth/one-time-token/verify`            | The agent redeems the code: `token`, `verifier` (PKCE). Returns `{ session, user }` and the signed token in `set-auth-token`. Each code works once, for 3 minutes, only with its verifier; 10 per minute per IP. Codes can't be made over HTTP (`/one-time-token/generate` answers `400`)                          |
+| `GET`  | `/api/v1/auth/get-session`                      | Current user and session, or `null`                                                                                                                                                                                                                                                                                |
+| `POST` | `/api/v1/auth/sign-out`                         | End the current session                                                                                                                                                                                                                                                                                            |
 
 `callbackURL` and `errorCallbackURL` are the frontend's own pages. Their origin must be in `AUTH_TRUSTED_ORIGINS`, or the request answers `403`.
 
@@ -505,14 +512,17 @@ The e2e tests (`npm run test:e2e`) exercise these endpoints against the `.env.de
 
 Both endpoints are public, so load balancers and orchestrators can call them without a session.
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `GET` | `/api/v1/health` | Liveness: `200 {"status":"ok"}` whenever the process is running. It never checks dependencies, so a database or Redis outage doesn't get healthy instances restarted. |
-| `GET` | `/api/v1/ready` | Readiness: checks the auth database and the CipSeq database (`SELECT 1`), Redis (`PING`) and the KMS (`grpc.health.v1.Health/Check` must answer `SERVING`) together. `200` when all four answer; `503` when any is down or takes longer than 2 seconds. |
+| Method | Path             | Description                                                                                                                                                                                                                                             |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/health` | Liveness: `200 {"status":"ok"}` whenever the process is running. It never checks dependencies, so a database or Redis outage doesn't get healthy instances restarted.                                                                                   |
+| `GET`  | `/api/v1/ready`  | Readiness: checks the auth database and the CipSeq database (`SELECT 1`), Redis (`PING`) and the KMS (`grpc.health.v1.Health/Check` must answer `SERVING`) together. `200` when all four answer; `503` when any is down or takes longer than 2 seconds. |
 
 ```json
 // GET /api/v1/ready while Redis is down → 503
-{ "status": "error", "checks": { "database": "up", "cipseq": "up", "redis": "down", "kms": "up" } }
+{
+  "status": "error",
+  "checks": { "database": "up", "cipseq": "up", "redis": "down", "kms": "up" }
+}
 ```
 
 The response only says `up` or `down` for each dependency, never error details.
@@ -521,14 +531,14 @@ The response only says `up` or `down` for each dependency, never error details.
 
 Routes for the signed-in user's dashboard. They need the session cookie.
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `GET` | `/api/v1/dashboard/profile` | The user's `id`, `name`, `email`, `emailVerified`, `image` and `createdAt` from the session, plus `accountType` and `companyName`. |
-| `PATCH` | `/api/v1/dashboard/profile` | Changes the `name` (1–100 characters) and/or the `image` link (an `https` URL of at most 2048 characters, or `null` to remove it). It goes through Better Auth, so the user cached with the session in Redis is refreshed too. Other fields return `400`. |
-| `GET` | `/api/v1/dashboard/settings` | The user's settings. A user who has never saved settings gets the defaults: `{"timezone":"UTC","locale":"en","securityAlerts":true}`. |
-| `PATCH` | `/api/v1/dashboard/settings` | Updates only the fields sent: `timezone` (IANA, e.g. `Asia/Kolkata`), `locale` (BCP 47, e.g. `en-IN`) and `securityAlerts` (in-app alerts for security events). Invalid values or unknown fields return `400`. |
-| `GET` | `/api/v1/dashboard/account-type` | `{ accountType, companyName, chosenAt }`: `INDIVIDUAL` or `COMPANY`, used later to choose a subscription tier. All `null` until chosen. |
-| `PUT` | `/api/v1/dashboard/account-type` | Chooses the type once: `{"accountType":"INDIVIDUAL"}` or `{"accountType":"COMPANY","companyName":"Acme Labs"}` (1–200 characters, refused for an individual). The same type again answers `200` and renames a company; a different type answers `409`, and support changes it by hand. |
+| Method  | Path                             | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ------- | -------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`   | `/api/v1/dashboard/profile`      | The user's `id`, `name`, `email`, `emailVerified`, `image` and `createdAt` from the session, plus `accountType`, `companyName` and `phoneNumber`.                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `PATCH` | `/api/v1/dashboard/profile`      | Changes the `name` (1–100 characters), the `image` link (an `https` URL of at most 2048 characters, or `null` to remove it) and/or the `phoneNumber` (international format such as `+919876543210`, or `null` to remove it). Name and image go through Better Auth, so the user cached with the session in Redis is refreshed too; the phone number is stored on its own (`userContact`), never logged, and audited as `account.phone_set` / `account.phone_removed` without the number. The free plan needs no phone number; paying for a plan does. Other fields return `400`. |
+| `GET`   | `/api/v1/dashboard/settings`     | The user's settings. A user who has never saved settings gets the defaults: `{"timezone":"UTC","locale":"en","securityAlerts":true}`.                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `PATCH` | `/api/v1/dashboard/settings`     | Updates only the fields sent: `timezone` (IANA, e.g. `Asia/Kolkata`), `locale` (BCP 47, e.g. `en-IN`) and `securityAlerts` (in-app alerts for security events). Invalid values or unknown fields return `400`.                                                                                                                                                                                                                                                                                                                                                                   |
+| `GET`   | `/api/v1/dashboard/account-type` | `{ accountType, companyName, chosenAt }`: `INDIVIDUAL` or `COMPANY`, used later to choose a subscription tier. All `null` until chosen.                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `PUT`   | `/api/v1/dashboard/account-type` | Chooses the type once: `{"accountType":"INDIVIDUAL"}` or `{"accountType":"COMPANY","companyName":"Acme Labs"}` (1–200 characters, refused for an individual). The same type again answers `200` and renames a company; a different type answers `409`, and support changes it by hand.                                                                                                                                                                                                                                                                                           |
 
 Profile and settings responses also carry `accountType` and `companyName` (both `null` until chosen), and `/workspace` has them once as `account`. Settings can't change them: `PATCH /dashboard/settings` with `accountType` answers `400`.
 
@@ -544,36 +554,83 @@ The profile image is only a link (`user.image`): the gateway stores it and retur
 
 ```json
 {
-  "profile": { "id": "...", "name": "Ada Lovelace", "email": "ada@cipherion.com", "emailVerified": true, "createdAt": "..." },
+  "profile": {
+    "id": "...",
+    "name": "Ada Lovelace",
+    "email": "ada@cipherion.com",
+    "emailVerified": true,
+    "createdAt": "..."
+  },
   "settings": { "timezone": "UTC", "locale": "en", "securityAlerts": true },
   "account": {
-    "accountType": "COMPANY", "companyName": "Acme Labs",
+    "accountType": "COMPANY",
+    "companyName": "Acme Labs",
     "limits": {
       "master": false,
       "projects": { "max": 1, "used": 1 },
       "groupsPerProject": 2,
       "peoplePerGroup": 3,
       "devices": { "max": 1, "used": 1 },
-      "encryptions": { "max": 500, "used": 12, "resetsAt": "2026-12-01T00:00:00.000Z" },
-      "decryptions": { "max": 500, "used": 30, "resetsAt": "2026-12-01T00:00:00.000Z" }
+      "encryptions": {
+        "max": 500,
+        "used": 12,
+        "resetsAt": "2026-12-01T00:00:00.000Z"
+      },
+      "decryptions": {
+        "max": 500,
+        "used": 30,
+        "resetsAt": "2026-12-01T00:00:00.000Z"
+      }
     }
   },
   "projects": [
     {
-      "id": "...", "name": "Payments", "description": "...", "role": "ADMIN", "keyVersion": 2,
-      "createdAt": "...", "updatedAt": "...",
+      "id": "...",
+      "name": "Payments",
+      "description": "...",
+      "role": "ADMIN",
+      "keyVersion": 2,
+      "createdAt": "...",
+      "updatedAt": "...",
       "groups": [
         {
-          "id": "...", "projectId": "...", "name": "Finance", "description": "...", "role": "ADMIN", "gdekVersion": 3,
-          "createdAt": "...", "updatedAt": "...",
+          "id": "...",
+          "projectId": "...",
+          "name": "Finance",
+          "description": "...",
+          "role": "ADMIN",
+          "gdekVersion": 3,
+          "createdAt": "...",
+          "updatedAt": "...",
           "members": [
-            { "userId": "...", "name": "Ada Lovelace", "email": "ada@cipherion.com", "role": "ADMIN", "createdAt": "..." }
+            {
+              "userId": "...",
+              "name": "Ada Lovelace",
+              "email": "ada@cipherion.com",
+              "role": "ADMIN",
+              "createdAt": "..."
+            }
           ],
           "pendingInvitations": [
-            { "id": "...", "projectId": "...", "groupId": "...", "inviteeEmail": "grace@cipherion.com", "status": "PENDING_APPROVAL", "invitedByUserId": "...", "createdAt": "..." }
+            {
+              "id": "...",
+              "projectId": "...",
+              "groupId": "...",
+              "inviteeEmail": "grace@cipherion.com",
+              "status": "PENDING_APPROVAL",
+              "invitedByUserId": "...",
+              "createdAt": "..."
+            }
           ],
           "devices": [
-            { "deviceId": "dvc_...", "name": "Work laptop", "userId": "...", "status": "APPROVED", "approvedAt": "...", "latestEnvelopeVersion": 3 }
+            {
+              "deviceId": "dvc_...",
+              "name": "Work laptop",
+              "userId": "...",
+              "status": "APPROVED",
+              "approvedAt": "...",
+              "latestEnvelopeVersion": 3
+            }
           ]
         }
       ]
@@ -581,17 +638,34 @@ The profile image is only a link (`user.image`): the gateway stores it and retur
   ],
   "devices": [
     {
-      "id": "dvc_...", "name": "Work laptop", "status": "ACTIVE", "createdAt": "...", "revokedAt": null,
+      "id": "dvc_...",
+      "name": "Work laptop",
+      "status": "ACTIVE",
+      "createdAt": "...",
+      "revokedAt": null,
       "groups": [
-        { "projectId": "...", "groupId": "...", "groupName": "Finance", "status": "APPROVED", "approvedAt": "...", "revokedAt": null }
+        {
+          "projectId": "...",
+          "groupId": "...",
+          "groupName": "Finance",
+          "status": "APPROVED",
+          "approvedAt": "...",
+          "revokedAt": null
+        }
       ]
     }
   ],
   "notifications": [
     {
-      "type": "INVITATION_APPROVAL", "id": "...", "projectId": "...", "projectName": "Payments",
-      "groupId": "...", "groupName": "Finance", "inviteeEmail": "grace@cipherion.com",
-      "invitedByName": "Linus Torvalds", "createdAt": "..."
+      "type": "INVITATION_APPROVAL",
+      "id": "...",
+      "projectId": "...",
+      "projectName": "Payments",
+      "groupId": "...",
+      "groupName": "Finance",
+      "inviteeEmail": "grace@cipherion.com",
+      "invitedByName": "Linus Torvalds",
+      "createdAt": "..."
     }
   ]
 }
@@ -602,19 +676,19 @@ The profile image is only a link (`user.image`): the gateway stores it and retur
 - **Members:** `name` and `email` come from the auth database, and are `null` if the account no longer exists.
 - **Notifications:** things for the user to act on or know about, newest first. The `id` is the invitation, device or group it's about.
 
-  | `type` | Who gets it | Extra fields | Goes away when |
-  | --- | --- | --- | --- |
-  | `INVITATION_RECEIVED` | The invitee, by signed-in email | `invitedByName` | They answer it |
-  | `INVITATION_APPROVAL` | Project admin | `inviteeEmail`, `invitedByName` | It's handled |
-  | `DEVICE_APPROVAL` | Project admin | `deviceId`, `deviceName`, `deviceUserName`, `groups` | It's handled |
-  | `ENVELOPES_IN_PROGRESS` | Project admin | `jobKind`, `missingCount` | The job ends |
-  | `ENVELOPES_MISSING` | Project admin | `jobKind`, `failureReason`, `missingCount` | The admin resumes it and nothing is missing |
-  | `ENVELOPES_COMPLETED` | Project admin | `jobKind`, `envelopeCount` | The admin dismisses it |
-  | `DEVICE_CERTIFICATE_ISSUED` | The device's owner | `deviceId`, `deviceName`, `certificateOperation`, `serialNumber` | They dismiss it |
-  | `ACCESS_REFUSED` | Project admin and acting admin of the group; the owner of a removed device | `refusalReason`, `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`, `attemptCount`, `lastAttemptAt`; the group's fields except on the owner's own | They dismiss it ([refused access](#refused-access)) |
-  | `DEVICE_LOST` | Project admin and acting admin of each group a device deleted as lost was in | `refusalReason`, `deviceId`, `deviceName`, `deviceOs`, `deviceUserName` | They dismiss it, or it becomes `ACCESS_REFUSED` when the device is used |
-  | `KEY_ROTATION_RECOMMENDED` | Project admin | `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`, `keyVersion` | The group's key is rotated past `keyVersion`, or the admin dismisses it |
-  | `TERMS_ACCEPTANCE_REQUIRED` | Anyone who hasn't accepted the current Terms and Conditions | `id` (the version), `termsVersion`, `acceptBy`; `createdAt` is when it was published | They accept it ([Terms and Conditions](#terms-and-conditions)) |
+  | `type`                      | Who gets it                                                                  | Extra fields                                                                                                                                           | Goes away when                                                          |
+  | --------------------------- | ---------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------ | ----------------------------------------------------------------------- |
+  | `INVITATION_RECEIVED`       | The invitee, by signed-in email                                              | `invitedByName`                                                                                                                                        | They answer it                                                          |
+  | `INVITATION_APPROVAL`       | Project admin                                                                | `inviteeEmail`, `invitedByName`                                                                                                                        | It's handled                                                            |
+  | `DEVICE_APPROVAL`           | Project admin                                                                | `deviceId`, `deviceName`, `deviceUserName`, `groups`                                                                                                   | It's handled                                                            |
+  | `ENVELOPES_IN_PROGRESS`     | Project admin                                                                | `jobKind`, `missingCount`                                                                                                                              | The job ends                                                            |
+  | `ENVELOPES_MISSING`         | Project admin                                                                | `jobKind`, `failureReason`, `missingCount`                                                                                                             | The admin resumes it and nothing is missing                             |
+  | `ENVELOPES_COMPLETED`       | Project admin                                                                | `jobKind`, `envelopeCount`                                                                                                                             | The admin dismisses it                                                  |
+  | `DEVICE_CERTIFICATE_ISSUED` | The device's owner                                                           | `deviceId`, `deviceName`, `certificateOperation`, `serialNumber`                                                                                       | They dismiss it                                                         |
+  | `ACCESS_REFUSED`            | Project admin and acting admin of the group; the owner of a removed device   | `refusalReason`, `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`, `attemptCount`, `lastAttemptAt`; the group's fields except on the owner's own | They dismiss it ([refused access](#refused-access))                     |
+  | `DEVICE_LOST`               | Project admin and acting admin of each group a device deleted as lost was in | `refusalReason`, `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`                                                                                | They dismiss it, or it becomes `ACCESS_REFUSED` when the device is used |
+  | `KEY_ROTATION_RECOMMENDED`  | Project admin                                                                | `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`, `keyVersion`                                                                                   | The group's key is rotated past `keyVersion`, or the admin dismisses it |
+  | `TERMS_ACCEPTANCE_REQUIRED` | Anyone who hasn't accepted the current Terms and Conditions                  | `id` (the version), `termsVersion`, `acceptBy`; `createdAt` is when it was published                                                                   | They accept it ([Terms and Conditions](#terms-and-conditions))          |
 
 - **Pending lists:** `pendingInvitations` and a group's `devices` are filled for the project admin and acting admins, and empty for everyone else.
 - **Limits:** `account.limits` gives the [free-plan](#free-plan-and-master-accounts) maximums and what the user has used, so the client can disable an action before it's refused. People per group aren't repeated: count a group's `members` (besides the admin) and `pendingInvitations`. For a master, `master` is `true` and every `max` is `null`.
@@ -625,18 +699,18 @@ The profile image is only a link (`user.image`): the gateway stores it and retur
 
 Routes under `/api/v1/cipseq/projects`. They need the session cookie. The KMS does all the crypto, and the gateway stores the wrapped keys it returns.
 
-| Method | Path | Who | Description |
-| --- | --- | --- | --- |
-| `POST` | `/` | Signed-in user | Creates a project from `name` (1–100 characters) and `description` (1–500 characters). The caller becomes its one admin. Answers `201`. |
-| `POST` | `/:id/initialize` | Admin | Sets the project's `passphrase` (12–256 characters) and creates key version 1. Answers `409` if it is already initialised. |
-| `POST` | `/:id/rotate` | Admin | Changes the passphrase from `currentPassphrase` to `newPassphrase` (12–256 characters, different from the current one) and moves to the next key version. Answers `200` with the project, `403` for a wrong current passphrase, and `409` if the project isn't initialised or another rotation got there first. |
-| `GET` | `/` | Signed-in user | The caller's projects, newest first. |
-| `GET` | `/:id` | Member | One project. |
-| `PATCH` | `/:id` | Admin | Updates only the fields sent: `name` and `description`. |
-| `POST` | `/:id/archive` | Admin | Archives it, answering `204`. Everything stays, but members lose access and engines get no envelopes until it's un-archived. `409` if it's already archived. |
-| `POST` | `/:id/unarchive` | Admin | Brings it back as it was, answering `204`. Checks the free plan again (`403` `PLAN_LIMIT_REACHED`), because archived projects don't count. `409` if it isn't archived. |
-| `DELETE` | `/:id` | Admin | **Permanent**, answering `204`. Needs `{ "confirmName": "<exact current name>" }` (`400` otherwise). Destroys the wrapped keys of the project and all its groups, so nothing encrypted in it can be decrypted again; works on live and archived projects. `409` while an envelope job is running in one of its groups. |
-| `POST` | `/:id/members/:userId/revoke` | Admin | Removes someone from every group in the project and soft deletes all their envelopes there, answering `204`. No passphrase or key change. |
+| Method   | Path                          | Who            | Description                                                                                                                                                                                                                                                                                                            |
+| -------- | ----------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST`   | `/`                           | Signed-in user | Creates a project from `name` (1–100 characters) and `description` (1–500 characters). The caller becomes its one admin. Answers `201`.                                                                                                                                                                                |
+| `POST`   | `/:id/initialize`             | Admin          | Sets the project's `passphrase` (12–256 characters) and creates key version 1. Answers `409` if it is already initialised.                                                                                                                                                                                             |
+| `POST`   | `/:id/rotate`                 | Admin          | Changes the passphrase from `currentPassphrase` to `newPassphrase` (12–256 characters, different from the current one) and moves to the next key version. Answers `200` with the project, `403` for a wrong current passphrase, and `409` if the project isn't initialised or another rotation got there first.        |
+| `GET`    | `/`                           | Signed-in user | The caller's projects, newest first.                                                                                                                                                                                                                                                                                   |
+| `GET`    | `/:id`                        | Member         | One project.                                                                                                                                                                                                                                                                                                           |
+| `PATCH`  | `/:id`                        | Admin          | Updates only the fields sent: `name` and `description`.                                                                                                                                                                                                                                                                |
+| `POST`   | `/:id/archive`                | Admin          | Archives it, answering `204`. Everything stays, but members lose access and engines get no envelopes until it's un-archived. `409` if it's already archived.                                                                                                                                                           |
+| `POST`   | `/:id/unarchive`              | Admin          | Brings it back as it was, answering `204`. Checks the free plan again (`403` `PLAN_LIMIT_REACHED`), because archived projects don't count. `409` if it isn't archived.                                                                                                                                                 |
+| `DELETE` | `/:id`                        | Admin          | **Permanent**, answering `204`. Needs `{ "confirmName": "<exact current name>" }` (`400` otherwise). Destroys the wrapped keys of the project and all its groups, so nothing encrypted in it can be decrypted again; works on live and archived projects. `409` while an envelope job is running in one of its groups. |
+| `POST`   | `/:id/members/:userId/revoke` | Admin          | Removes someone from every group in the project and soft deletes all their envelopes there, answering `204`. No passphrase or key change.                                                                                                                                                                              |
 
 Every project response has this shape. `role` is the caller's role, `keyVersion` is `null` until the project is initialised, and `archivedAt` is `null` while it's live:
 
@@ -667,17 +741,17 @@ Every project response has this shape. `role` is the caller's role, `keyVersion`
 
 Routes under `/api/v1/cipseq/projects/:projectId/groups`. They need the session cookie. Only the project admin can use them, except that a group's acting admin can revoke members from it: being an admin is per project, so anyone can create their own project, but can't change or approve anything in a project they aren't the admin of. Groups are read through `GET /api/v1/workspace`.
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `POST` | `/` | Creates a group from `name` (1–100 characters), `description` (1–500 characters) and the project's `passphrase`, at GDEK version 1. The project admin becomes a group admin. Answers `201`, or `409` if the project isn't initialised. |
-| `PATCH` | `/:groupId` | Updates only the fields sent: `name` and `description`. |
-| `POST` | `/:groupId/archive` | Archives it, answering `204`: members lose access and engines get no envelopes, but everything stays. `409` if already archived. |
-| `POST` | `/:groupId/unarchive` | Brings it back, answering `204`. Checks the free plan again. `409` if it isn't archived, or while its project is archived (un-archive the project first). |
-| `DELETE` | `/:groupId` | **Permanent**, answering `204`. Needs `{ "confirmName": "<exact current name>" }` (`400` otherwise). Destroys the group's wrapped keys, envelopes, members, invitations and device approvals; the row stays with its name for the operation records and audit trail. Works on live and archived groups. `409` while its envelope job is running. |
-| `POST` | `/:groupId/rotate` | Replaces the group's keys using the `passphrase`, and moves to the next GDEK version. Answers `200` straight away with `envelopesToCreate` added, and a background job creates the envelopes. A group can rotate once in 48 hours, then `409` with `rotationAllowedAt`. |
-| `PATCH` | `/:groupId/members/:userId` | Sets `role` to `ACTING_ADMIN` or `MEMBER`. A group has at most one acting admin, so a second answers `409` until the first is changed back. |
-| `POST` | `/:groupId/members/:userId/revoke` | The project admin or the group's acting admin removes the member and soft deletes their devices' envelopes for this group. No passphrase, KMS call or key change. |
-| `POST` | `/:groupId/leave` | A member or the acting admin leaves, answering `204`: the same as being revoked (their devices lose this group's envelopes, no key change). An acting admin leaving leaves the group without one. The project admin gets `400`, because a project has exactly one admin; someone not in the group gets `404`. Audited as `group.member_left`. |
+| Method   | Path                               | Description                                                                                                                                                                                                                                                                                                                                      |
+| -------- | ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST`   | `/`                                | Creates a group from `name` (1–100 characters), `description` (1–500 characters) and the project's `passphrase`, at GDEK version 1. The project admin becomes a group admin. Answers `201`, or `409` if the project isn't initialised.                                                                                                           |
+| `PATCH`  | `/:groupId`                        | Updates only the fields sent: `name` and `description`.                                                                                                                                                                                                                                                                                          |
+| `POST`   | `/:groupId/archive`                | Archives it, answering `204`: members lose access and engines get no envelopes, but everything stays. `409` if already archived.                                                                                                                                                                                                                 |
+| `POST`   | `/:groupId/unarchive`              | Brings it back, answering `204`. Checks the free plan again. `409` if it isn't archived, or while its project is archived (un-archive the project first).                                                                                                                                                                                        |
+| `DELETE` | `/:groupId`                        | **Permanent**, answering `204`. Needs `{ "confirmName": "<exact current name>" }` (`400` otherwise). Destroys the group's wrapped keys, envelopes, members, invitations and device approvals; the row stays with its name for the operation records and audit trail. Works on live and archived groups. `409` while its envelope job is running. |
+| `POST`   | `/:groupId/rotate`                 | Replaces the group's keys using the `passphrase`, and moves to the next GDEK version. Answers `200` straight away with `envelopesToCreate` added, and a background job creates the envelopes. A group can rotate once in 48 hours, then `409` with `rotationAllowedAt`.                                                                          |
+| `PATCH`  | `/:groupId/members/:userId`        | Sets `role` to `ACTING_ADMIN` or `MEMBER`. A group has at most one acting admin, so a second answers `409` until the first is changed back.                                                                                                                                                                                                      |
+| `POST`   | `/:groupId/members/:userId/revoke` | The project admin or the group's acting admin removes the member and soft deletes their devices' envelopes for this group. No passphrase, KMS call or key change.                                                                                                                                                                                |
+| `POST`   | `/:groupId/leave`                  | A member or the acting admin leaves, answering `204`: the same as being revoked (their devices lose this group's envelopes, no key change). An acting admin leaving leaves the group without one. The project admin gets `400`, because a project has exactly one admin; someone not in the group gets `404`. Audited as `group.member_left`.    |
 
 Create, update, rotate and revoke answer with the group, and the role change answers with `userId`, `role` and `createdAt`:
 
@@ -712,19 +786,19 @@ Invitations are in-app only: nothing is emailed, and the admin has to tell the p
 
 Routes under `/api/v1/cipseq/projects/:projectId/groups/:groupId/invitations`:
 
-| Method | Path | Who | Description |
-| --- | --- | --- | --- |
-| `POST` | `/` | Project admin or acting admin | Invites `email`, answering `201`. The project admin's invitation goes straight to the invitee (`PENDING_ACCEPTANCE`), and an acting admin's waits for approval (`PENDING_APPROVAL`). |
-| `POST` | `/:id/approve` | Project admin | Sends an acting admin's invitation on to the invitee. |
-| `POST` | `/:id/reject` | Project admin | Refuses an acting admin's invitation. |
-| `POST` | `/:id/cancel` | The inviter or project admin | Cancels an open invitation. |
+| Method | Path           | Who                           | Description                                                                                                                                                                          |
+| ------ | -------------- | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST` | `/`            | Project admin or acting admin | Invites `email`, answering `201`. The project admin's invitation goes straight to the invitee (`PENDING_ACCEPTANCE`), and an acting admin's waits for approval (`PENDING_APPROVAL`). |
+| `POST` | `/:id/approve` | Project admin                 | Sends an acting admin's invitation on to the invitee.                                                                                                                                |
+| `POST` | `/:id/reject`  | Project admin                 | Refuses an acting admin's invitation.                                                                                                                                                |
+| `POST` | `/:id/cancel`  | The inviter or project admin  | Cancels an open invitation.                                                                                                                                                          |
 
 The invitee answers under `/api/v1/cipseq/invitations`:
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `POST` | `/:id/accept` | Joins the group as `MEMBER`, and sends an approval request for each of their devices. No keys change: a new member gets the current GDEK once a device is approved. |
-| `POST` | `/:id/decline` | Declines. They can be invited again. |
+| Method | Path           | Description                                                                                                                                                         |
+| ------ | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/:id/accept`  | Joins the group as `MEMBER`, and sends an approval request for each of their devices. No keys change: a new member gets the current GDEK once a device is approved. |
+| `POST` | `/:id/decline` | Declines. They can be invited again.                                                                                                                                |
 
 An invitation answers with `{ id, projectId, groupId, inviteeEmail, status, invitedByUserId, createdAt }`.
 
@@ -739,24 +813,24 @@ A device registers once, the project admin approves it, and the gateway stores a
 
 The device's user, under `/api/v1/cipseq/devices`:
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `POST` | `/` | Registers `deviceId` (`dvc_` plus 43 base64url characters), `publicKey` (decodes to 1568 bytes), an optional `name` and an optional `os` (`WINDOWS`, `MACOS`, `LINUX`, `ANDROID`, `IOS` or `OTHER`; returned as `null` when not sent), answering `201`. Sends an approval request for each group the user is in; with none, it's just registered. Repeating it with the same user and key changes nothing. |
-| `POST` | `/:deviceId/groups/:groupId/request-approval` | Asks again for one group, after a rejection or revoke, if they're still a member. Never project-wide, because that would give access to every group at once. |
-| `POST` | `/:deviceId/revoke` | Revokes it and its certificates everywhere, answering `204`. Permanent: the id can't be used again. |
-| `DELETE` | `/:deviceId` | Revokes it everywhere if it isn't already, saves the groups it was approved for, then removes its envelopes, group approvals, certificate attempts and certificate notices, and hides it from `GET /workspace`, answering `204`. The device row and its (revoked) certificates stay for the operation records, the audit trail and recognising it if it's used again, and the id can't be registered again. `404` once deleted. Takes an optional body, `{ "lost": true, "signOutEverywhere": true }` (both default to `false`): `lost` alerts the admins of every group it was in at once and recommends a key rotation ([refused access](#refused-access)); `signOutEverywhere` first ends every other session of the user, keeping the one making the request, and answers `503` with nothing deleted if that fails. Audited as `device.deleted` with `lost`, and `auth.sessions_revoked` with the count. |
-| `POST` | `/certificate-notices/:noticeId/dismiss` | Dismisses `DEVICE_CERTIFICATE_ISSUED`, answering `204`, also if there's nothing to dismiss. |
+| Method   | Path                                          | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
+| -------- | --------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST`   | `/`                                           | Registers `deviceId` (`dvc_` plus 43 base64url characters), `publicKey` (decodes to 1568 bytes), an optional `name` and an optional `os` (`WINDOWS`, `MACOS`, `LINUX`, `ANDROID`, `IOS` or `OTHER`; returned as `null` when not sent), answering `201`. Sends an approval request for each group the user is in; with none, it's just registered. Repeating it with the same user and key changes nothing.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                   |
+| `POST`   | `/:deviceId/groups/:groupId/request-approval` | Asks again for one group, after a rejection or revoke, if they're still a member. Never project-wide, because that would give access to every group at once.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `POST`   | `/:deviceId/revoke`                           | Revokes it and its certificates everywhere, answering `204`. Permanent: the id can't be used again.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `DELETE` | `/:deviceId`                                  | Revokes it everywhere if it isn't already, saves the groups it was approved for, then removes its envelopes, group approvals, certificate attempts and certificate notices, and hides it from `GET /workspace`, answering `204`. The device row and its (revoked) certificates stay for the operation records, the audit trail and recognising it if it's used again, and the id can't be registered again. `404` once deleted. Takes an optional body, `{ "lost": true, "signOutEverywhere": true }` (both default to `false`): `lost` alerts the admins of every group it was in at once and recommends a key rotation ([refused access](#refused-access)); `signOutEverywhere` first ends every other session of the user, keeping the one making the request, and answers `503` with nothing deleted if that fails. Audited as `device.deleted` with `lost`, and `auth.sessions_revoked` with the count. |
+| `POST`   | `/certificate-notices/:noticeId/dismiss`      | Dismisses `DEVICE_CERTIFICATE_ISSUED`, answering `204`, also if there's nothing to dismiss.                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                  |
 
 The admins, under `/api/v1/cipseq/projects/:projectId`:
 
-| Method | Path | Who | Description |
-| --- | --- | --- | --- |
-| `POST` | `/devices/:deviceId/approve` | Project admin | Takes the `passphrase` and approves the device for all its waiting groups in the project. Creates the first envelope in the request, then starts the job. Answers with `envelopesToCreate`. |
-| `POST` | `/devices/:deviceId/reject` | Project admin | Rejects it for all its waiting groups, answering `204`. |
-| `POST` | `/devices/:deviceId/revoke` | Project admin | Soft deletes all its envelopes in the project, answering `204`. |
-| `POST` | `/groups/:groupId/devices/:deviceId/revoke` | Project admin or the group's acting admin | Soft deletes its envelopes for this group, answering `204`. |
-| `POST` | `/groups/:groupId/envelopes/renew` | Project admin | Resumes a stopped job with the `passphrase`, answering with `envelopesToCreate`. `409` while a job is running. With nothing missing, it doesn't check the passphrase. |
-| `POST` | `/groups/:groupId/envelopes/completed/dismiss` | Project admin | Dismisses `ENVELOPES_COMPLETED`, answering `204`, also if there's nothing to dismiss. |
+| Method | Path                                           | Who                                       | Description                                                                                                                                                                                 |
+| ------ | ---------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/devices/:deviceId/approve`                   | Project admin                             | Takes the `passphrase` and approves the device for all its waiting groups in the project. Creates the first envelope in the request, then starts the job. Answers with `envelopesToCreate`. |
+| `POST` | `/devices/:deviceId/reject`                    | Project admin                             | Rejects it for all its waiting groups, answering `204`.                                                                                                                                     |
+| `POST` | `/devices/:deviceId/revoke`                    | Project admin                             | Soft deletes all its envelopes in the project, answering `204`.                                                                                                                             |
+| `POST` | `/groups/:groupId/devices/:deviceId/revoke`    | Project admin or the group's acting admin | Soft deletes its envelopes for this group, answering `204`.                                                                                                                                 |
+| `POST` | `/groups/:groupId/envelopes/renew`             | Project admin                             | Resumes a stopped job with the `passphrase`, answering with `envelopesToCreate`. `409` while a job is running. With nothing missing, it doesn't check the passphrase.                       |
+| `POST` | `/groups/:groupId/envelopes/completed/dismiss` | Project admin                             | Dismisses `ENVELOPES_COMPLETED`, answering `204`, also if there's nothing to dismiss.                                                                                                       |
 
 - **Revoking:** no passphrase, KMS call or key change, so it works while the KMS is down. All versions of the envelopes are soft deleted at once. The device stays registered, so it can still be used in other groups and projects, unless its user revoked it everywhere.
 - **Acting admins:** they can only remove members and devices from their own group, and can't target the project admin or themselves (`400`). Only the project admin can remove someone or something from a whole project.
@@ -773,14 +847,14 @@ A second Nest app in the same process, for the engine on each device. It serves 
 
 Under `/api/v1/cipseq`:
 
-| Method | Path | Session | Certificate | Description |
-| --- | --- | --- | --- | --- |
-| `POST` | `/devices` | Yes | No | Registers a device, as on the console port |
-| `POST` | `/devices/:deviceId/certificate` | Yes | No | Enrols with `{ "csr": "<PEM>" }`. `201` for a new certificate and `200` for an exact retry. Retires the old certificate at once |
-| `POST` | `/devices/:deviceId/certificate/renew` | No | Yes | Renews with a new key. The old certificate keeps working for 24 hours |
-| `POST` | `/crypto/encrypt` | Yes | Yes | Takes `groupId` and returns the current envelope. `503` with `Retry-After` while a new one is being created, and never an older one |
-| `POST` | `/crypto/decrypt` | Yes | Yes | Takes `groupId` and `gdekVersion`, and returns that version |
-| `POST` | `/crypto/operations/:requestId/result` | Yes | Yes | The engine reports how an operation went ([operation audit](#operation-audit)) |
+| Method | Path                                   | Session | Certificate | Description                                                                                                                         |
+| ------ | -------------------------------------- | ------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/devices`                             | Yes     | No          | Registers a device, as on the console port                                                                                          |
+| `POST` | `/devices/:deviceId/certificate`       | Yes     | No          | Enrols with `{ "csr": "<PEM>" }`. `201` for a new certificate and `200` for an exact retry. Retires the old certificate at once     |
+| `POST` | `/devices/:deviceId/certificate/renew` | No      | Yes         | Renews with a new key. The old certificate keeps working for 24 hours                                                               |
+| `POST` | `/crypto/encrypt`                      | Yes     | Yes         | Takes `groupId` and returns the current envelope. `503` with `Retry-After` while a new one is being created, and never an older one |
+| `POST` | `/crypto/decrypt`                      | Yes     | Yes         | Takes `groupId` and `gdekVersion`, and returns that version                                                                         |
+| `POST` | `/crypto/operations/:requestId/result` | Yes     | Yes         | The engine reports how an operation went ([operation audit](#operation-audit))                                                      |
 
 Both crypto routes answer `403` with `code: PLAN_LIMIT_REACHED` and `resetsAt` once a free account has used its month's [encryptions or decryptions](#free-plan-and-master-accounts). The refusal comes after the certificate and group checks, and isn't counted.
 
@@ -810,22 +884,22 @@ The engine names each encrypt or decrypt with its own `requestId`, sends what it
 
 Refused attempts by devices CipSeQ knows are recorded and alerted (`src/cipseq/access-refusals.ts`). Outsiders, with no registered device, never reach the gateway, so there's nothing to record for them.
 
-| `reason` | When | Who is alerted |
-| --- | --- | --- |
-| `NOT_APPROVED_FOR_GROUP` | A registered device asks for a live group's envelope (encrypt, or decrypt at any version) without being approved for it. The answer stays `404` | The project admin and the group's acting admin |
-| `DEVICE_REMOVED` | A revoked or deleted device that still has its certificate reaches the engine listener, whatever refuses it (`401` with no session, `495` for its revoked certificate, `403`) | Its owner, and the admins of each group it had been approved for |
-| `DEVICE_LOST` | The same, for a device its owner deleted with `lost: true` | The same |
+| `reason`                 | When                                                                                                                                                                          | Who is alerted                                                   |
+| ------------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------- |
+| `NOT_APPROVED_FOR_GROUP` | A registered device asks for a live group's envelope (encrypt, or decrypt at any version) without being approved for it. The answer stays `404`                               | The project admin and the group's acting admin                   |
+| `DEVICE_REMOVED`         | A revoked or deleted device that still has its certificate reaches the engine listener, whatever refuses it (`401` with no session, `495` for its revoked certificate, `403`) | Its owner, and the admins of each group it had been approved for |
+| `DEVICE_LOST`            | The same, for a device its owner deleted with `lost: true`                                                                                                                    | The same                                                         |
 
 - **Record:** one `accessRefusal` row per attempt, kept like `envelopeDelivery` (a removed device writes one per group it was in), and a `device.access_refused` audit row. A removed device is recorded at most once a minute. The `itemHash` of a refused decrypt is stored for item history, never logged or audited.
 - **Alerts:** a workspace notification per recipient, device and group, shown until dismissed; later attempts add to its `attemptCount`. An email goes out at most once an hour per recipient, device and group, with no names in the subject and no links. Without Redis there's no throttle, so no email; the notification still shows. Neither can be turned off in the settings.
 - **Lost devices:** deleting a device with `lost: true` alerts its former groups' admins at once (`DEVICE_LOST`), and shows the project admin `KEY_ROTATION_RECOMMENDED` for each group whose key the device had, until the group's key version moves past it. Revoking never rotates keys, so a modified engine could still open anything encrypted under a key it kept.
 - **Routes**, on the console port:
 
-  | Method | Path | Who | Description |
-  | --- | --- | --- | --- |
-  | `GET` | `/api/v1/cipseq/projects/:projectId/groups/:groupId/access-refusals` | Project admin or the group's acting admin | The group's refusals, newest first, at most 500, with `truncated`. Never the `itemHash`. `403` for other members, `404` for outsiders |
-  | `POST` | `/api/v1/cipseq/access-refusals/notices/:noticeId/dismiss` | The recipient | Dismisses `ACCESS_REFUSED` or `DEVICE_LOST`, answering `204`, also if there's nothing to dismiss |
-  | `POST` | `/api/v1/cipseq/projects/:projectId/groups/:groupId/rotation-recommendations/:deviceId/dismiss` | Project admin | Dismisses `KEY_ROTATION_RECOMMENDED`, answering `204`; `404` if there's no such recommendation |
+  | Method | Path                                                                                            | Who                                       | Description                                                                                                                           |
+  | ------ | ----------------------------------------------------------------------------------------------- | ----------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------- |
+  | `GET`  | `/api/v1/cipseq/projects/:projectId/groups/:groupId/access-refusals`                            | Project admin or the group's acting admin | The group's refusals, newest first, at most 500, with `truncated`. Never the `itemHash`. `403` for other members, `404` for outsiders |
+  | `POST` | `/api/v1/cipseq/access-refusals/notices/:noticeId/dismiss`                                      | The recipient                             | Dismisses `ACCESS_REFUSED` or `DEVICE_LOST`, answering `204`, also if there's nothing to dismiss                                      |
+  | `POST` | `/api/v1/cipseq/projects/:projectId/groups/:groupId/rotation-recommendations/:deviceId/dismiss` | Project admin                             | Dismisses `KEY_ROTATION_RECOMMENDED`, answering `204`; `404` if there's no such recommendation                                        |
 
 ## CipSeq metrics
 
@@ -833,10 +907,10 @@ Counts of encryptions and decryptions. The gateway never sees the operations, bu
 
 Under `/api/v1/cipseq/metrics`, on the console port:
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `GET` | `/leaderboard?period=` | For the caller's own admin projects: the top 10 projects, users and devices, the totals and one time series. `period` is `today`, `week`, `month` (default), `year` or `all`. Empty lists for someone who's admin of nothing |
-| `GET` | `/usage?scope=&id=&period=` | Totals and a time series for one `project`, `group`, `user` or `device`. `period` is `today`, `week`, `month` or `year` |
+| Method | Path                        | Description                                                                                                                                                                                                                  |
+| ------ | --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/leaderboard?period=`      | For the caller's own admin projects: the top 10 projects, users and devices, the totals and one time series. `period` is `today`, `week`, `month` (default), `year` or `all`. Empty lists for someone who's admin of nothing |
+| `GET`  | `/usage?scope=&id=&period=` | Totals and a time series for one `project`, `group`, `user` or `device`. `period` is `today`, `week`, `month` or `year`                                                                                                      |
 
 - **Buckets:** in UTC, with every bucket present and empty ones as zeros. `today` has 4 six-hour buckets, `week` and `month` one per day for the last 7 or 30 days, `year` one per calendar month for the last 12, and `all` one per month from the first delivery. The current bucket is partial.
 - **Usage access:** a project or group needs its project admin. Anyone can read themselves and their own devices, everywhere. Another user or device is counted only inside the caller's admin projects, and only if it's in one of them. Anything else answers `404`, the same as an unknown id.
@@ -848,21 +922,28 @@ Swagger at `/api/v1/docs` (tag `cipseq`) has the full response shapes and an exa
 
 ## Free plan and master accounts
 
-There's no billing yet, so every account except the master accounts is on a free plan. Each limit is an environment variable (see [Configure the environment](#2-configure-the-environment)); these are the defaults:
+Every account except the master accounts is on the free plan, unless it has a live paid subscription ([Billing](#billing)), whose tier sets its limits instead. Each free-plan limit is an environment variable (see [Configure the environment](#2-configure-the-environment)); these are the defaults:
 
-| Limit | Default | Whose plan | Checked on |
-| --- | --- | --- | --- |
-| Projects you're admin of | 1 | The caller's | `POST /cipseq/projects` |
-| Groups per project | 2 | The project admin's | `POST /cipseq/projects/:id/groups` |
-| People per group besides the admin (members, acting admin included, plus open invitations) | 3 | The project admin's | Inviting, and accepting an invitation |
-| Active devices | 1 | The caller's | `POST /cipseq/devices`, on both ports |
-| Encryptions a month (UTC) | 500 | The caller's | `/crypto/encrypt` on the engine listener |
-| Decryptions a month (UTC) | 500 | The caller's | `/crypto/decrypt` on the engine listener |
+| Limit                                                                                      | Default | Whose plan          | Checked on                               |
+| ------------------------------------------------------------------------------------------ | ------- | ------------------- | ---------------------------------------- |
+| Projects you're admin of                                                                   | 1       | The caller's        | `POST /cipseq/projects`                  |
+| Groups per project                                                                         | 2       | The project admin's | `POST /cipseq/projects/:id/groups`       |
+| People per group besides the admin (members, acting admin included, plus open invitations) | 3       | The project admin's | Inviting, and accepting an invitation    |
+| Active devices                                                                             | 1       | The caller's        | `POST /cipseq/devices`, on both ports    |
+| Encryptions a month (UTC)                                                                  | 500     | The caller's        | `/crypto/encrypt` on the engine listener |
+| Decryptions a month (UTC)                                                                  | 500     | The caller's        | `/crypto/decrypt` on the engine listener |
 
 A refusal answers `403` before anything is written (and, for groups, before the passphrase is tried):
 
 ```json
-{ "statusCode": 403, "error": "Forbidden", "code": "PLAN_LIMIT_REACHED", "limit": "projects", "max": 1, "message": "The free plan allows 1 project" }
+{
+  "statusCode": 403,
+  "error": "Forbidden",
+  "code": "PLAN_LIMIT_REACHED",
+  "limit": "projects",
+  "max": 1,
+  "message": "The free plan allows 1 project"
+}
 ```
 
 The monthly limits add `resetsAt`, the 1st of next month in UTC. `limit` is one of `projects`, `groupsPerProject`, `peoplePerGroup`, `devices`, `encryptionsPerMonth` and `decryptionsPerMonth`.
@@ -871,14 +952,14 @@ The monthly limits add `resetsAt`, the 1st of next month in UTC. `limit` is one 
 - **Whose plan:** group and people limits follow the project admin, so a master's projects have no limits for anyone. The monthly limits follow the user doing the operation, even in a master's projects.
 - **Existing data:** nothing is removed. An account already over a limit keeps everything, but can't add more until it's under. An invitation sent before the limit is refused on accept if the group is full.
 - **Races:** each check counts and writes in one transaction, under a Postgres advisory lock per user, project or group, so two requests can't both take the last slot.
-- **Changing a limit:** edit the variable and restart.
+- **Changing a limit:** edit the variable and restart. A paid tier's limits are changed with `PATCH /admin/billing/plans/:planId` instead, and its refusals name the tier (`"The Pro plan allows 10 projects"`).
 
 **Master accounts** are whoever signs in with an address in `MASTER_EMAILS`, once that address is verified. Nothing in the API can grant it, and changing the list takes a restart. They have no limits, and they alone can read:
 
-| Method | Path | Description |
-| --- | --- | --- |
-| `GET` | `/api/v1/master/metrics` | Platform-wide counts for `today`, `week`, `month` and `year`, each with totals, a time series and the [platform statistics](#platform-statistics). Served from a snapshot taken at 00:00, 06:00, 12:00 and 18:00 UTC (and at startup if the stored one is older or from an older version), so the figures are at most 6 hours old; `generatedAt` says when. With `from` and `to`, a [custom range](#platform-statistics) computed live. Anyone else gets `404` |
-| `POST`, `DELETE` | `/api/v1/master/admin-keys…` | Create, list and revoke [admin API keys](#admin-api-keys), entering the password each time |
+| Method           | Path                         | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ---------------- | ---------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`            | `/api/v1/master/metrics`     | Platform-wide counts for `today`, `week`, `month` and `year`, each with totals, a time series and the [platform statistics](#platform-statistics). Served from a snapshot taken at 00:00, 06:00, 12:00 and 18:00 UTC (and at startup if the stored one is older or from an older version), so the figures are at most 6 hours old; `generatedAt` says when. With `from` and `to`, a [custom range](#platform-statistics) computed live. Anyone else gets `404` |
+| `POST`, `DELETE` | `/api/v1/master/admin-keys…` | Create, list and revoke [admin API keys](#admin-api-keys), entering the password each time                                                                                                                                                                                                                                                                                                                                                                     |
 
 ```json
 {
@@ -888,36 +969,78 @@ The monthly limits add `resetsAt`, the 1st of next month in UTC. `limit` is one 
       "start": "2026-11-12T00:00:00.000Z",
       "end": "2026-11-13T00:00:00.000Z",
       "totals": {
-        "encryptions": 120, "decryptions": 340,
-        "accountsCreated": 4, "accountsDeleted": 0,
-        "projectsCreated": 2, "projectsDeleted": 0,
-        "groupsCreated": 3, "groupsDeleted": 1,
-        "devicesRegistered": 5, "membersRevoked": 1, "devicesRevoked": 2
+        "encryptions": 120,
+        "decryptions": 340,
+        "accountsCreated": 4,
+        "accountsDeleted": 0,
+        "projectsCreated": 2,
+        "projectsDeleted": 0,
+        "groupsCreated": 3,
+        "groupsDeleted": 1,
+        "devicesRegistered": 5,
+        "membersRevoked": 1,
+        "devicesRevoked": 2
       },
       "series": [
-        { "start": "2026-11-12T00:00:00.000Z", "end": "2026-11-12T06:00:00.000Z", "encryptions": 40, "...": "the same 11 counts" },
-        { "start": "2026-11-12T06:00:00.000Z", "end": "2026-11-12T12:00:00.000Z", "encryptions": 80, "...": "the same 11 counts" },
-        { "start": "2026-11-12T12:00:00.000Z", "end": "2026-11-12T18:00:00.000Z", "encryptions": 0, "...": "the same 11 counts" },
-        { "start": "2026-11-12T18:00:00.000Z", "end": "2026-11-13T00:00:00.000Z", "encryptions": 0, "...": "the same 11 counts" }
+        {
+          "start": "2026-11-12T00:00:00.000Z",
+          "end": "2026-11-12T06:00:00.000Z",
+          "encryptions": 40,
+          "...": "the same 11 counts"
+        },
+        {
+          "start": "2026-11-12T06:00:00.000Z",
+          "end": "2026-11-12T12:00:00.000Z",
+          "encryptions": 80,
+          "...": "the same 11 counts"
+        },
+        {
+          "start": "2026-11-12T12:00:00.000Z",
+          "end": "2026-11-12T18:00:00.000Z",
+          "encryptions": 0,
+          "...": "the same 11 counts"
+        },
+        {
+          "start": "2026-11-12T18:00:00.000Z",
+          "end": "2026-11-13T00:00:00.000Z",
+          "encryptions": 0,
+          "...": "the same 11 counts"
+        }
       ]
     },
-    "week": { "start": "2026-11-06T00:00:00.000Z", "end": "...", "totals": {}, "series": ["7 days"] },
-    "month": { "start": "2026-10-16T00:00:00.000Z", "end": "...", "totals": {}, "series": ["4 weeks"] },
-    "year": { "start": "2025-12-01T00:00:00.000Z", "end": "...", "totals": {}, "series": ["12 months"] }
+    "week": {
+      "start": "2026-11-06T00:00:00.000Z",
+      "end": "...",
+      "totals": {},
+      "series": ["7 days"]
+    },
+    "month": {
+      "start": "2026-10-16T00:00:00.000Z",
+      "end": "...",
+      "totals": {},
+      "series": ["4 weeks"]
+    },
+    "year": {
+      "start": "2025-12-01T00:00:00.000Z",
+      "end": "...",
+      "totals": {},
+      "series": ["12 months"]
+    }
   }
 }
 ```
 
 - **Periods and buckets,** all in UTC:
 
-  | Period | Window | Buckets |
-  | --- | --- | --- |
-  | `today` | Since midnight | 4 of 6 hours |
-  | `week` | The last 7 days, including today | 7 of 1 day |
-  | `month` | The last 4 weeks (28 days), including today | 4 of 7 days, the last ending at tomorrow's midnight |
-  | `year` | The last 12 calendar months, including this one | 12 of 1 month |
+  | Period  | Window                                          | Buckets                                             |
+  | ------- | ----------------------------------------------- | --------------------------------------------------- |
+  | `today` | Since midnight                                  | 4 of 6 hours                                        |
+  | `week`  | The last 7 days, including today                | 7 of 1 day                                          |
+  | `month` | The last 4 weeks (28 days), including today     | 4 of 7 days, the last ending at tomorrow's midnight |
+  | `year`  | The last 12 calendar months, including this one | 12 of 1 month                                       |
 
   Every bucket is present, empty ones as `0`, oldest first. The current bucket is partial (today's later buckets are `0`). `end` is exclusive, and `totals` is the sum of `series`. `month` is 28 days here, not the 30 of the [usage charts](#cipseq-metrics), so its weeks are equal.
+
 - **Sources:** encryptions and decryptions from `envelopeDelivery`; accounts from the auth database's `user` table; projects, groups and devices from their `createdAt`, and permanent deletes from `deletedAt` (a deleted row stays, so created counts include ones deleted since); archives from `project.archived` and `group.archived` audit rows; revocations from audit rows (`group.member_revoked` and `project.member_revoked`; `device.revoked` from a group, a project or everywhere), one per revocation.
 - **Accounts deleted:** always `0` for now. Deleting an account isn't possible yet, and that work must write an `account.deleted` audit row.
 
@@ -925,17 +1048,17 @@ The monthly limits add `resetsAt`, the 1st of next month in UTC. `limit` is one 
 
 Each period, and a custom range, also carries these sections, for the whole period (`src/master/platform-stats.ts`):
 
-| Field | What it is | Source |
-| --- | --- | --- |
-| `apiCalls` | Requests to the main API, `total` and `byArea` (`cipseq` with `/workspace`, `dashboard`, `auth`, `master`, `other`), plus `unmatched` (requests for no route, mostly scanners, not in `total`) | Request counter |
-| `engineCalls` | Requests on the engine port, `total` and `byCall`: `register`, `enrol`, `renew`, `encrypt`, `decrypt` (refused fetches included), `result`, `other` | Request counter |
-| `successRate` | For `encrypt` and `decrypt`: `succeeded`, `failed`, `unknown` (no result 10 minutes after the fetch) and `rate` = succeeded / (succeeded + failed + unknown), or `null` with none. Results still due, and engines that report none, are left out | `envelopeDelivery` |
-| `errors` | `engine`: failed operations by the `errorCode` the engine reported. `gateway`: answers of 400 or more, by route and status. Each with `distinct` and `items`, most frequent first | Both |
-| `latencyByOs` | Average `durationMs` per device OS and operation, over the operations that reported one. A device that never sent its OS is `UNKNOWN` | `envelopeDelivery` |
-| `bytesByOs` | Plaintext bytes per device OS and operation | `envelopeDelivery` |
-| `leaderboard` | The 100 users with the most operations: name, email, `plan` (`FREE`, or `MASTER`), operations, success rate, bytes encrypted and decrypted, average encrypt and decrypt time, live `projects` they administer or are in a group of (as of now), and `lastOperationAt` | Both databases |
-| `topEndpoints` | The 10 most called routes on both ports, with `avgMs`, the gateway's own handling time | Request counter |
-| `users`, `projects` | `active` (an operation in the 14 days before the period's end, or now if sooner), `inactive` (operations, none in those 14 days) and `never`. Only accounts, and projects not deleted, that existed at the end | Both databases |
+| Field               | What it is                                                                                                                                                                                                                                                            | Source             |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------ |
+| `apiCalls`          | Requests to the main API, `total` and `byArea` (`cipseq` with `/workspace`, `dashboard`, `auth`, `master`, `other`), plus `unmatched` (requests for no route, mostly scanners, not in `total`)                                                                        | Request counter    |
+| `engineCalls`       | Requests on the engine port, `total` and `byCall`: `register`, `enrol`, `renew`, `encrypt`, `decrypt` (refused fetches included), `result`, `other`                                                                                                                   | Request counter    |
+| `successRate`       | For `encrypt` and `decrypt`: `succeeded`, `failed`, `unknown` (no result 10 minutes after the fetch) and `rate` = succeeded / (succeeded + failed + unknown), or `null` with none. Results still due, and engines that report none, are left out                      | `envelopeDelivery` |
+| `errors`            | `engine`: failed operations by the `errorCode` the engine reported. `gateway`: answers of 400 or more, by route and status. Each with `distinct` and `items`, most frequent first                                                                                     | Both               |
+| `latencyByOs`       | Average `durationMs` per device OS and operation, over the operations that reported one. A device that never sent its OS is `UNKNOWN`                                                                                                                                 | `envelopeDelivery` |
+| `bytesByOs`         | Plaintext bytes per device OS and operation                                                                                                                                                                                                                           | `envelopeDelivery` |
+| `leaderboard`       | The 100 users with the most operations: name, email, `plan` (`FREE`, or `MASTER`), operations, success rate, bytes encrypted and decrypted, average encrypt and decrypt time, live `projects` they administer or are in a group of (as of now), and `lastOperationAt` | Both databases     |
+| `topEndpoints`      | The 10 most called routes on both ports, with `avgMs`, the gateway's own handling time                                                                                                                                                                                | Request counter    |
+| `users`, `projects` | `active` (an operation in the 14 days before the period's end, or now if sooner), `inactive` (operations, none in those 14 days) and `never`. Only accounts, and projects not deleted, that existed at the end                                                        | Both databases     |
 
 - **The request counter** (`src/lib/request-stats.ts`) counts every request on both ports by hour, method, route template and status, in memory, and adds the counts to `apiRequestStat` every minute and at shutdown, so a crash loses at most a minute. Only the route template is kept (`/api/v1/cipseq/projects/:id`), never the path, so no id or token is stored. Not counted: `GET /api/v1`, `/health`, `/ready`, the API docs, both metrics routes and CORS preflights. **Counts start when the counter was deployed**: earlier periods show `0` for `apiCalls`, `engineCalls`, gateway errors and `topEndpoints`. A custom range is matched by the hours it starts and ends in.
 - **Engine claims:** durations, sizes and error codes come from the engines. They're fine for statistics and never used for billing or limits.
@@ -950,12 +1073,12 @@ Each period, and a custom range, also carries these sections, for the whole peri
 
 Management dashboards read the same figures without an account, with an admin API key:
 
-| Method | Path | Who | Description |
-| --- | --- | --- | --- |
-| `GET` | `/api/v1/admin/metrics` | An admin API key | The same response as `/master/metrics`, snapshot or custom range. 30 requests a minute per key. A missing, wrong or revoked key gets `404` |
-| `POST` | `/api/v1/master/admin-keys` | Master accounts | `{ "name", "password" }`: creates a key and returns it once, as `key`, with `id`, `name` and `keyPrefix`. `409` past 10 active keys |
-| `POST` | `/api/v1/master/admin-keys/list` | Master accounts | `{ "password" }`: every key, revoked ones included, newest first, without the key. A POST so the password stays out of URLs |
-| `DELETE` | `/api/v1/master/admin-keys/:keyId` | Master accounts | `{ "password" }`: revokes the key, which stops working on its next request. `204`, again if already revoked; `404` for an unknown id |
+| Method   | Path                               | Who              | Description                                                                                                                                |
+| -------- | ---------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET`    | `/api/v1/admin/metrics`            | An admin API key | The same response as `/master/metrics`, snapshot or custom range. 30 requests a minute per key. A missing, wrong or revoked key gets `404` |
+| `POST`   | `/api/v1/master/admin-keys`        | Master accounts  | `{ "name", "password" }`: creates a key and returns it once, as `key`, with `id`, `name` and `keyPrefix`. `409` past 10 active keys        |
+| `POST`   | `/api/v1/master/admin-keys/list`   | Master accounts  | `{ "password" }`: every key, revoked ones included, newest first, without the key. A POST so the password stays out of URLs                |
+| `DELETE` | `/api/v1/master/admin-keys/:keyId` | Master accounts  | `{ "password" }`: revokes the key, which stops working on its next request. `204`, again if already revoked; `404` for an unknown id       |
 
 ```bash
 curl -H "Authorization: Bearer cip_admin_…" https://<gateway>/api/v1/admin/metrics
@@ -970,13 +1093,13 @@ curl -H "Authorization: Bearer cip_admin_…" https://<gateway>/api/v1/admin/met
 
 Admin API keys publish versions of the Terms and Conditions; the newest one is current, and every user must accept it (`src/terms/`). The text and the acceptances are in the auth database (`termsVersion`, `termsAcceptance`).
 
-| Method | Path | Who | Description |
-| --- | --- | --- | --- |
-| `GET` | `/api/v1/terms/current` | Anyone, no session | The current version: `{ id, version, content, contentSha256, publishedAt }`, for the sign-up page too. `404` until one is published |
-| `POST` | `/api/v1/terms/accept` | Signed in | `{ "termsVersionId" }`: accepts the current version, recording the time, the client's IP address and browser. An older version answers `409`, an unknown one `404`. Accepting again answers `200` with the first acceptance |
-| `POST` | `/api/v1/admin/terms` | An admin API key | `{ "version", "content" }`: publishes a new version, current at once. `version` is a unique label (1–32 letters, digits or `. _ -`), `content` Markdown of at most 200,000 characters. `409` for a label that exists |
-| `GET` | `/api/v1/admin/terms` | An admin API key | Every version, newest first, without the text, each with `acceptedCount` |
-| `GET` | `/api/v1/admin/terms/:termsVersionId` | An admin API key | One version, with its text |
+| Method | Path                                  | Who                | Description                                                                                                                                                                                                                 |
+| ------ | ------------------------------------- | ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/terms/current`               | Anyone, no session | The current version: `{ id, version, content, contentSha256, publishedAt }`, for the sign-up page too. `404` until one is published                                                                                         |
+| `POST` | `/api/v1/terms/accept`                | Signed in          | `{ "termsVersionId" }`: accepts the current version, recording the time, the client's IP address and browser. An older version answers `409`, an unknown one `404`. Accepting again answers `200` with the first acceptance |
+| `POST` | `/api/v1/admin/terms`                 | An admin API key   | `{ "version", "content" }`: publishes a new version, current at once. `version` is a unique label (1–32 letters, digits or `. _ -`), `content` Markdown of at most 200,000 characters. `409` for a label that exists        |
+| `GET`  | `/api/v1/admin/terms`                 | An admin API key   | Every version, newest first, without the text, each with `acceptedCount`                                                                                                                                                    |
+| `GET`  | `/api/v1/admin/terms/:termsVersionId` | An admin API key   | One version, with its text                                                                                                                                                                                                  |
 
 ```bash
 curl -X POST https://<gateway>/api/v1/admin/terms \
@@ -989,6 +1112,41 @@ curl -X POST https://<gateway>/api/v1/admin/terms \
 - **Checked in the `AuthGuard`:** the current version is kept in memory for 30 seconds per instance, and the acceptance is looked up only once the deadline has passed, so most requests read nothing. If the database can't answer then, the request answers `503`. With no version published, nothing is checked.
 - **Versions never change:** a published version can't be edited or removed (an acceptance holds it). To update the terms, publish another, which everyone accepts again. `contentSha256` proves which text each acceptance was for.
 - **Records:** publishing writes a `terms.published` audit row (the version, its SHA-256, the key's id and name) under the master account that created the key, after the version commits; a failed audit write is logged. Every master account is emailed, so a stolen key can't change the terms unseen.
+
+## Billing
+
+Paid tiers for customers in India, paid in INR through [Razorpay](https://razorpay.com) subscriptions, monthly or yearly (`src/billing/`, tables in the CipSeq database). Card and UPI details never reach the gateway: the browser pays in Razorpay Checkout. Without the three `RAZORPAY_*` variables, the billing routes answer `503` with `code: BILLING_UNAVAILABLE`, `GET /dashboard/billing` says `available: false`, and everyone stays on the free plan.
+
+**Tiers, from the admin dashboard** (an [admin API key](#admin-api-keys)):
+
+| Method   | Path                                         | Description                                                                                                                                                                                                                                                                                |
+| -------- | -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `POST`   | `/api/v1/admin/billing/plans`                | `{ code, name, description?, maxProjects, maxGroupsPerProject, maxPeoplePerGroup, maxDevices, maxEncryptionsPerMonth, maxDecryptionsPerMonth, sortOrder? }`: a tier. Every limit must be sent, `null` for unlimited. `code` is unique and never changes (`free` and `master` are reserved) |
+| `GET`    | `/api/v1/admin/billing/plans`                | Every tier, with every price and `activeSubscribers`                                                                                                                                                                                                                                       |
+| `PATCH`  | `/api/v1/admin/billing/plans/:planId`        | Changes the name, description, limits, `active` or `sortOrder`. New limits reach every subscriber within 30 seconds                                                                                                                                                                        |
+| `POST`   | `/api/v1/admin/billing/plans/:planId/prices` | `{ period: MONTHLY \| YEARLY, amountMinor }`: in paise, GST included. Creates the plan on Razorpay first                                                                                                                                                                                   |
+| `DELETE` | `/api/v1/admin/billing/prices/:priceId`      | Stops offering a price; its subscribers keep it                                                                                                                                                                                                                                            |
+
+**Users:**
+
+| Method | Path                                             | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------ | ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/billing/plans`                          | No session. Active tiers with active prices, for the pricing page                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `GET`  | `/api/v1/dashboard/billing`                      | `{ available, plan, subscription, details }`: the plan whose limits apply, the newest subscription, the billing details                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `PUT`  | `/api/v1/dashboard/billing/details`              | `{ billingState, gstin? }`: the GST state code (place of supply, such as `27`) and, for a company, its GSTIN, whose first two digits must be the state. Needs a phone number on the profile first (`409 PHONE_REQUIRED`). Creates the Razorpay customer, or updates it with the current name, email, phone number and GSTIN                                                                                                                                                                                                                                            |
+| `POST` | `/api/v1/dashboard/billing/subscriptions`        | `{ priceId }`: links the Razorpay customer to the new subscription and returns `{ subscriptionId, providerSubscriptionId, keyId, prefill, … }` to open Razorpay Checkout with (no `customer_id`: Razorpay refuses it in Checkout on card payments); `prefill` (`name`, `email`, `contact`) spares the customer Razorpay's contact screen. `409` with `code` `ACCOUNT_TYPE_REQUIRED`, `PHONE_REQUIRED`, `BILLING_DETAILS_REQUIRED`, `SUBSCRIPTION_EXISTS` or `MASTER_ACCOUNT`. Calling it again before paying reuses the subscription, or replaces it for another price |
+| `POST` | `/api/v1/dashboard/billing/subscriptions/verify` | `{ razorpay_payment_id, razorpay_subscription_id, razorpay_signature }` from Checkout's handler. Checks the signature, then reads the subscription from Razorpay and applies it                                                                                                                                                                                                                                                                                                                                                                                        |
+| `POST` | `/api/v1/dashboard/billing/cancel`               | Cancels at the end of the paid period. Idempotent                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| `GET`  | `/api/v1/dashboard/billing/invoices`             | Paid invoices, newest first, with Razorpay's GST invoice link                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `POST` | `/api/v1/billing/webhooks/razorpay`              | For Razorpay only (not in the API docs): signed with `RAZORPAY_WEBHOOK_SECRET`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                         |
+
+- **Which limits apply:** a subscription's tier holds while it's `ACTIVE` or `PENDING` (a renewal being retried) and its `currentPeriodEnd` is less than 3 days ago. One cancelled by its user holds until `currentPeriodEnd`, with no grace. After that, the free plan's. Checking the period end, not only the status, means a missed webhook can't keep a tier forever. Master accounts never subscribe.
+- **State comes only from Razorpay:** a signed webhook, or a fetch from Razorpay's API after checkout. The browser's word is never trusted. Each webhook's event id is stored (`paymentEvent`) in the transaction that applies it, so a resent event changes nothing twice, and a failed one runs again on Razorpay's retry. An event older than the stored state is ignored. Only the event's id, type and subscription are stored, never the payload.
+- **Webhook setup:** in the Razorpay dashboard, add `https://<gateway>/api/v1/billing/webhooks/razorpay` with a secret (put it in `RAZORPAY_WEBHOOK_SECRET`), and tick the `subscription.*` events and `invoice.paid`. Razorpay can't reach `localhost`: use an ngrok tunnel (`ngrok http <PORT>`; its free static domain keeps the URL fixed across restarts), or a deployed dev environment. Razorpay refuses some hostnames (`webhook.site`) and silently never delivers to others (Cloudflare quick tunnels, `*.trycloudflare.com`), so a webhook it accepts can still receive nothing. The ngrok window lists each delivery with its status.
+- **Prices never change:** a Razorpay plan can't be edited, so a new price is a new row; deactivate the old one. Subscribers stay on the price they chose until it ends.
+- **Emails:** the subscriber is emailed when the subscription becomes active, a renewal fails, it's stopped after the retries, they cancel, and it ends. Razorpay sends the receipts and GST invoices (`customer_notify: 1`). Every master account is emailed about each tier or price change.
+- **Records:** `billing.plan_created`, `billing.plan_updated`, `billing.price_created` and `billing.price_deactivated` under the admin key's creator; `subscription.created`, `subscription.status_changed` (with `from`, `to` and the source) and `subscription.cancel_requested` under the subscriber.
+- **Not yet:** upgrading or downgrading mid-period, other countries and currencies, and a daily reconciliation with Razorpay (see the ROADMAP).
 
 ## Protecting routes
 
@@ -1023,14 +1181,14 @@ export class ExampleController {
 
 Every limit is counted in Redis, per 60-second window. Over a limit, the answer is `429` with `Retry-After` (seconds) and `{ "statusCode": 429, "message": "Too many requests. Please wait a moment and try again." }`. Clients should wait that long and retry.
 
-| Limit | Applies to | Keyed by | While Redis is down |
-| --- | --- | --- | --- |
-| 600 requests a minute | every route except `/api/v1/auth/*`, `/health`, `/ready` and `OPTIONS` preflights, before the session lookup | client IP | not enforced (logged once) |
-| 60 writes a minute | every `POST`, `PATCH`, `PUT` and `DELETE` in CipSeq and the Dashboard (`@RateLimit()`) | signed-in user | `503` |
-| 100 requests a minute, tighter for email codes, the desktop code and desktop starts | `/api/v1/auth/*` (Better Auth's limiter, plus the desktop starts) | client IP | `503` |
-| 30 requests a minute | `GET /api/v1/admin/metrics` | admin API key | `503` |
-| 5 custom ranges a minute | `?from=&to=` on both metrics routes | admin API key, or master account | `503` |
-| 5 wrong passwords in 15 minutes | the admin key routes | master account | `503` |
+| Limit                                                                               | Applies to                                                                                                   | Keyed by                         | While Redis is down        |
+| ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------- | -------------------------- |
+| 600 requests a minute                                                               | every route except `/api/v1/auth/*`, `/health`, `/ready` and `OPTIONS` preflights, before the session lookup | client IP                        | not enforced (logged once) |
+| 60 writes a minute                                                                  | every `POST`, `PATCH`, `PUT` and `DELETE` in CipSeq and the Dashboard (`@RateLimit()`)                       | signed-in user                   | `503`                      |
+| 100 requests a minute, tighter for email codes, the desktop code and desktop starts | `/api/v1/auth/*` (Better Auth's limiter, plus the desktop starts)                                            | client IP                        | `503`                      |
+| 30 requests a minute                                                                | `GET /api/v1/admin/metrics`                                                                                  | admin API key                    | `503`                      |
+| 5 custom ranges a minute                                                            | `?from=&to=` on both metrics routes                                                                          | admin API key, or master account | `503`                      |
+| 5 wrong passwords in 15 minutes                                                     | the admin key routes                                                                                         | master account                   | `503`                      |
 
 The client IP is a single-value `X-Forwarded-For` that is an IP address, otherwise the socket's address (`clientIp()`, `src/lib/client-ip.ts`). In production, Coolify's Traefik replaces any `X-Forwarded-For` a client sends with the client's real address. The engine listener (port 3443) has its own limits and uses the socket address.
 
@@ -1043,9 +1201,7 @@ Requests that fail DTO validation return `400 Bad Request` in this format:
 ```json
 {
   "message": "Validation failed",
-  "errors": [
-    { "property": "email", "constraints": ["email must be an email"] }
-  ]
+  "errors": [{ "property": "email", "constraints": ["email must be an email"] }]
 }
 ```
 

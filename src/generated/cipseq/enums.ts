@@ -144,3 +144,33 @@ export const RequestListener = {
 } as const
 
 export type RequestListener = (typeof RequestListener)[keyof typeof RequestListener]
+
+
+export const BillingProvider = {
+  RAZORPAY: 'RAZORPAY'
+} as const
+
+export type BillingProvider = (typeof BillingProvider)[keyof typeof BillingProvider]
+
+
+export const BillingPeriod = {
+  MONTHLY: 'MONTHLY',
+  YEARLY: 'YEARLY'
+} as const
+
+export type BillingPeriod = (typeof BillingPeriod)[keyof typeof BillingPeriod]
+
+
+export const SubscriptionStatus = {
+  CREATED: 'CREATED',
+  AUTHENTICATED: 'AUTHENTICATED',
+  ACTIVE: 'ACTIVE',
+  PENDING: 'PENDING',
+  HALTED: 'HALTED',
+  PAUSED: 'PAUSED',
+  CANCELLED: 'CANCELLED',
+  COMPLETED: 'COMPLETED',
+  EXPIRED: 'EXPIRED'
+} as const
+
+export type SubscriptionStatus = (typeof SubscriptionStatus)[keyof typeof SubscriptionStatus]

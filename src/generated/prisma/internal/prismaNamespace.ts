@@ -400,6 +400,7 @@ export const ModelName = {
   User: 'User',
   UserSettings: 'UserSettings',
   AccountProfile: 'AccountProfile',
+  UserContact: 'UserContact',
   TermsVersion: 'TermsVersion',
   TermsAcceptance: 'TermsAcceptance',
   Session: 'Session',
@@ -422,7 +423,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "userSettings" | "accountProfile" | "termsVersion" | "termsAcceptance" | "session" | "account" | "verification" | "rateLimit" | "systemEvent"
+    modelProps: "user" | "userSettings" | "accountProfile" | "userContact" | "termsVersion" | "termsAcceptance" | "session" | "account" | "verification" | "rateLimit" | "systemEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -645,6 +646,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.AccountProfileCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.AccountProfileCountAggregateOutputType> | number
+        }
+      }
+    }
+    UserContact: {
+      payload: Prisma.$UserContactPayload<ExtArgs>
+      fields: Prisma.UserContactFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.UserContactFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.UserContactFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>
+        }
+        findFirst: {
+          args: Prisma.UserContactFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.UserContactFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>
+        }
+        findMany: {
+          args: Prisma.UserContactFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>[]
+        }
+        create: {
+          args: Prisma.UserContactCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>
+        }
+        createMany: {
+          args: Prisma.UserContactCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.UserContactCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>[]
+        }
+        delete: {
+          args: Prisma.UserContactDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>
+        }
+        update: {
+          args: Prisma.UserContactUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>
+        }
+        deleteMany: {
+          args: Prisma.UserContactDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.UserContactUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.UserContactUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>[]
+        }
+        upsert: {
+          args: Prisma.UserContactUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>
+        }
+        aggregate: {
+          args: Prisma.UserContactAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateUserContact>
+        }
+        groupBy: {
+          args: Prisma.UserContactGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserContactGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.UserContactCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserContactCountAggregateOutputType> | number
         }
       }
     }
@@ -1241,6 +1316,15 @@ export const AccountProfileScalarFieldEnum = {
 export type AccountProfileScalarFieldEnum = (typeof AccountProfileScalarFieldEnum)[keyof typeof AccountProfileScalarFieldEnum]
 
 
+export const UserContactScalarFieldEnum = {
+  userId: 'userId',
+  phoneNumber: 'phoneNumber',
+  updatedAt: 'updatedAt'
+} as const
+
+export type UserContactScalarFieldEnum = (typeof UserContactScalarFieldEnum)[keyof typeof UserContactScalarFieldEnum]
+
+
 export const TermsVersionScalarFieldEnum = {
   id: 'id',
   version: 'version',
@@ -1666,6 +1750,7 @@ export type GlobalOmitConfig = {
   user?: Prisma.UserOmit
   userSettings?: Prisma.UserSettingsOmit
   accountProfile?: Prisma.AccountProfileOmit
+  userContact?: Prisma.UserContactOmit
   termsVersion?: Prisma.TermsVersionOmit
   termsAcceptance?: Prisma.TermsAcceptanceOmit
   session?: Prisma.SessionOmit

@@ -5,6 +5,8 @@ import {
   escapeHtml,
   passwordChangedEmail,
   passwordResetCodeEmail,
+  billingChangeEmail,
+  subscriptionEmail,
   termsPublishedEmail,
   verificationCodeEmail,
 } from './emails.js';
@@ -161,5 +163,51 @@ describe('auth emails', () => {
     expect(email.html).not.toContain('<img src=x>');
     expect(email.text).toContain('a'.repeat(64));
     expect(email.text).toContain('Sat, 05 Dec 2026 10:00:00 GMT');
+  });
+
+  it('tells the master accounts of billing changes, escaping the names', () => {
+    const email = billingChangeEmail(user, {
+      changes: ['The tier "<b>Pro</b>" (pro) was created.'],
+      keyName: 'Dashboard <img src=x>',
+      at: new Date('2026-12-05T10:00:00Z'),
+    });
+    expect(email.subject).toBe('Cipherion billing plans were changed');
+    expect(email.html).toContain('&lt;b&gt;Pro&lt;/b&gt;');
+    expect(email.html).not.toContain('<img src=x>');
+    expect(email.text).toContain('Sat, 05 Dec 2026 10:00:00 GMT');
+  });
+
+  describe('subscription emails', () => {
+    const periodEnd = new Date('2027-01-01T00:00:00Z');
+    const cases = [
+      ['activated', 'Your Cipherion subscription is active'],
+      ['payment_pending', 'Your Cipherion renewal payment failed'],
+      ['halted', 'Your Cipherion subscription was stopped'],
+      ['cancel_scheduled', 'Your Cipherion subscription was cancelled'],
+      ['ended', 'Your Cipherion subscription has ended'],
+    ] as const;
+
+    it.each(cases)(
+      'has a subject for %s, with no tier name in it',
+      (kind, subject) => {
+        const email = subscriptionEmail(user, {
+          kind,
+          planName: '<i>Pro</i>',
+          periodEnd,
+        });
+        expect(email.subject).toBe(subject);
+        expect(email.html).toContain('&lt;i&gt;Pro&lt;/i&gt;');
+        expect(email.html).not.toContain('<i>Pro</i>');
+      },
+    );
+
+    it('says when a cancelled subscription ends', () => {
+      const email = subscriptionEmail(user, {
+        kind: 'cancel_scheduled',
+        planName: 'Pro',
+        periodEnd,
+      });
+      expect(email.text).toContain('Fri, 01 Jan 2027 00:00:00 GMT');
+    });
   });
 });

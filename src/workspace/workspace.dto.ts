@@ -388,7 +388,7 @@ export class WorkspaceAccount extends AccountTypeSummary {
   @ApiProperty({
     type: PlanLimitsResponse,
     description:
-      'Free-plan limits and what is used of them, so the client can disable actions before they are refused with 403 PLAN_LIMIT_REACHED',
+      'The plan whose limits apply (a paid tier, or the free plan) and what is used of them, so the client can disable actions before they are refused with 403 PLAN_LIMIT_REACHED',
   })
   limits!: PlanLimitsResponse;
 }

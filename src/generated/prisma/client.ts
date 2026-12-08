@@ -57,6 +57,11 @@ export type UserSettings = Prisma.UserSettingsModel
  */
 export type AccountProfile = Prisma.AccountProfileModel
 /**
+ * Model UserContact
+ * 
+ */
+export type UserContact = Prisma.UserContactModel
+/**
  * Model TermsVersion
  * 
  */
