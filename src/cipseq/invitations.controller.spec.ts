@@ -158,7 +158,11 @@ describe('InvitationsController', () => {
       plan.assertPersonAllowed.mockRejectedValue(new ForbiddenException());
 
       await expect(create(acting)).rejects.toBeInstanceOf(ForbiddenException);
-      expect(plan.assertPersonAllowed).toHaveBeenCalledWith(groupId, admin.id);
+      expect(plan.assertPersonAllowed).toHaveBeenCalledWith(
+        groupId,
+        admin.id,
+        expect.objectContaining({ email: expect.any(String) }),
+      );
       expect(mocks.$transaction).not.toHaveBeenCalled();
     });
 
@@ -171,6 +175,7 @@ describe('InvitationsController', () => {
       expect(plan.assertPersonAllowed).toHaveBeenLastCalledWith(
         groupId,
         admin.id,
+        expect.objectContaining({ email: expect.any(String) }),
         mocks,
       );
     });
@@ -333,6 +338,7 @@ describe('InvitationResponsesController', () => {
     expect(plan.assertPersonAllowed).toHaveBeenCalledWith(
       groupId,
       admin.id,
+      { email: invitee.email, userId: invitee.id },
       undefined,
       id,
     );
@@ -345,6 +351,7 @@ describe('InvitationResponsesController', () => {
     expect(plan.assertPersonAllowed).toHaveBeenLastCalledWith(
       groupId,
       admin.id,
+      { email: invitee.email, userId: invitee.id },
       mocks,
       id,
     );

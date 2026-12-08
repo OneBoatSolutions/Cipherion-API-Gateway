@@ -26,12 +26,21 @@ import {
 import type { FastifyRequest } from 'fastify';
 import {
   AdminPlanResponse,
+  CompanySubscriptionParams,
+  CompanySubscriptionResponse,
+  CreateCompanySubscriptionDto,
   CreatePlanDto,
   CreatePriceDto,
   PlanParams,
   PriceParams,
+  UpdateCompanySubscriptionDto,
   UpdatePlanDto,
 } from '../billing/billing.dto.js';
+import {
+  createCompanySubscription,
+  listCompanySubscriptions,
+  updateCompanySubscription,
+} from '../billing/company-admin.js';
 import {
   createPlan,
   createPrice,
@@ -115,14 +124,15 @@ export class AdminBillingController {
     description: [
       ADMIN_KEY_AUTH,
       '',
-      'Creates the plan on Razorpay first. A price is never changed: to change one, add the new price and deactivate the old one. Subscribers stay on the price they chose.',
+      'For an individual tier, creates the plan on Razorpay first (`collection: AUTOPAY`). For a company tier, the price is per seat and paid by invoice (`collection: INVOICE`), with nothing created on Razorpay; `forEmail` makes it a negotiated price, offered only to that account. A price is never changed: to change one, add the new price and deactivate the old one. Subscribers stay on the price they chose.',
       RECORDED,
     ].join('\n'),
   })
   @ApiParam({ name: 'planId', format: 'uuid' })
   @ApiCreatedResponse({ type: AdminPlanResponse })
   @ApiBadRequestResponse({
-    description: 'Not `MONTHLY` or `YEARLY`, or the amount is out of range',
+    description:
+      'Not `MONTHLY` or `YEARLY`, the amount is out of range, or `forEmail` on an individual tier',
   })
   @ApiBadGatewayResponse({
     description: '`code: BILLING_PROVIDER_ERROR`: Razorpay refused it',
@@ -135,9 +145,15 @@ export class AdminBillingController {
   addPrice(
     @Req() request: FastifyRequest,
     @Param() { planId }: PlanParams,
-    @Body() { period, amountMinor }: CreatePriceDto,
+    @Body() { period, amountMinor, forEmail }: CreatePriceDto,
   ): Promise<AdminPlanResponse> {
-    return createPrice(request.adminKeyId!, planId, period, amountMinor);
+    return createPrice(
+      request.adminKeyId!,
+      planId,
+      period,
+      amountMinor,
+      forEmail,
+    );
   }
 
   @ApiOperation({
@@ -158,5 +174,77 @@ export class AdminBillingController {
     @Param() { priceId }: PriceParams,
   ): Promise<AdminPlanResponse> {
     return deactivatePrice(request.adminKeyId!, priceId);
+  }
+
+  @ApiOperation({
+    summary: 'Set up a company plan with negotiated terms',
+    description: [
+      ADMIN_KEY_AUTH,
+      '',
+      'The same checks as the company subscribing itself: a `COMPANY` account with a phone number and billing details, an active company price (public, or negotiated with `forEmail`), and at least the seats in use. Issues the first invoice, which Razorpay emails. With `paymentTermsDays: 0` the plan starts when it is paid; otherwise it starts now and each invoice is due that many days after it is issued. An unpaid checkout the company started is replaced.',
+      RECORDED,
+    ].join('\n'),
+  })
+  @ApiCreatedResponse({ type: CompanySubscriptionResponse })
+  @ApiBadRequestResponse({ description: 'A field is missing or invalid' })
+  @ApiConflictResponse({
+    description:
+      '`code: ACCOUNT_TYPE_MISMATCH` (not a company account), `PHONE_REQUIRED`, `BILLING_DETAILS_REQUIRED`, `SEATS_IN_USE`, `SUBSCRIPTION_EXISTS` or `MASTER_ACCOUNT`',
+  })
+  @ApiBadGatewayResponse({
+    description: '`code: BILLING_PROVIDER_ERROR`: Razorpay refused it',
+  })
+  @ApiServiceUnavailableResponse({
+    description:
+      '`code: BILLING_UNAVAILABLE`: Razorpay is not configured, or `BILLING_PROVIDER_ERROR`: unreachable',
+  })
+  @Post('company-subscriptions')
+  createCompany(
+    @Req() request: FastifyRequest,
+    @Body() dto: CreateCompanySubscriptionDto,
+  ): Promise<CompanySubscriptionResponse> {
+    return createCompanySubscription(request.adminKeyId!, dto);
+  }
+
+  @ApiOperation({
+    summary: 'List live company plans, with seats in use and unpaid invoices',
+    description: `${ADMIN_KEY_AUTH}\n\nUp to 500, newest first.`,
+  })
+  @ApiOkResponse({ type: [CompanySubscriptionResponse] })
+  @Header('Cache-Control', 'no-store')
+  @Get('company-subscriptions')
+  listCompany(): Promise<CompanySubscriptionResponse[]> {
+    return listCompanySubscriptions();
+  }
+
+  @ApiOperation({
+    summary: "Change a company plan's seats or payment terms",
+    description: [
+      ADMIN_KEY_AUTH,
+      '',
+      'Only the fields sent change. Payment terms apply to invoices issued from now on, including one for a seat change in the same request. Seats follow the same rules as `POST /dashboard/billing/seats`: more seats issue a prorated invoice (added at once with payment terms, otherwise when paid); fewer seats apply from the next period.',
+      RECORDED,
+    ].join('\n'),
+  })
+  @ApiParam({ name: 'subscriptionId', format: 'uuid' })
+  @ApiOkResponse({ type: CompanySubscriptionResponse })
+  @ApiBadRequestResponse({ description: 'A field is invalid' })
+  @ApiConflictResponse({
+    description: '`code: SEAT_CHANGE_UNSUPPORTED` or `SEATS_IN_USE`',
+  })
+  @ApiBadGatewayResponse({
+    description: '`code: BILLING_PROVIDER_ERROR`: Razorpay refused it',
+  })
+  @ApiServiceUnavailableResponse({
+    description:
+      '`code: BILLING_UNAVAILABLE`: Razorpay is not configured, or `BILLING_PROVIDER_ERROR`: unreachable',
+  })
+  @Patch('company-subscriptions/:subscriptionId')
+  updateCompany(
+    @Req() request: FastifyRequest,
+    @Param() { subscriptionId }: CompanySubscriptionParams,
+    @Body() dto: UpdateCompanySubscriptionDto,
+  ): Promise<CompanySubscriptionResponse> {
+    return updateCompanySubscription(request.adminKeyId!, subscriptionId, dto);
   }
 }

@@ -1,6 +1,6 @@
 # API changes for the frontend, since the write rate limits
 
-These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #52, plus billing (section 8), which isn't merged yet. The engine listener's routes, used by the desktop engine, aren't covered here.
+These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #53 (billing, section 8), plus company plans (section 8.7), which aren't merged yet. The engine listener's routes, used by the desktop engine, aren't covered here.
 
 - **Base path:** `/api/v1`
 - **Auth:** every route needs the session cookie, as before. Section 6 only works for master accounts.
@@ -8,21 +8,22 @@ These are the gateway's API changes merged into `dev` after `feature/write-rate-
 
 ## Summary
 
-| #   | Change                                 | Method and path                                                                     | Type                                 | PR             |
-| --- | -------------------------------------- | ----------------------------------------------------------------------------------- | ------------------------------------ | -------------- |
-| 1.1 | Archive or un-archive a project        | `POST /cipseq/projects/:id/archive`, `/unarchive`                                   | New                                  | #44            |
-| 1.2 | Archive or un-archive a group          | `POST /cipseq/projects/:projectId/groups/:groupId/archive`, `/unarchive`            | New                                  | #44            |
-| 1.3 | Delete a project or group permanently  | `DELETE /cipseq/projects/:id`, `DELETE /cipseq/projects/:projectId/groups/:groupId` | **Breaking**                         | #44            |
-| 1.4 | Delete a device                        | `DELETE /cipseq/devices/:deviceId`                                                  | New (#44), optional body added (#48) | #44, #48       |
-| 2.1 | Leave a group                          | `POST /cipseq/projects/:projectId/groups/:groupId/leave`                            | New                                  | #46            |
-| 2.2 | Device operating system                | `POST /cipseq/devices` (optional `os`)                                              | Changed                              | #46            |
-| 2.3 | Profile image link                     | `PATCH /dashboard/profile`, `POST /auth/update-user` (`image`)                      | Changed                              | #46            |
-| 3   | New response fields                    | Projects, groups, devices, profile and `GET /workspace`                             | Changed                              | #44, #46, #50  |
-| 4   | Refused access alerts                  | Three new notifications, three new routes                                           | New                                  | #48            |
-| 5   | Item history                           | `POST /cipseq/projects/:projectId/groups/:groupId/item-history`                     | New                                  | #41, #43, #48  |
-| 6   | Platform statistics and admin API keys | `GET /master/metrics` (changed), `/master/admin-keys…` (new)                        | Master accounts only                 | #44, #49       |
-| 7   | Terms and Conditions                   | `GET /terms/current`, `POST /terms/accept`, a new notification and `403`            | New, affects every route             | #52            |
-| 8   | Billing (paid tiers, Razorpay)         | `GET /billing/plans`, `/dashboard/billing…`, `plan` in `GET /workspace`             | New                                  | Not merged yet |
+| #   | Change                                 | Method and path                                                                               | Type                                 | PR             |
+| --- | -------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------ | -------------- |
+| 1.1 | Archive or un-archive a project        | `POST /cipseq/projects/:id/archive`, `/unarchive`                                             | New                                  | #44            |
+| 1.2 | Archive or un-archive a group          | `POST /cipseq/projects/:projectId/groups/:groupId/archive`, `/unarchive`                      | New                                  | #44            |
+| 1.3 | Delete a project or group permanently  | `DELETE /cipseq/projects/:id`, `DELETE /cipseq/projects/:projectId/groups/:groupId`           | **Breaking**                         | #44            |
+| 1.4 | Delete a device                        | `DELETE /cipseq/devices/:deviceId`                                                            | New (#44), optional body added (#48) | #44, #48       |
+| 2.1 | Leave a group                          | `POST /cipseq/projects/:projectId/groups/:groupId/leave`                                      | New                                  | #46            |
+| 2.2 | Device operating system                | `POST /cipseq/devices` (optional `os`)                                                        | Changed                              | #46            |
+| 2.3 | Profile image link                     | `PATCH /dashboard/profile`, `POST /auth/update-user` (`image`)                                | Changed                              | #46            |
+| 3   | New response fields                    | Projects, groups, devices, profile and `GET /workspace`                                       | Changed                              | #44, #46, #50  |
+| 4   | Refused access alerts                  | Three new notifications, three new routes                                                     | New                                  | #48            |
+| 5   | Item history                           | `POST /cipseq/projects/:projectId/groups/:groupId/item-history`                               | New                                  | #41, #43, #48  |
+| 6   | Platform statistics and admin API keys | `GET /master/metrics` (changed), `/master/admin-keys…` (new)                                  | Master accounts only                 | #44, #49       |
+| 7   | Terms and Conditions                   | `GET /terms/current`, `POST /terms/accept`, a new notification and `403`                      | New, affects every route             | #52            |
+| 8   | Billing (paid tiers, Razorpay)         | `GET /billing/plans`, `/dashboard/billing…`, `plan` in `GET /workspace`                       | New                                  | #53            |
+| 8.7 | Company plans (per seat, by invoice)   | `/dashboard/billing/seats`, `/dashboard/billing/invoices/verify`, `seats` in `GET /workspace` | New                                  | Not merged yet |
 
 ### Error bodies
 
@@ -569,7 +570,7 @@ Handle it globally, like `401`: on any `403` with this `code`, show the accept s
 
 ## 8. Billing: paid tiers through Razorpay
 
-From branch `feature/billing-razorpay`, not merged yet. Indian customers pay in INR, monthly or yearly, in **Razorpay Checkout** (Razorpay's own popup). Card and UPI details never pass through the frontend's code or the gateway. Management creates the tiers and prices from the admin dashboard; this frontend only shows and buys them.
+Merged in #53; company plans (8.7) are on `feature/company-seats`, not merged yet. Indian customers pay in INR, monthly or yearly, in **Razorpay Checkout** (Razorpay's own popup). Card and UPI details never pass through the frontend's code or the gateway. Management creates the tiers and prices from the admin dashboard; this frontend only shows and buys them.
 
 ### 8.1 Is billing on?
 
@@ -755,6 +756,72 @@ From branch `feature/billing-razorpay`, not merged yet. Indian customers pay in 
 
 `account.limits` has a new `plan` object, the same as `plan` in 8.4. The maximums in `account.limits` are now the tier's when the user has one, and `null` means unlimited for a tier too, not only for the master. A refusal names the tier: `"The Pro plan allows 10 projects"`.
 
+### 8.7 Company plans: seats paid by invoice
+
+A `COMPANY` account buys **seats**, at a price per seat (₹99 a month, say), and pays each period in advance by a Razorpay invoice instead of autopay. Same Checkout popup, opened with the invoice's `order_id`.
+
+- **Which tiers to show:** each tier in `GET /billing/plans` has `accountType` (`INDIVIDUAL` or `COMPANY`), and each price `collection` (`AUTOPAY` or `INVOICE`). Show a company account only `COMPANY` tiers, priced "per seat", and an individual only the others; the wrong one answers `409 ACCOUNT_TYPE_MISMATCH`.
+- **A seat** is one person in any live group of the company admin's projects: the admin, each member and each open invitation. One person in several groups holds one seat. `GET /workspace` has `account.limits.seats: { max, used }` on a company plan, `null` otherwise. Inviting past `max` answers `403 PLAN_LIMIT_REACHED` with `limit: "seats"`: offer **Add seats**.
+
+**Subscribing**
+
+1. Steps 1 to 2 of 8.3 as before (account type `COMPANY`, phone number, billing details with the GSTIN).
+2. Ask how many seats (at least `seats.used`), then `POST /dashboard/billing/subscriptions { "priceId": "…", "seats": 40 }`. It answers `200`:
+
+   ```json
+   {
+     "subscriptionId": "0196…",
+     "collection": "INVOICE",
+     "providerSubscriptionId": null,
+     "keyId": "rzp_test_…",
+     "planName": "Business",
+     "period": "MONTHLY",
+     "seats": 40,
+     "amountMinor": 396000,
+     "currency": "INR",
+     "prefill": { "name": "…", "email": "…", "contact": "+91…" },
+     "invoice": {
+       "id": "0197…",
+       "kind": "PERIOD",
+       "status": "issued",
+       "seats": 40,
+       "amountMinor": 396000,
+       "dueAt": "2026-12-15T10:00:00.000Z",
+       "providerOrderId": "order_Nq…",
+       "invoiceUrl": "https://rzp.io/i/…"
+     }
+   }
+   ```
+
+   `409 SEATS_IN_USE` (with `seatsUsed`) if fewer seats than people already in the groups; `400` without `seats`.
+
+3. Open Checkout with the order, not a subscription:
+
+   ```js
+   new Razorpay({
+     key: res.keyId,
+     order_id: res.invoice.providerOrderId,
+     name: 'Cipherion',
+     description: `${res.planName}: ${res.seats} seats`,
+     prefill: res.prefill,
+     handler: (payment) => verifyInvoice(payment),
+   }).open();
+   ```
+
+4. `POST /dashboard/billing/invoices/verify { "razorpay_payment_id": "pay_…", "razorpay_order_id": "order_…", "razorpay_signature": "…" }` answers with the billing summary, now with the plan. The company can also pay later from the emailed invoice or `invoiceUrl`; the webhook then does the same. The first invoice can be paid for 7 days.
+
+**Changing seats:** `POST /dashboard/billing/seats { "seats": 45 }` answers `{ billing, invoice }`.
+
+- **More seats:** `invoice` is a `SEATS` invoice for the added seats for the days left in the period (today counts), at least ₹1. Pay it in Checkout with its `providerOrderId`, then `…/invoices/verify`. The seats are added once it's paid. Show the amount before confirming: `added × price × daysLeft / daysInPeriod`.
+- **Fewer seats:** `invoice` is `null` and `billing.subscription.nextSeats` is set: the lower count applies from the next period, never refunded. `409 SEATS_IN_USE` below the seats in use: remove people first. Sending the current number cancels a pending lower count.
+- `409 SEAT_CHANGE_UNSUPPORTED` on an individual plan, or before the first invoice is paid.
+
+**In `GET /dashboard/billing`:** `subscription` has `collection`, `seats`, `nextSeats` and `paymentTermsDays`; the summary has `keyId` (for Checkout) and `seats: { max, used }` (or `null`).
+
+**Renewal:** the next period's invoice is issued 7 days before the period ends, emailed by Razorpay, and listed in `GET /dashboard/billing/invoices` with `status: "issued"` and its `dueAt`. Show a "Pay now" button on `issued` invoices (Checkout with its `providerOrderId`). Unpaid at the period end: `subscription.status` becomes `PENDING` for 3 days ("Your invoice is overdue"), then `EXPIRED`, and the free plan's limits apply. Invoices now have `kind` (`PERIOD`, `SEATS`), `seats` and `dueAt`.
+
+**Cancel** works as before: no further invoice, and the plan ends with its period.
+
 ---
 
 ## 9. Other notes
@@ -808,3 +875,11 @@ From branch `feature/billing-razorpay`, not merged yet. Indian customers pay in 
 - [ ] Subscribe: `POST /dashboard/billing/subscriptions`, Razorpay Checkout with the response's `prefill`, then `…/verify`; poll `GET /dashboard/billing` if verify fails.
 - [ ] A billing page: current plan, renewal or end date, the status messages in 8.4, **Cancel** with a confirm, and the invoice list.
 - [ ] Use `account.limits.plan` in `GET /workspace` for the plan badge, and show refusals' `message` as is (it names the tier).
+
+**Company plans (8.7)**
+
+- [ ] Show company accounts only `COMPANY` tiers, priced per seat, with a seats field (at least `seats.used`).
+- [ ] Subscribe with `seats`, open Checkout with `invoice.providerOrderId`, then `…/invoices/verify`.
+- [ ] Seats on the billing page: `seats.used` of `seats.max`, `nextSeats` if set, and **Change seats** (prorated amount shown before paying more; fewer from the next period).
+- [ ] Handle `403` with `limit: "seats"` on invitations: offer **Add seats**.
+- [ ] Invoices: **Pay now** on `issued` ones, with their due date; `PENDING` on an invoice plan means "invoice overdue".

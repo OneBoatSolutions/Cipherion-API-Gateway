@@ -16,11 +16,11 @@ const mocks = vi.hoisted(() => ({
   $executeRaw: vi.fn(),
   project: { count: vi.fn() },
   group: { count: vi.fn() },
-  groupMember: { count: vi.fn() },
-  groupInvitation: { count: vi.fn() },
+  groupMember: { count: vi.fn(), findMany: vi.fn() },
+  groupInvitation: { count: vi.fn(), findMany: vi.fn() },
   device: { count: vi.fn() },
   envelopeDelivery: { count: vi.fn(), groupBy: vi.fn() },
-  user: { findUnique: vi.fn() },
+  user: { findUnique: vi.fn(), findMany: vi.fn() },
 }));
 
 vi.mock('../lib/cipseq-prisma.js', () => ({ cipseqPrisma: mocks }));
@@ -53,6 +53,7 @@ const master = {
   emailVerified: true,
 };
 const user = { id: 'user-1', email: 'ada@cipherion.test', emailVerified: true };
+const invitee = { email: 'bob@cipherion.test' };
 // The mocked models stand in for a transaction client.
 const tx = mocks as never;
 
@@ -241,7 +242,9 @@ describe('plan limits', () => {
       mocks.groupMember.count.mockResolvedValue(2);
       mocks.groupInvitation.count.mockResolvedValue(1);
 
-      const body = await refusal(assertPersonAllowed('group-1', user.id));
+      const body = await refusal(
+        assertPersonAllowed('group-1', user.id, invitee),
+      );
 
       expect(body).toMatchObject({ limit: 'peoplePerGroup', max: 3 });
       expect(mocks.groupMember.count).toHaveBeenCalledWith({
@@ -260,12 +263,82 @@ describe('plan limits', () => {
       mocks.groupInvitation.count.mockResolvedValue(0);
 
       await expect(
-        assertPersonAllowed('group-1', user.id, tx, 'invitation-1'),
+        assertPersonAllowed('group-1', user.id, invitee, tx, 'invitation-1'),
       ).resolves.toBeUndefined();
       expect(mocks.groupInvitation.count).toHaveBeenCalledWith({
         where: expect.objectContaining({ id: { not: 'invitation-1' } }),
       });
       expect(mocks.$executeRaw.mock.calls[0]).toContain('plan:group:group-1');
+    });
+
+    describe('on a company plan', () => {
+      // The admin, one member, and an invitation to an address with no account.
+      const company = (seats: number) => ({
+        ...pro({ peoplePerGroup: null }),
+        seats,
+      });
+      beforeEach(() => {
+        mocks.groupMember.findMany.mockResolvedValue([
+          { userId: user.id },
+          { userId: 'member-1' },
+        ]);
+        mocks.groupInvitation.findMany.mockResolvedValue([
+          { inviteeEmail: 'carol@cipherion.test' },
+        ]);
+        mocks.user.findMany.mockResolvedValue([]);
+      });
+
+      it('refuses a new person once every seat is held', async () => {
+        billing.paidPlanFor.mockResolvedValue(company(3));
+
+        const body = await refusal(
+          assertPersonAllowed('group-1', user.id, invitee, tx),
+        );
+
+        expect(body).toMatchObject({
+          code: 'PLAN_LIMIT_REACHED',
+          limit: 'seats',
+          max: 3,
+        });
+        expect(mocks.groupMember.count).not.toHaveBeenCalled();
+        expect(mocks.$executeRaw.mock.calls[0]).toContain('plan:seats:user-1');
+      });
+
+      it('lets in someone who already holds a seat, by account or address', async () => {
+        billing.paidPlanFor.mockResolvedValue(company(3));
+
+        await expect(
+          assertPersonAllowed('group-2', user.id, {
+            email: 'x@cipherion.test',
+            userId: 'member-1',
+          }),
+        ).resolves.toBeUndefined();
+        await expect(
+          assertPersonAllowed('group-2', user.id, {
+            email: 'Carol@Cipherion.test',
+          }),
+        ).resolves.toBeUndefined();
+      });
+
+      it('lets a new person in while a seat is free', async () => {
+        billing.paidPlanFor.mockResolvedValue(company(4));
+
+        await expect(
+          assertPersonAllowed('group-1', user.id, invitee),
+        ).resolves.toBeUndefined();
+      });
+
+      it('counts an invitation to an existing account as that account', async () => {
+        billing.paidPlanFor.mockResolvedValue(company(3));
+        mocks.user.findMany.mockResolvedValue([
+          { id: 'member-1', email: 'carol@cipherion.test' },
+        ]);
+
+        // The admin and member-1 (also invited as carol): 2 of 3 seats.
+        await expect(
+          assertPersonAllowed('group-1', user.id, invitee),
+        ).resolves.toBeUndefined();
+      });
     });
   });
 
@@ -367,6 +440,7 @@ describe('plan limits', () => {
         projects: { max: 1, used: 1 },
         groupsPerProject: 2,
         peoplePerGroup: 3,
+        seats: null,
         devices: { max: 1, used: 2 },
         encryptions: {
           max: 500,

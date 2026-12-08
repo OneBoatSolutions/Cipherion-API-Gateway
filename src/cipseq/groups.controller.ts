@@ -54,7 +54,7 @@ import {
   UpdateGroupDto,
   UpdateGroupMemberDto,
 } from './groups.dto.js';
-import { assertGroupAllowed } from './plan-limits.js';
+import { assertGroupAllowed, seatCheckAround } from './plan-limits.js';
 import { ConfirmNameDto } from './projects.dto.js';
 import { findProjectForAdmin } from './project-access.js';
 import { assertMayRevokeMember, memberFromGroupWrites } from './revocations.js';
@@ -223,7 +223,7 @@ export class GroupsController {
   @ApiBadRequestResponse({ description: 'Invalid id' })
   @ApiForbiddenResponse({
     description:
-      'Not the project admin, or PLAN_LIMIT_REACHED (the free plan allows no more groups in this project)',
+      "Not the project admin, or `code: PLAN_LIMIT_REACHED`: the plan allows no more groups in this project (`limit: groupsPerProject`), or its people would need more seats than a company plan has (`limit: seats`)",
   })
   @ApiNotFoundResponse({ description: 'No such project or group' })
   @ApiConflictResponse({
@@ -255,6 +255,7 @@ export class GroupsController {
 
     await cipseqPrisma.$transaction(async (tx) => {
       await assertGroupAllowed(project, tx);
+      const checkSeats = await seatCheckAround(project.adminUserId, tx);
       const { count } = await tx.group.updateMany({
         where: {
           id: groupId,
@@ -268,6 +269,7 @@ export class GroupsController {
       if (count === 0) {
         throw new ConflictException('The group is not archived');
       }
+      await checkSeats();
       await auditEvent(
         user.id,
         'group.unarchived',

@@ -182,6 +182,11 @@ export type Subscription = Prisma.SubscriptionModel
  */
 export type BillingInvoice = Prisma.BillingInvoiceModel
 /**
+ * Model SeatChange
+ * 
+ */
+export type SeatChange = Prisma.SeatChangeModel
+/**
  * Model PaymentEvent
  * 
  */

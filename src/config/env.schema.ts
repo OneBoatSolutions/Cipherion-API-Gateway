@@ -195,6 +195,8 @@ export const envSchema = Joi.object({
     .optional(),
   RAZORPAY_KEY_SECRET: Joi.string().optional(),
   RAZORPAY_WEBHOOK_SECRET: Joi.string().min(8).optional(),
+  // Company plans: days before a period ends that its invoice is issued.
+  RENEWAL_NOTICE_DAYS: Joi.number().integer().min(1).max(30).default(7),
 
   OBSERVE_APP_KEY: Joi.string().optional(),
   OBSERVE_APP_SECRET: Joi.string().optional(),

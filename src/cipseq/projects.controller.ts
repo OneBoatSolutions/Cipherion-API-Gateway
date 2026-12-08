@@ -56,7 +56,7 @@ import {
   assertMayRevokeMember,
   memberFromProjectWrites,
 } from './revocations.js';
-import { assertProjectAllowed } from './plan-limits.js';
+import { assertProjectAllowed, seatCheckAround } from './plan-limits.js';
 import { withPassphraseAttempt } from './with-passphrase-attempt.js';
 import { RateLimit } from '../lib/rate-limit.guard.js';
 
@@ -400,7 +400,7 @@ export class ProjectsController {
   @ApiBadRequestResponse({ description: 'Invalid project id' })
   @ApiForbiddenResponse({
     description:
-      'Not the project admin, or PLAN_LIMIT_REACHED: the free plan allows no more projects',
+      'Not the project admin, or `code: PLAN_LIMIT_REACHED`: the plan allows no more projects (`limit: projects`), or its people would need more seats than a company plan has (`limit: seats`)',
   })
   @ApiNotFoundResponse({ description: 'No such project' })
   @ApiConflictResponse({ description: 'Not archived' })
@@ -421,6 +421,7 @@ export class ProjectsController {
 
     await cipseqPrisma.$transaction(async (tx) => {
       await assertProjectAllowed(user, tx);
+      const checkSeats = await seatCheckAround(user.id, tx);
       const { count } = await tx.project.updateMany({
         where: { id, archivedAt: { not: null }, deletedAt: null },
         data: { archivedAt: null },
@@ -429,6 +430,7 @@ export class ProjectsController {
       if (count === 0) {
         throw new ConflictException('The project is not archived');
       }
+      await checkSeats();
       await auditEvent(
         user.id,
         'project.unarchived',

@@ -33,12 +33,16 @@ import {
   BillingDetailsDto,
   BillingDetailsResponse,
   BillingSummaryResponse,
+  ChangeSeatsDto,
   CheckoutResponse,
   InvoiceResponse,
   PublicPlanResponse,
+  SeatChangeResponse,
   SubscribeDto,
   VerifyCheckoutDto,
+  VerifyInvoicePaymentDto,
 } from './billing.dto.js';
+import { changeSeats } from './company-billing.js';
 import { listPublicPlans } from './plans.js';
 import {
   billingSummary,
@@ -48,6 +52,7 @@ import {
   saveBillingDetails,
   subscribe,
   verifyCheckout,
+  verifyInvoicePayment,
 } from './subscriptions.js';
 
 const UNAVAILABLE =
@@ -131,17 +136,21 @@ export class DashboardBillingController {
   @ApiOperation({
     summary: 'Start a subscription, then open Razorpay Checkout with it',
     description: [
-      "Returns what Razorpay Checkout needs: open it with `key: keyId`, `subscription_id: providerSubscriptionId` and `prefill`, so Checkout doesn't ask for the phone number and email again. Don't pass `customer_id`: the subscription is already linked to the customer, and Razorpay refuses it on card payments.",
-      "When Checkout's handler runs, send its three values to `POST /dashboard/billing/subscriptions/verify`.",
-      'Calling this again before paying returns the same subscription for the same price, and replaces it for another.',
+      "Returns what Razorpay Checkout needs, with `prefill`, so Checkout doesn't ask for the phone number and email again. Don't pass `customer_id`: the customer is already linked, and Razorpay refuses it on card payments.",
+      '**`collection: AUTOPAY`** (individual plans): open Checkout with `key: keyId` and `subscription_id: providerSubscriptionId`; when its handler runs, send its three values to `POST /dashboard/billing/subscriptions/verify`.',
+      '**`collection: INVOICE`** (company plans, per seat, with `seats` in the body): the first invoice is issued for `seats` × the price. Open Checkout with `key: keyId` and `order_id: invoice.providerOrderId`; when its handler runs, send its three values to `POST /dashboard/billing/invoices/verify`. Razorpay also emails the invoice, and `invoice.invoiceUrl` pays it too. The period starts when it is paid.',
+      'Calling this again before paying returns the same subscription for the same price and seats, and replaces it otherwise.',
       'Nothing changes until the payment succeeds.',
-    ].join(' '),
+    ].join('\n\n'),
   })
   @ApiOkResponse({ type: CheckoutResponse })
+  @ApiBadRequestResponse({
+    description: 'A company plan without `seats`, or an invalid field',
+  })
   @ApiNotFoundResponse({ description: 'No such price on offer' })
   @ApiConflictResponse({
     description:
-      '`code: ACCOUNT_TYPE_REQUIRED` (set it with `PUT /dashboard/account-type` first), `PHONE_REQUIRED` (`PATCH /dashboard/profile` first), `BILLING_DETAILS_REQUIRED` (`PUT /dashboard/billing/details` first), `SUBSCRIPTION_EXISTS` (one is already paid for), or `MASTER_ACCOUNT`',
+      '`code: ACCOUNT_TYPE_REQUIRED` (set it with `PUT /dashboard/account-type` first), `ACCOUNT_TYPE_MISMATCH` (the plan is for the other account type), `PHONE_REQUIRED` (`PATCH /dashboard/profile` first), `BILLING_DETAILS_REQUIRED` (`PUT /dashboard/billing/details` first), `SEATS_IN_USE` (fewer seats than people already in your groups; `seatsUsed` says how many), `SUBSCRIPTION_EXISTS` (one is already paid for), or `MASTER_ACCOUNT`',
   })
   @ApiBadGatewayResponse({ description: PROVIDER_REFUSED })
   @ApiServiceUnavailableResponse({ description: UNAVAILABLE })
@@ -151,9 +160,9 @@ export class DashboardBillingController {
   @Post('subscriptions')
   subscribe(
     @CurrentUser() user: AuthUser,
-    @Body() { priceId }: SubscribeDto,
+    @Body() { priceId, seats }: SubscribeDto,
   ): Promise<CheckoutResponse> {
-    return subscribe(user, priceId);
+    return subscribe(user, priceId, seats);
   }
 
   @ApiOperation({
@@ -182,6 +191,66 @@ export class DashboardBillingController {
   }
 
   @ApiOperation({
+    summary: "Confirm a payment of an invoice's order from Razorpay Checkout",
+    description:
+      "For company plans. Checks Razorpay's signature, then reads the invoice from Razorpay and applies it: the first invoice starts the subscription, a period's invoice extends it, and a seats invoice adds the seats. Razorpay's webhook does the same on its own.",
+  })
+  @ApiOkResponse({ type: BillingSummaryResponse })
+  @ApiBadRequestResponse({ description: 'The signature does not match' })
+  @ApiNotFoundResponse({ description: 'Not one of your invoices' })
+  @ApiBadGatewayResponse({ description: PROVIDER_REFUSED })
+  @ApiServiceUnavailableResponse({ description: UNAVAILABLE })
+  @ApiTooManyRequestsResponse({ description: 'Too many requests' })
+  @RateLimit()
+  @HttpCode(200)
+  @Post('invoices/verify')
+  verifyInvoice(
+    @CurrentUser() user: AuthUser,
+    @Body() dto: VerifyInvoicePaymentDto,
+  ): Promise<BillingSummaryResponse> {
+    return verifyInvoicePayment(user, {
+      paymentId: dto.razorpay_payment_id,
+      orderId: dto.razorpay_order_id,
+      signature: dto.razorpay_signature,
+    });
+  }
+
+  @ApiOperation({
+    summary: "Change a company plan's seats",
+    description: [
+      '**More seats:** an invoice for the added seats, for the days left in the period (today counts as a whole day), at least ₹1. Pay it in Checkout with `order_id: invoice.providerOrderId`, then `POST /dashboard/billing/invoices/verify`. The seats are added once it is paid. A newer request replaces an unpaid seats invoice.',
+      '**Fewer seats:** from the next period (`nextSeats`), never refunded. At least the seats in use: remove people first.',
+      '**The current number:** cancels a lower count chosen for the next period.',
+      'A seat is held by you, by every member of your live groups, and by every open invitation; one person in several groups holds one seat.',
+    ].join('\n\n'),
+  })
+  @ApiOkResponse({ type: SeatChangeResponse })
+  @ApiNotFoundResponse({ description: 'No subscription' })
+  @ApiConflictResponse({
+    description:
+      '`code: SEAT_CHANGE_UNSUPPORTED` (not a company plan, or not active and paid up yet), or `SEATS_IN_USE` (fewer than the seats in use; `seatsUsed` says how many)',
+  })
+  @ApiBadGatewayResponse({ description: PROVIDER_REFUSED })
+  @ApiServiceUnavailableResponse({ description: UNAVAILABLE })
+  @ApiTooManyRequestsResponse({ description: 'Too many requests' })
+  @RateLimit()
+  @HttpCode(200)
+  @Post('seats')
+  async seats(
+    @CurrentUser() user: AuthUser,
+    @Body() { seats }: ChangeSeatsDto,
+  ): Promise<SeatChangeResponse> {
+    const invoice = await changeSeats(user.id, seats, {
+      userId: user.id,
+      source: 'user',
+    });
+    return {
+      billing: await billingSummary(user),
+      invoice,
+    };
+  }
+
+  @ApiOperation({
     summary: 'Cancel at the end of the paid period',
     description:
       "It won't renew. The tier's limits apply until `currentPeriodEnd`, then the free plan's. Nothing is refunded or removed. Cancelling again answers `200`.",
@@ -199,9 +268,9 @@ export class DashboardBillingController {
   }
 
   @ApiOperation({
-    summary: 'Your paid invoices, newest first',
+    summary: 'Your invoices, newest first',
     description:
-      'Up to 100. `invoiceUrl` opens the GST invoice on Razorpay, which also emails it.',
+      'Up to 100. `invoiceUrl` opens the GST invoice on Razorpay, which also emails it. On a company plan, an `issued` invoice is still to pay: open Checkout with `key` (from `GET /dashboard/billing`) and `order_id: providerOrderId`, or use `invoiceUrl`.',
   })
   @ApiOkResponse({ type: [InvoiceResponse] })
   @Header('Cache-Control', 'no-store')

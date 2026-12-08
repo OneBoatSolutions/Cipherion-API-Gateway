@@ -12,6 +12,8 @@ import type {
 import type {
   BillingProviderClient,
   CheckoutProof,
+  InvoiceLine,
+  OrderPaymentProof,
   ProviderEvent,
   ProviderInvoice,
   ProviderSubscriptionState,
@@ -137,7 +139,9 @@ export function toSubscriptionState(entity: Entity): ProviderSubscriptionState {
 
 export function toInvoice(entity: Entity): ProviderInvoice {
   const id = text(entity.id);
-  const amount = minor(entity.amount_paid) ?? minor(entity.amount);
+  // An unpaid invoice has amount_paid 0: its amount is the total due.
+  const paid = minor(entity.amount_paid);
+  const amount = paid !== null && paid > 0n ? paid : minor(entity.amount);
   if (!id || amount === null) {
     throw new Error('Unexpected invoice from Razorpay');
   }
@@ -153,6 +157,7 @@ export function toInvoice(entity: Entity): ProviderInvoice {
     periodEnd: fromUnix(entity.billing_end),
     invoiceUrl: text(entity.short_url),
     paidAt: fromUnix(entity.paid_at),
+    providerOrderId: text(entity.order_id),
   };
 }
 
@@ -340,6 +345,62 @@ export class RazorpayClient implements BillingProviderClient {
     );
   }
 
+  verifyOrderPayment(proof: OrderPaymentProof): boolean {
+    return signatureMatches(
+      this.config.keySecret,
+      `${proof.orderId}|${proof.paymentId}`,
+      proof.signature,
+    );
+  }
+
+  // email_notify 1: Razorpay emails the customer the invoice and its link.
+  async createInvoice(input: {
+    providerCustomerId: string;
+    line: InvoiceLine;
+    currency: string;
+    expireBy: Date;
+    notes: Record<string, string>;
+  }): Promise<ProviderInvoice> {
+    return toInvoice(
+      await this.call('POST', '/invoices', {
+        type: 'invoice',
+        customer_id: input.providerCustomerId,
+        line_items: [
+          {
+            name: input.line.name,
+            description: input.line.description,
+            amount: Number(input.line.unitAmountMinor),
+            currency: input.currency,
+            quantity: input.line.quantity,
+          },
+        ],
+        currency: input.currency,
+        expire_by: Math.floor(input.expireBy.getTime() / 1000),
+        sms_notify: 0,
+        email_notify: 1,
+        notes: input.notes,
+      }),
+    );
+  }
+
+  async fetchInvoice(providerInvoiceId: string): Promise<ProviderInvoice> {
+    return toInvoice(
+      await this.call(
+        'GET',
+        `/invoices/${encodeURIComponent(providerInvoiceId)}`,
+      ),
+    );
+  }
+
+  async cancelInvoice(providerInvoiceId: string): Promise<ProviderInvoice> {
+    return toInvoice(
+      await this.call(
+        'POST',
+        `/invoices/${encodeURIComponent(providerInvoiceId)}/cancel`,
+      ),
+    );
+  }
+
   parseWebhook(
     rawBody: Buffer,
     headers: Record<string, string | string[] | undefined>,
@@ -381,7 +442,8 @@ export class RazorpayClient implements BillingProviderClient {
           }
         : null;
     }
-    if (type === 'invoice.paid') {
+    // invoice.expired: an invoice the gateway issued wasn't paid in time.
+    if (type === 'invoice.paid' || type === 'invoice.expired') {
       const entity = entityOf(body.payload, 'invoice');
       return entity
         ? { eventId, type, createdAt, invoice: toInvoice(entity) }

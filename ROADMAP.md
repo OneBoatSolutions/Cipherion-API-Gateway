@@ -57,7 +57,10 @@
 - [x] Master accounts (`MASTER_EMAILS`) without limits, and platform metrics for them (`GET /api/v1/master/metrics`) in 6-hour, daily, weekly and monthly buckets
 - [x] Billing/subscription: paid tiers through Razorpay subscriptions (INR, monthly or yearly, cancel at period end), with tiers, limits and prices managed with an admin API key, signed webhooks, GST details, and the account type and a phone number required before paying. Paid tiers set the limits; the free plan stays on the environment variables
 - [x] Phone number on the profile (`PATCH /dashboard/profile`), required only to pay for a plan
-- [ ] Company plans per seat, paid by invoice (Razorpay can't change the seat count of a subscription in India): seats counted across the company's groups, prorated invoices for added seats, a renewal job
+- [x] Company plans per seat, paid by invoice (Razorpay can't change the seat count of a subscription in India): seats counted across the company's groups, prorated invoices for added seats (today counted), fewer seats from the next period, a renewal job with 3 days of grace, negotiated prices and payment terms set with an admin API key
+- [ ] Autopay for company plans, if Razorpay ever allows changing a subscription's quantity in India
+- [ ] Offer to add seats from the invitation screen when the seats are full
+- [ ] Refund or reactivate a company plan whose invoice was paid after it ended (logged as a warning; handled by hand today)
 - [ ] The free tier as a `billingPlan` row instead of the `FREE_PLAN_MAX_*` variables
 - [ ] Upgrade and downgrade between tiers, with proration
 - [ ] A payment provider for customers outside India, in their currencies

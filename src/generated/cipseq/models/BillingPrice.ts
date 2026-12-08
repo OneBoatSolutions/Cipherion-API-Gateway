@@ -41,7 +41,9 @@ export type BillingPriceMinAggregateOutputType = {
   currency: string | null
   amountMinor: bigint | null
   provider: $Enums.BillingProvider | null
+  collection: $Enums.BillingCollection | null
   providerPlanId: string | null
+  forUserId: string | null
   active: boolean | null
   createdAt: Date | null
 }
@@ -53,7 +55,9 @@ export type BillingPriceMaxAggregateOutputType = {
   currency: string | null
   amountMinor: bigint | null
   provider: $Enums.BillingProvider | null
+  collection: $Enums.BillingCollection | null
   providerPlanId: string | null
+  forUserId: string | null
   active: boolean | null
   createdAt: Date | null
 }
@@ -65,7 +69,9 @@ export type BillingPriceCountAggregateOutputType = {
   currency: number
   amountMinor: number
   provider: number
+  collection: number
   providerPlanId: number
+  forUserId: number
   active: number
   createdAt: number
   _all: number
@@ -87,7 +93,9 @@ export type BillingPriceMinAggregateInputType = {
   currency?: true
   amountMinor?: true
   provider?: true
+  collection?: true
   providerPlanId?: true
+  forUserId?: true
   active?: true
   createdAt?: true
 }
@@ -99,7 +107,9 @@ export type BillingPriceMaxAggregateInputType = {
   currency?: true
   amountMinor?: true
   provider?: true
+  collection?: true
   providerPlanId?: true
+  forUserId?: true
   active?: true
   createdAt?: true
 }
@@ -111,7 +121,9 @@ export type BillingPriceCountAggregateInputType = {
   currency?: true
   amountMinor?: true
   provider?: true
+  collection?: true
   providerPlanId?: true
+  forUserId?: true
   active?: true
   createdAt?: true
   _all?: true
@@ -210,7 +222,9 @@ export type BillingPriceGroupByOutputType = {
   currency: string
   amountMinor: bigint
   provider: $Enums.BillingProvider
-  providerPlanId: string
+  collection: $Enums.BillingCollection
+  providerPlanId: string | null
+  forUserId: string | null
   active: boolean
   createdAt: Date
   _count: BillingPriceCountAggregateOutputType | null
@@ -245,7 +259,9 @@ export type BillingPriceWhereInput = {
   currency?: Prisma.StringFilter<"BillingPrice"> | string
   amountMinor?: Prisma.BigIntFilter<"BillingPrice"> | bigint | number
   provider?: Prisma.EnumBillingProviderFilter<"BillingPrice"> | $Enums.BillingProvider
-  providerPlanId?: Prisma.StringFilter<"BillingPrice"> | string
+  collection?: Prisma.EnumBillingCollectionFilter<"BillingPrice"> | $Enums.BillingCollection
+  providerPlanId?: Prisma.StringNullableFilter<"BillingPrice"> | string | null
+  forUserId?: Prisma.StringNullableFilter<"BillingPrice"> | string | null
   active?: Prisma.BoolFilter<"BillingPrice"> | boolean
   createdAt?: Prisma.DateTimeFilter<"BillingPrice"> | Date | string
   plan?: Prisma.XOR<Prisma.BillingPlanScalarRelationFilter, Prisma.BillingPlanWhereInput>
@@ -259,7 +275,9 @@ export type BillingPriceOrderByWithRelationInput = {
   currency?: Prisma.SortOrder
   amountMinor?: Prisma.SortOrder
   provider?: Prisma.SortOrder
-  providerPlanId?: Prisma.SortOrder
+  collection?: Prisma.SortOrder
+  providerPlanId?: Prisma.SortOrderInput | Prisma.SortOrder
+  forUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   active?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   plan?: Prisma.BillingPlanOrderByWithRelationInput
@@ -277,6 +295,8 @@ export type BillingPriceWhereUniqueInput = Prisma.AtLeast<{
   currency?: Prisma.StringFilter<"BillingPrice"> | string
   amountMinor?: Prisma.BigIntFilter<"BillingPrice"> | bigint | number
   provider?: Prisma.EnumBillingProviderFilter<"BillingPrice"> | $Enums.BillingProvider
+  collection?: Prisma.EnumBillingCollectionFilter<"BillingPrice"> | $Enums.BillingCollection
+  forUserId?: Prisma.StringNullableFilter<"BillingPrice"> | string | null
   active?: Prisma.BoolFilter<"BillingPrice"> | boolean
   createdAt?: Prisma.DateTimeFilter<"BillingPrice"> | Date | string
   plan?: Prisma.XOR<Prisma.BillingPlanScalarRelationFilter, Prisma.BillingPlanWhereInput>
@@ -290,7 +310,9 @@ export type BillingPriceOrderByWithAggregationInput = {
   currency?: Prisma.SortOrder
   amountMinor?: Prisma.SortOrder
   provider?: Prisma.SortOrder
-  providerPlanId?: Prisma.SortOrder
+  collection?: Prisma.SortOrder
+  providerPlanId?: Prisma.SortOrderInput | Prisma.SortOrder
+  forUserId?: Prisma.SortOrderInput | Prisma.SortOrder
   active?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
   _count?: Prisma.BillingPriceCountOrderByAggregateInput
@@ -310,7 +332,9 @@ export type BillingPriceScalarWhereWithAggregatesInput = {
   currency?: Prisma.StringWithAggregatesFilter<"BillingPrice"> | string
   amountMinor?: Prisma.BigIntWithAggregatesFilter<"BillingPrice"> | bigint | number
   provider?: Prisma.EnumBillingProviderWithAggregatesFilter<"BillingPrice"> | $Enums.BillingProvider
-  providerPlanId?: Prisma.StringWithAggregatesFilter<"BillingPrice"> | string
+  collection?: Prisma.EnumBillingCollectionWithAggregatesFilter<"BillingPrice"> | $Enums.BillingCollection
+  providerPlanId?: Prisma.StringNullableWithAggregatesFilter<"BillingPrice"> | string | null
+  forUserId?: Prisma.StringNullableWithAggregatesFilter<"BillingPrice"> | string | null
   active?: Prisma.BoolWithAggregatesFilter<"BillingPrice"> | boolean
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"BillingPrice"> | Date | string
 }
@@ -321,7 +345,9 @@ export type BillingPriceCreateInput = {
   currency: string
   amountMinor: bigint | number
   provider: $Enums.BillingProvider
-  providerPlanId: string
+  collection?: $Enums.BillingCollection
+  providerPlanId?: string | null
+  forUserId?: string | null
   active?: boolean
   createdAt?: Date | string
   plan: Prisma.BillingPlanCreateNestedOneWithoutPricesInput
@@ -335,7 +361,9 @@ export type BillingPriceUncheckedCreateInput = {
   currency: string
   amountMinor: bigint | number
   provider: $Enums.BillingProvider
-  providerPlanId: string
+  collection?: $Enums.BillingCollection
+  providerPlanId?: string | null
+  forUserId?: string | null
   active?: boolean
   createdAt?: Date | string
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutPriceInput
@@ -347,7 +375,9 @@ export type BillingPriceUpdateInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   amountMinor?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   provider?: Prisma.EnumBillingProviderFieldUpdateOperationsInput | $Enums.BillingProvider
-  providerPlanId?: Prisma.StringFieldUpdateOperationsInput | string
+  collection?: Prisma.EnumBillingCollectionFieldUpdateOperationsInput | $Enums.BillingCollection
+  providerPlanId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  forUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   plan?: Prisma.BillingPlanUpdateOneRequiredWithoutPricesNestedInput
@@ -361,7 +391,9 @@ export type BillingPriceUncheckedUpdateInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   amountMinor?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   provider?: Prisma.EnumBillingProviderFieldUpdateOperationsInput | $Enums.BillingProvider
-  providerPlanId?: Prisma.StringFieldUpdateOperationsInput | string
+  collection?: Prisma.EnumBillingCollectionFieldUpdateOperationsInput | $Enums.BillingCollection
+  providerPlanId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  forUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutPriceNestedInput
@@ -374,7 +406,9 @@ export type BillingPriceCreateManyInput = {
   currency: string
   amountMinor: bigint | number
   provider: $Enums.BillingProvider
-  providerPlanId: string
+  collection?: $Enums.BillingCollection
+  providerPlanId?: string | null
+  forUserId?: string | null
   active?: boolean
   createdAt?: Date | string
 }
@@ -385,7 +419,9 @@ export type BillingPriceUpdateManyMutationInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   amountMinor?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   provider?: Prisma.EnumBillingProviderFieldUpdateOperationsInput | $Enums.BillingProvider
-  providerPlanId?: Prisma.StringFieldUpdateOperationsInput | string
+  collection?: Prisma.EnumBillingCollectionFieldUpdateOperationsInput | $Enums.BillingCollection
+  providerPlanId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  forUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -397,7 +433,9 @@ export type BillingPriceUncheckedUpdateManyInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   amountMinor?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   provider?: Prisma.EnumBillingProviderFieldUpdateOperationsInput | $Enums.BillingProvider
-  providerPlanId?: Prisma.StringFieldUpdateOperationsInput | string
+  collection?: Prisma.EnumBillingCollectionFieldUpdateOperationsInput | $Enums.BillingCollection
+  providerPlanId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  forUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -419,7 +457,9 @@ export type BillingPriceCountOrderByAggregateInput = {
   currency?: Prisma.SortOrder
   amountMinor?: Prisma.SortOrder
   provider?: Prisma.SortOrder
+  collection?: Prisma.SortOrder
   providerPlanId?: Prisma.SortOrder
+  forUserId?: Prisma.SortOrder
   active?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
@@ -435,7 +475,9 @@ export type BillingPriceMaxOrderByAggregateInput = {
   currency?: Prisma.SortOrder
   amountMinor?: Prisma.SortOrder
   provider?: Prisma.SortOrder
+  collection?: Prisma.SortOrder
   providerPlanId?: Prisma.SortOrder
+  forUserId?: Prisma.SortOrder
   active?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
@@ -447,7 +489,9 @@ export type BillingPriceMinOrderByAggregateInput = {
   currency?: Prisma.SortOrder
   amountMinor?: Prisma.SortOrder
   provider?: Prisma.SortOrder
+  collection?: Prisma.SortOrder
   providerPlanId?: Prisma.SortOrder
+  forUserId?: Prisma.SortOrder
   active?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
 }
@@ -511,6 +555,10 @@ export type EnumBillingProviderFieldUpdateOperationsInput = {
   set?: $Enums.BillingProvider
 }
 
+export type EnumBillingCollectionFieldUpdateOperationsInput = {
+  set?: $Enums.BillingCollection
+}
+
 export type BillingPriceCreateNestedOneWithoutSubscriptionsInput = {
   create?: Prisma.XOR<Prisma.BillingPriceCreateWithoutSubscriptionsInput, Prisma.BillingPriceUncheckedCreateWithoutSubscriptionsInput>
   connectOrCreate?: Prisma.BillingPriceCreateOrConnectWithoutSubscriptionsInput
@@ -531,7 +579,9 @@ export type BillingPriceCreateWithoutPlanInput = {
   currency: string
   amountMinor: bigint | number
   provider: $Enums.BillingProvider
-  providerPlanId: string
+  collection?: $Enums.BillingCollection
+  providerPlanId?: string | null
+  forUserId?: string | null
   active?: boolean
   createdAt?: Date | string
   subscriptions?: Prisma.SubscriptionCreateNestedManyWithoutPriceInput
@@ -543,7 +593,9 @@ export type BillingPriceUncheckedCreateWithoutPlanInput = {
   currency: string
   amountMinor: bigint | number
   provider: $Enums.BillingProvider
-  providerPlanId: string
+  collection?: $Enums.BillingCollection
+  providerPlanId?: string | null
+  forUserId?: string | null
   active?: boolean
   createdAt?: Date | string
   subscriptions?: Prisma.SubscriptionUncheckedCreateNestedManyWithoutPriceInput
@@ -585,7 +637,9 @@ export type BillingPriceScalarWhereInput = {
   currency?: Prisma.StringFilter<"BillingPrice"> | string
   amountMinor?: Prisma.BigIntFilter<"BillingPrice"> | bigint | number
   provider?: Prisma.EnumBillingProviderFilter<"BillingPrice"> | $Enums.BillingProvider
-  providerPlanId?: Prisma.StringFilter<"BillingPrice"> | string
+  collection?: Prisma.EnumBillingCollectionFilter<"BillingPrice"> | $Enums.BillingCollection
+  providerPlanId?: Prisma.StringNullableFilter<"BillingPrice"> | string | null
+  forUserId?: Prisma.StringNullableFilter<"BillingPrice"> | string | null
   active?: Prisma.BoolFilter<"BillingPrice"> | boolean
   createdAt?: Prisma.DateTimeFilter<"BillingPrice"> | Date | string
 }
@@ -596,7 +650,9 @@ export type BillingPriceCreateWithoutSubscriptionsInput = {
   currency: string
   amountMinor: bigint | number
   provider: $Enums.BillingProvider
-  providerPlanId: string
+  collection?: $Enums.BillingCollection
+  providerPlanId?: string | null
+  forUserId?: string | null
   active?: boolean
   createdAt?: Date | string
   plan: Prisma.BillingPlanCreateNestedOneWithoutPricesInput
@@ -609,7 +665,9 @@ export type BillingPriceUncheckedCreateWithoutSubscriptionsInput = {
   currency: string
   amountMinor: bigint | number
   provider: $Enums.BillingProvider
-  providerPlanId: string
+  collection?: $Enums.BillingCollection
+  providerPlanId?: string | null
+  forUserId?: string | null
   active?: boolean
   createdAt?: Date | string
 }
@@ -636,7 +694,9 @@ export type BillingPriceUpdateWithoutSubscriptionsInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   amountMinor?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   provider?: Prisma.EnumBillingProviderFieldUpdateOperationsInput | $Enums.BillingProvider
-  providerPlanId?: Prisma.StringFieldUpdateOperationsInput | string
+  collection?: Prisma.EnumBillingCollectionFieldUpdateOperationsInput | $Enums.BillingCollection
+  providerPlanId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  forUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   plan?: Prisma.BillingPlanUpdateOneRequiredWithoutPricesNestedInput
@@ -649,7 +709,9 @@ export type BillingPriceUncheckedUpdateWithoutSubscriptionsInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   amountMinor?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   provider?: Prisma.EnumBillingProviderFieldUpdateOperationsInput | $Enums.BillingProvider
-  providerPlanId?: Prisma.StringFieldUpdateOperationsInput | string
+  collection?: Prisma.EnumBillingCollectionFieldUpdateOperationsInput | $Enums.BillingCollection
+  providerPlanId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  forUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -660,7 +722,9 @@ export type BillingPriceCreateManyPlanInput = {
   currency: string
   amountMinor: bigint | number
   provider: $Enums.BillingProvider
-  providerPlanId: string
+  collection?: $Enums.BillingCollection
+  providerPlanId?: string | null
+  forUserId?: string | null
   active?: boolean
   createdAt?: Date | string
 }
@@ -671,7 +735,9 @@ export type BillingPriceUpdateWithoutPlanInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   amountMinor?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   provider?: Prisma.EnumBillingProviderFieldUpdateOperationsInput | $Enums.BillingProvider
-  providerPlanId?: Prisma.StringFieldUpdateOperationsInput | string
+  collection?: Prisma.EnumBillingCollectionFieldUpdateOperationsInput | $Enums.BillingCollection
+  providerPlanId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  forUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   subscriptions?: Prisma.SubscriptionUpdateManyWithoutPriceNestedInput
@@ -683,7 +749,9 @@ export type BillingPriceUncheckedUpdateWithoutPlanInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   amountMinor?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   provider?: Prisma.EnumBillingProviderFieldUpdateOperationsInput | $Enums.BillingProvider
-  providerPlanId?: Prisma.StringFieldUpdateOperationsInput | string
+  collection?: Prisma.EnumBillingCollectionFieldUpdateOperationsInput | $Enums.BillingCollection
+  providerPlanId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  forUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
   subscriptions?: Prisma.SubscriptionUncheckedUpdateManyWithoutPriceNestedInput
@@ -695,7 +763,9 @@ export type BillingPriceUncheckedUpdateManyWithoutPlanInput = {
   currency?: Prisma.StringFieldUpdateOperationsInput | string
   amountMinor?: Prisma.BigIntFieldUpdateOperationsInput | bigint | number
   provider?: Prisma.EnumBillingProviderFieldUpdateOperationsInput | $Enums.BillingProvider
-  providerPlanId?: Prisma.StringFieldUpdateOperationsInput | string
+  collection?: Prisma.EnumBillingCollectionFieldUpdateOperationsInput | $Enums.BillingCollection
+  providerPlanId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  forUserId?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
 }
@@ -738,7 +808,9 @@ export type BillingPriceSelect<ExtArgs extends runtime.Types.Extensions.Internal
   currency?: boolean
   amountMinor?: boolean
   provider?: boolean
+  collection?: boolean
   providerPlanId?: boolean
+  forUserId?: boolean
   active?: boolean
   createdAt?: boolean
   plan?: boolean | Prisma.BillingPlanDefaultArgs<ExtArgs>
@@ -753,7 +825,9 @@ export type BillingPriceSelectCreateManyAndReturn<ExtArgs extends runtime.Types.
   currency?: boolean
   amountMinor?: boolean
   provider?: boolean
+  collection?: boolean
   providerPlanId?: boolean
+  forUserId?: boolean
   active?: boolean
   createdAt?: boolean
   plan?: boolean | Prisma.BillingPlanDefaultArgs<ExtArgs>
@@ -766,7 +840,9 @@ export type BillingPriceSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.
   currency?: boolean
   amountMinor?: boolean
   provider?: boolean
+  collection?: boolean
   providerPlanId?: boolean
+  forUserId?: boolean
   active?: boolean
   createdAt?: boolean
   plan?: boolean | Prisma.BillingPlanDefaultArgs<ExtArgs>
@@ -779,12 +855,14 @@ export type BillingPriceSelectScalar = {
   currency?: boolean
   amountMinor?: boolean
   provider?: boolean
+  collection?: boolean
   providerPlanId?: boolean
+  forUserId?: boolean
   active?: boolean
   createdAt?: boolean
 }
 
-export type BillingPriceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "planId" | "period" | "currency" | "amountMinor" | "provider" | "providerPlanId" | "active" | "createdAt", ExtArgs["result"]["billingPrice"]>
+export type BillingPriceOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "planId" | "period" | "currency" | "amountMinor" | "provider" | "collection" | "providerPlanId" | "forUserId" | "active" | "createdAt", ExtArgs["result"]["billingPrice"]>
 export type BillingPriceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   plan?: boolean | Prisma.BillingPlanDefaultArgs<ExtArgs>
   subscriptions?: boolean | Prisma.BillingPrice$subscriptionsArgs<ExtArgs>
@@ -810,7 +888,9 @@ export type $BillingPricePayload<ExtArgs extends runtime.Types.Extensions.Intern
     currency: string
     amountMinor: bigint
     provider: $Enums.BillingProvider
-    providerPlanId: string
+    collection: $Enums.BillingCollection
+    providerPlanId: string | null
+    forUserId: string | null
     active: boolean
     createdAt: Date
   }, ExtArgs["result"]["billingPrice"]>
@@ -1244,7 +1324,9 @@ export interface BillingPriceFieldRefs {
   readonly currency: Prisma.FieldRef<"BillingPrice", 'String'>
   readonly amountMinor: Prisma.FieldRef<"BillingPrice", 'BigInt'>
   readonly provider: Prisma.FieldRef<"BillingPrice", 'BillingProvider'>
+  readonly collection: Prisma.FieldRef<"BillingPrice", 'BillingCollection'>
   readonly providerPlanId: Prisma.FieldRef<"BillingPrice", 'String'>
+  readonly forUserId: Prisma.FieldRef<"BillingPrice", 'String'>
   readonly active: Prisma.FieldRef<"BillingPrice", 'Boolean'>
   readonly createdAt: Prisma.FieldRef<"BillingPrice", 'DateTime'>
 }

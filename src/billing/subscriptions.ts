@@ -1,22 +1,24 @@
-import {
-  BadRequestException,
-  ConflictException,
-  Logger,
-  NotFoundException,
-} from '@nestjs/common';
-import {
-  subscriptionEmail,
-  type SubscriptionEmailKind,
-} from '../auth/emails.js';
+import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { auditEvent } from '../cipseq/audit.js';
 import { effectivePlan, isMaster } from '../cipseq/plan-limits.js';
 import { loadAccountType } from '../dashboard/account-type.js';
-import { loadPhoneNumber } from '../dashboard/contact.js';
-import type { SubscriptionStatus } from '../generated/cipseq/enums.js';
 import { Prisma } from '../generated/cipseq/client.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
-import { mailer } from '../lib/mailer.js';
-import { prisma } from '../lib/prisma.js';
+import {
+  ACCOUNT_TYPE_MISMATCH,
+  ACCOUNT_TYPE_REQUIRED,
+  afterChange,
+  BILLING_DETAILS_REQUIRED,
+  type BillingUser,
+  type Client,
+  conflict,
+  isUniqueViolation,
+  LIVE,
+  requirePhoneNumber,
+  sendSubscriptionEmail,
+  type StateChange,
+  SUBSCRIPTION_EXISTS,
+} from './billing-common.js';
 import type {
   BillingDetailsDto,
   BillingSummaryResponse,
@@ -26,68 +28,53 @@ import type {
 } from './billing.dto.js';
 import type {
   CheckoutProof,
+  OrderPaymentProof,
   ProviderEvent,
   ProviderInvoice,
   ProviderSubscriptionState,
 } from './billing-provider.js';
+import {
+  afterInvoiceOutcome,
+  applyInvoiceState,
+  cancelInvoiceSubscription,
+  endUnpaidSubscription,
+  firstInvoiceOf,
+  INVOICE_VIEW_FIELDS,
+  subscribeByInvoice,
+  toInvoiceView,
+} from './company-billing.js';
 import { clearPaidPlanCache } from './paid-plan.js';
 import { billingProvider, razorpayConfig } from './razorpay.js';
+import { countSeatsUsed } from './seats.js';
 
 // A user's subscription. Its state changes only from the provider's own word:
 // a signed webhook, or a fetch from the provider's API after checkout. What
 // the browser says is never trusted. The KMS rule applies here too: the
 // provider is called first, outside any transaction, then the row commits
-// with its audit row.
+// with its audit row. Company plans, paid by invoice, are in
+// company-billing.ts.
 
 const logger = new Logger('Billing');
 
-export const ACCOUNT_TYPE_REQUIRED = 'ACCOUNT_TYPE_REQUIRED';
-export const PHONE_REQUIRED = 'PHONE_REQUIRED';
-export const BILLING_DETAILS_REQUIRED = 'BILLING_DETAILS_REQUIRED';
-export const SUBSCRIPTION_EXISTS = 'SUBSCRIPTION_EXISTS';
+export {
+  ACCOUNT_TYPE_MISMATCH,
+  ACCOUNT_TYPE_REQUIRED,
+  BILLING_DETAILS_REQUIRED,
+  type BillingUser,
+  SUBSCRIPTION_EXISTS,
+};
+export { PHONE_REQUIRED } from './billing-common.js';
 
-// Covered by the partial unique index: one per user.
-const LIVE: SubscriptionStatus[] = [
-  'CREATED',
-  'AUTHENTICATED',
-  'ACTIVE',
-  'PENDING',
-];
-const ENDED: SubscriptionStatus[] = ['CANCELLED', 'COMPLETED', 'EXPIRED'];
 const INVOICE_LIST_MAX = 100;
-
-export interface BillingUser {
-  id: string;
-  name: string;
-  email: string;
-  emailVerified: boolean;
-}
-
-type Client = Pick<
-  typeof cipseqPrisma,
-  | '$executeRaw'
-  | 'subscription'
-  | 'billingInvoice'
-  | 'paymentEvent'
-  | 'auditEvent'
->;
-
-const conflict = (code: string, message: string) =>
-  new ConflictException({
-    statusCode: 409,
-    error: 'Conflict',
-    code,
-    message,
-  });
-
-const isUniqueViolation = (error: unknown) =>
-  error instanceof Prisma.PrismaClientKnownRequestError &&
-  error.code === 'P2002';
 
 const SUBSCRIPTION_FIELDS = {
   id: true,
   userId: true,
   status: true,
+  collection: true,
+  seats: true,
+  nextSeats: true,
+  paymentTermsDays: true,
   providerSubscriptionId: true,
   currentPeriodStart: true,
   currentPeriodEnd: true,
@@ -119,6 +106,10 @@ const toSubscription = (row: SubscriptionRow): SubscriptionResponse => ({
   period: row.price.period,
   amountMinor: Number(row.price.amountMinor),
   currency: row.price.currency,
+  collection: row.collection,
+  seats: row.seats,
+  nextSeats: row.nextSeats,
+  paymentTermsDays: row.paymentTermsDays,
   currentPeriodStart: row.currentPeriodStart,
   currentPeriodEnd: row.currentPeriodEnd,
   cancelAtPeriodEnd: row.cancelAtPeriodEnd,
@@ -143,8 +134,18 @@ export async function billingSummary(
       select: { gstin: true, billingState: true, updatedAt: true },
     }),
   ]);
+  const seatsMax = plan?.seats ?? null;
+  const config = razorpayConfig();
   return {
-    available: razorpayConfig() !== null,
+    available: config !== null,
+    keyId: config?.keyId ?? null,
+    seats:
+      seatsMax === null
+        ? null
+        : {
+            max: seatsMax,
+            used: await countSeatsUsed(cipseqPrisma, user.id),
+          },
     plan: {
       code: plan?.code ?? 'master',
       name: plan?.name ?? 'Master',
@@ -155,19 +156,6 @@ export async function billingSummary(
     subscription: subscription ? toSubscription(subscription) : null,
     details,
   };
-}
-
-// The payment provider asks for a phone number on every payment, so paying for a
-// plan needs one on the profile (PATCH /dashboard/profile). The free plan doesn't.
-async function requirePhoneNumber(userId: string): Promise<string> {
-  const phoneNumber = await loadPhoneNumber(userId);
-  if (!phoneNumber) {
-    throw conflict(
-      PHONE_REQUIRED,
-      'Add a phone number to your profile before paying for a plan',
-    );
-  }
-  return phoneNumber;
 }
 
 // Creates the provider's customer the first time, and otherwise updates it, so
@@ -215,6 +203,7 @@ export async function saveBillingDetails(
 export async function subscribe(
   user: BillingUser,
   priceId: string,
+  seats?: number,
 ): Promise<CheckoutResponse> {
   const provider = billingProvider();
   if (isMaster(user)) {
@@ -241,30 +230,72 @@ export async function subscribe(
       'Enter your billing state (and GSTIN, if any) before subscribing',
     );
   }
+  // A negotiated price is offered only to its own account.
   const price = await cipseqPrisma.billingPrice.findFirst({
-    where: { id: priceId, active: true, plan: { active: true } },
+    where: {
+      id: priceId,
+      active: true,
+      plan: { active: true },
+      OR: [{ forUserId: null }, { forUserId: user.id }],
+    },
     select: {
       id: true,
       period: true,
       currency: true,
       amountMinor: true,
+      collection: true,
       providerPlanId: true,
-      plan: { select: { code: true, name: true } },
+      plan: { select: { code: true, name: true, accountType: true } },
     },
   });
   if (!price) {
     throw new NotFoundException('No such price on offer');
   }
-  const checkout = (row: { id: string; providerSubscriptionId: string }) => ({
-    subscriptionId: row.id,
+  if (price.plan.accountType !== accountType) {
+    throw conflict(
+      ACCOUNT_TYPE_MISMATCH,
+      price.plan.accountType === 'COMPANY'
+        ? 'This plan is for company accounts'
+        : 'This plan is for individual accounts',
+    );
+  }
+  const byInvoice = price.collection === 'INVOICE';
+  // Company plans are per seat; an individual plan is one seat.
+  const wanted = byInvoice ? (seats ?? 0) : 1;
+  if (byInvoice && wanted < 1) {
+    throw new BadRequestException('Choose how many seats to pay for');
+  }
+  const base = {
     provider: provider.provider,
-    providerSubscriptionId: row.providerSubscriptionId,
     keyId: provider.publicKey,
     planName: price.plan.name,
     period: price.period,
-    amountMinor: Number(price.amountMinor),
     currency: price.currency,
     prefill: { name: user.name, email: user.email, contact },
+  };
+  const autopayCheckout = (row: {
+    id: string;
+    providerSubscriptionId: string | null;
+  }): CheckoutResponse => ({
+    ...base,
+    subscriptionId: row.id,
+    collection: 'AUTOPAY',
+    providerSubscriptionId: row.providerSubscriptionId,
+    seats: 1,
+    amountMinor: Number(price.amountMinor),
+    invoice: null,
+  });
+  const invoiceCheckout = (
+    subscriptionId: string,
+    invoice: Awaited<ReturnType<typeof firstInvoiceOf>> & object,
+  ): CheckoutResponse => ({
+    ...base,
+    subscriptionId,
+    collection: 'INVOICE',
+    providerSubscriptionId: null,
+    seats: invoice.seats ?? wanted,
+    amountMinor: invoice.amountMinor,
+    invoice,
   });
 
   const live = await cipseqPrisma.subscription.findFirst({
@@ -273,31 +304,54 @@ export async function subscribe(
       id: true,
       status: true,
       priceId: true,
+      collection: true,
+      seats: true,
       providerSubscriptionId: true,
-      currentPeriodEnd: true,
     },
   });
   if (live) {
     // Checkout opened and closed again: the same one is reused, or replaced
-    // when another price is chosen.
+    // when another price (or seat count) is chosen.
     if (live.status !== 'CREATED') {
       throw conflict(
         SUBSCRIPTION_EXISTS,
         'You already have a subscription. Cancel it, and subscribe again after it ends',
       );
     }
-    if (live.priceId === price.id) {
-      return checkout(live);
+    if (live.priceId === price.id && live.seats === wanted) {
+      if (live.collection === 'AUTOPAY') {
+        return autopayCheckout(live);
+      }
+      const unpaid = await firstInvoiceOf(live.id);
+      if (unpaid) {
+        return invoiceCheckout(live.id, unpaid);
+      }
     }
-    const state = await provider.cancelSubscription(
-      live.providerSubscriptionId,
-      false,
-    );
-    await applySubscriptionState(state, new Date(), 'user');
+    if (live.collection === 'AUTOPAY') {
+      const state = await provider.cancelSubscription(
+        live.providerSubscriptionId!,
+        false,
+      );
+      await applySubscriptionState(state, new Date(), 'user');
+    } else {
+      await endUnpaidSubscription(live.id, user.id);
+    }
+  }
+
+  if (byInvoice) {
+    const { subscriptionId, invoice } = await subscribeByInvoice({
+      userId: user.id,
+      providerCustomerId: customer.providerCustomerId,
+      price,
+      seats: wanted,
+      paymentTermsDays: 0,
+      actorUserId: user.id,
+    });
+    return invoiceCheckout(subscriptionId, invoice);
   }
 
   const state = await provider.createSubscription({
-    providerPlanId: price.providerPlanId,
+    providerPlanId: price.providerPlanId!,
     providerCustomerId: customer.providerCustomerId,
     period: price.period,
     userId: user.id,
@@ -332,7 +386,7 @@ export async function subscribe(
       return created;
     });
     logger.log(`Subscription ${row.id} created for user ${user.id}`);
-    return checkout(row);
+    return autopayCheckout(row);
   } catch (error) {
     if (!isUniqueViolation(error)) {
       throw error;
@@ -371,6 +425,32 @@ export async function verifyCheckout(
   return billingSummary(user);
 }
 
+// After Razorpay Checkout pays an invoice (a company plan's period or seats).
+// The signature proves the payment is for that order; the invoice itself is
+// read from Razorpay, and the webhook does the same on its own.
+export async function verifyInvoicePayment(
+  user: BillingUser,
+  proof: OrderPaymentProof,
+): Promise<BillingSummaryResponse> {
+  const provider = billingProvider();
+  if (!provider.verifyOrderPayment(proof)) {
+    throw new BadRequestException('The payment signature does not match');
+  }
+  const row = await cipseqPrisma.billingInvoice.findFirst({
+    where: { userId: user.id, providerOrderId: proof.orderId },
+    select: { providerInvoiceId: true },
+  });
+  if (!row) {
+    throw new NotFoundException('No such invoice');
+  }
+  const invoice = await provider.fetchInvoice(row.providerInvoiceId);
+  const outcome = await cipseqPrisma.$transaction((tx) =>
+    applyInvoiceState(tx, invoice, 'checkout'),
+  );
+  afterInvoiceOutcome(outcome);
+  return billingSummary(user);
+}
+
 export async function cancelSubscription(
   user: BillingUser,
 ): Promise<BillingSummaryResponse> {
@@ -387,9 +467,20 @@ export async function cancelSubscription(
   if (live.cancelAtPeriodEnd) {
     return billingSummary(user);
   }
+  if (live.collection === 'INVOICE') {
+    await cancelInvoiceSubscription(live.id, user.id, live.price.plan.code);
+    logger.log(`Subscription ${live.id} cancelled at period end by its user`);
+    sendSubscriptionEmail(user.id, {
+      kind: 'cancel_scheduled',
+      planName: live.price.plan.name,
+      periodEnd: live.currentPeriodEnd,
+      byInvoice: true,
+    });
+    return billingSummary(user);
+  }
   const provider = billingProvider();
   const state = await provider.cancelSubscription(
-    live.providerSubscriptionId,
+    live.providerSubscriptionId!,
     true,
   );
   const now = new Date();
@@ -421,29 +512,16 @@ export async function cancelSubscription(
   return billingSummary(user);
 }
 
+// Paid ones, and for a company plan also the issued ones still to pay (with
+// their order for Checkout), and cancelled or expired ones.
 export async function listInvoices(userId: string): Promise<InvoiceResponse[]> {
   const rows = await cipseqPrisma.billingInvoice.findMany({
     where: { userId },
     orderBy: { createdAt: 'desc' },
     take: INVOICE_LIST_MAX,
-    select: {
-      id: true,
-      subscriptionId: true,
-      amountMinor: true,
-      taxMinor: true,
-      currency: true,
-      status: true,
-      periodStart: true,
-      periodEnd: true,
-      invoiceUrl: true,
-      paidAt: true,
-    },
+    select: INVOICE_VIEW_FIELDS,
   });
-  return rows.map((row) => ({
-    ...row,
-    amountMinor: Number(row.amountMinor),
-    taxMinor: row.taxMinor === null ? null : Number(row.taxMinor),
-  }));
+  return rows.map(toInvoiceView);
 }
 
 const lockSubscription = (
@@ -451,14 +529,6 @@ const lockSubscription = (
   providerSubscriptionId: string,
 ) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`billing:subscription:${providerSubscriptionId}`}::text, 0))`;
-
-interface StateChange {
-  userId: string;
-  planName: string;
-  from: SubscriptionStatus;
-  to: SubscriptionStatus;
-  currentPeriodEnd: Date | null;
-}
 
 // Stores the provider's state unless a newer one is already stored. Returns
 // the change of status, if there was one, for the email after the commit.
@@ -518,6 +588,7 @@ async function applyState(
     from: row.status,
     to: state.status,
     currentPeriodEnd: state.currentPeriodEnd,
+    byInvoice: false,
   };
 }
 
@@ -530,44 +601,6 @@ export async function applySubscriptionState(
     applyState(tx, state, at, source),
   );
   afterChange(change);
-}
-
-function afterChange(change: StateChange | null): void {
-  if (!change) {
-    return;
-  }
-  clearPaidPlanCache(change.userId);
-  logger.log(
-    `Subscription of user ${change.userId}: ${change.from} -> ${change.to}`,
-  );
-  const kind = emailFor(change.from, change.to);
-  if (kind) {
-    sendSubscriptionEmail(change.userId, {
-      kind,
-      planName: change.planName,
-      periodEnd: change.currentPeriodEnd,
-    });
-  }
-}
-
-function emailFor(
-  from: SubscriptionStatus,
-  to: SubscriptionStatus,
-): SubscriptionEmailKind | null {
-  if (to === 'ACTIVE') {
-    return 'activated';
-  }
-  if (to === 'PENDING') {
-    return 'payment_pending';
-  }
-  if (to === 'HALTED') {
-    return 'halted';
-  }
-  // A checkout abandoned and replaced ends too, but was never paid.
-  if (ENDED.includes(to) && from !== 'CREATED') {
-    return 'ended';
-  }
-  return null;
 }
 
 async function upsertInvoice(
@@ -678,9 +711,12 @@ export async function handleWebhook(
   if (!event) {
     return { received: true };
   }
-  let change: StateChange | null = null;
+  let result: {
+    change: StateChange | null;
+    invoiceOutcome: Awaited<ReturnType<typeof applyInvoiceState>>;
+  };
   try {
-    change = await cipseqPrisma.$transaction(async (tx) => {
+    result = await cipseqPrisma.$transaction(async (tx) => {
       try {
         await tx.paymentEvent.create({
           data: {
@@ -696,6 +732,13 @@ export async function handleWebhook(
       } catch (error) {
         throw isUniqueViolation(error) ? new DuplicateEvent() : error;
       }
+      if (event.invoice && !event.invoice.providerSubscriptionId) {
+        // An invoice the gateway issued (a company plan).
+        return {
+          change: null,
+          invoiceOutcome: await applyInvoiceState(tx, event.invoice, 'webhook'),
+        };
+      }
       if (event.invoice) {
         await upsertInvoice(tx, event.invoice);
       }
@@ -706,9 +749,12 @@ export async function handleWebhook(
           event.subscription,
         );
       }
-      return event.subscription
-        ? applyState(tx, event.subscription, event.createdAt, 'webhook')
-        : null;
+      return {
+        change: event.subscription
+          ? await applyState(tx, event.subscription, event.createdAt, 'webhook')
+          : null,
+        invoiceOutcome: null,
+      };
     });
   } catch (error) {
     if (error instanceof DuplicateEvent) {
@@ -716,31 +762,7 @@ export async function handleWebhook(
     }
     throw error;
   }
-  afterChange(change);
+  afterChange(result.change);
+  afterInvoiceOutcome(result.invoiceOutcome);
   return { received: true };
-}
-
-// Not awaited, like every email. The address is looked up here and never
-// logged.
-function sendSubscriptionEmail(
-  userId: string,
-  details: {
-    kind: SubscriptionEmailKind;
-    planName: string;
-    periodEnd: Date | null;
-  },
-): void {
-  void (async () => {
-    const user = await prisma.user.findUnique({
-      where: { id: userId },
-      select: { name: true, email: true },
-    });
-    if (user) {
-      mailer.send(subscriptionEmail(user, details), userId);
-    }
-  })().catch((error: unknown) => {
-    logger.error(
-      `Could not email user ${userId} about their subscription: ${error instanceof Error ? error.name : 'unknown error'}`,
-    );
-  });
 }

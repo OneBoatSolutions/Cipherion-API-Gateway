@@ -161,6 +161,39 @@ export const BillingPeriod = {
 export type BillingPeriod = (typeof BillingPeriod)[keyof typeof BillingPeriod]
 
 
+export const BillingAccountType = {
+  INDIVIDUAL: 'INDIVIDUAL',
+  COMPANY: 'COMPANY'
+} as const
+
+export type BillingAccountType = (typeof BillingAccountType)[keyof typeof BillingAccountType]
+
+
+export const BillingCollection = {
+  AUTOPAY: 'AUTOPAY',
+  INVOICE: 'INVOICE'
+} as const
+
+export type BillingCollection = (typeof BillingCollection)[keyof typeof BillingCollection]
+
+
+export const BillingInvoiceKind = {
+  SUBSCRIPTION_CHARGE: 'SUBSCRIPTION_CHARGE',
+  PERIOD: 'PERIOD',
+  SEATS: 'SEATS'
+} as const
+
+export type BillingInvoiceKind = (typeof BillingInvoiceKind)[keyof typeof BillingInvoiceKind]
+
+
+export const SeatChangeEffect = {
+  NOW: 'NOW',
+  NEXT_PERIOD: 'NEXT_PERIOD'
+} as const
+
+export type SeatChangeEffect = (typeof SeatChangeEffect)[keyof typeof SeatChangeEffect]
+
+
 export const SubscriptionStatus = {
   CREATED: 'CREATED',
   AUTHENTICATED: 'AUTHENTICATED',

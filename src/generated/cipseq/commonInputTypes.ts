@@ -671,9 +671,26 @@ export type BigIntWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedBigIntFilter<$PrismaModel>
 }
 
+export type EnumBillingAccountTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.BillingAccountType | Prisma.EnumBillingAccountTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.BillingAccountType[] | Prisma.ListEnumBillingAccountTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BillingAccountType[] | Prisma.ListEnumBillingAccountTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBillingAccountTypeFilter<$PrismaModel> | $Enums.BillingAccountType
+}
+
 export type BoolFilter<$PrismaModel = never> = {
   equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
   not?: Prisma.NestedBoolFilter<$PrismaModel> | boolean
+}
+
+export type EnumBillingAccountTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BillingAccountType | Prisma.EnumBillingAccountTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.BillingAccountType[] | Prisma.ListEnumBillingAccountTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BillingAccountType[] | Prisma.ListEnumBillingAccountTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBillingAccountTypeWithAggregatesFilter<$PrismaModel> | $Enums.BillingAccountType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBillingAccountTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBillingAccountTypeFilter<$PrismaModel>
 }
 
 export type BoolWithAggregatesFilter<$PrismaModel = never> = {
@@ -698,6 +715,13 @@ export type EnumBillingProviderFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumBillingProviderFilter<$PrismaModel> | $Enums.BillingProvider
 }
 
+export type EnumBillingCollectionFilter<$PrismaModel = never> = {
+  equals?: $Enums.BillingCollection | Prisma.EnumBillingCollectionFieldRefInput<$PrismaModel>
+  in?: $Enums.BillingCollection[] | Prisma.ListEnumBillingCollectionFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BillingCollection[] | Prisma.ListEnumBillingCollectionFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBillingCollectionFilter<$PrismaModel> | $Enums.BillingCollection
+}
+
 export type EnumBillingPeriodWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.BillingPeriod | Prisma.EnumBillingPeriodFieldRefInput<$PrismaModel>
   in?: $Enums.BillingPeriod[] | Prisma.ListEnumBillingPeriodFieldRefInput<$PrismaModel>
@@ -718,6 +742,16 @@ export type EnumBillingProviderWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedEnumBillingProviderFilter<$PrismaModel>
 }
 
+export type EnumBillingCollectionWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BillingCollection | Prisma.EnumBillingCollectionFieldRefInput<$PrismaModel>
+  in?: $Enums.BillingCollection[] | Prisma.ListEnumBillingCollectionFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BillingCollection[] | Prisma.ListEnumBillingCollectionFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBillingCollectionWithAggregatesFilter<$PrismaModel> | $Enums.BillingCollection
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBillingCollectionFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBillingCollectionFilter<$PrismaModel>
+}
+
 export type EnumSubscriptionStatusFilter<$PrismaModel = never> = {
   equals?: $Enums.SubscriptionStatus | Prisma.EnumSubscriptionStatusFieldRefInput<$PrismaModel>
   in?: $Enums.SubscriptionStatus[] | Prisma.ListEnumSubscriptionStatusFieldRefInput<$PrismaModel>
@@ -733,6 +767,40 @@ export type EnumSubscriptionStatusWithAggregatesFilter<$PrismaModel = never> = {
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumSubscriptionStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumSubscriptionStatusFilter<$PrismaModel>
+}
+
+export type EnumBillingInvoiceKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.BillingInvoiceKind | Prisma.EnumBillingInvoiceKindFieldRefInput<$PrismaModel>
+  in?: $Enums.BillingInvoiceKind[] | Prisma.ListEnumBillingInvoiceKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BillingInvoiceKind[] | Prisma.ListEnumBillingInvoiceKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBillingInvoiceKindFilter<$PrismaModel> | $Enums.BillingInvoiceKind
+}
+
+export type EnumBillingInvoiceKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BillingInvoiceKind | Prisma.EnumBillingInvoiceKindFieldRefInput<$PrismaModel>
+  in?: $Enums.BillingInvoiceKind[] | Prisma.ListEnumBillingInvoiceKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BillingInvoiceKind[] | Prisma.ListEnumBillingInvoiceKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBillingInvoiceKindWithAggregatesFilter<$PrismaModel> | $Enums.BillingInvoiceKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBillingInvoiceKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBillingInvoiceKindFilter<$PrismaModel>
+}
+
+export type EnumSeatChangeEffectFilter<$PrismaModel = never> = {
+  equals?: $Enums.SeatChangeEffect | Prisma.EnumSeatChangeEffectFieldRefInput<$PrismaModel>
+  in?: $Enums.SeatChangeEffect[] | Prisma.ListEnumSeatChangeEffectFieldRefInput<$PrismaModel>
+  notIn?: $Enums.SeatChangeEffect[] | Prisma.ListEnumSeatChangeEffectFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumSeatChangeEffectFilter<$PrismaModel> | $Enums.SeatChangeEffect
+}
+
+export type EnumSeatChangeEffectWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.SeatChangeEffect | Prisma.EnumSeatChangeEffectFieldRefInput<$PrismaModel>
+  in?: $Enums.SeatChangeEffect[] | Prisma.ListEnumSeatChangeEffectFieldRefInput<$PrismaModel>
+  notIn?: $Enums.SeatChangeEffect[] | Prisma.ListEnumSeatChangeEffectFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumSeatChangeEffectWithAggregatesFilter<$PrismaModel> | $Enums.SeatChangeEffect
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumSeatChangeEffectFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumSeatChangeEffectFilter<$PrismaModel>
 }
 
 export type NestedUuidFilter<$PrismaModel = never> = {
@@ -1347,9 +1415,26 @@ export type NestedBigIntWithAggregatesFilter<$PrismaModel = never> = {
   _max?: Prisma.NestedBigIntFilter<$PrismaModel>
 }
 
+export type NestedEnumBillingAccountTypeFilter<$PrismaModel = never> = {
+  equals?: $Enums.BillingAccountType | Prisma.EnumBillingAccountTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.BillingAccountType[] | Prisma.ListEnumBillingAccountTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BillingAccountType[] | Prisma.ListEnumBillingAccountTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBillingAccountTypeFilter<$PrismaModel> | $Enums.BillingAccountType
+}
+
 export type NestedBoolFilter<$PrismaModel = never> = {
   equals?: boolean | Prisma.BooleanFieldRefInput<$PrismaModel>
   not?: Prisma.NestedBoolFilter<$PrismaModel> | boolean
+}
+
+export type NestedEnumBillingAccountTypeWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BillingAccountType | Prisma.EnumBillingAccountTypeFieldRefInput<$PrismaModel>
+  in?: $Enums.BillingAccountType[] | Prisma.ListEnumBillingAccountTypeFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BillingAccountType[] | Prisma.ListEnumBillingAccountTypeFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBillingAccountTypeWithAggregatesFilter<$PrismaModel> | $Enums.BillingAccountType
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBillingAccountTypeFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBillingAccountTypeFilter<$PrismaModel>
 }
 
 export type NestedBoolWithAggregatesFilter<$PrismaModel = never> = {
@@ -1374,6 +1459,13 @@ export type NestedEnumBillingProviderFilter<$PrismaModel = never> = {
   not?: Prisma.NestedEnumBillingProviderFilter<$PrismaModel> | $Enums.BillingProvider
 }
 
+export type NestedEnumBillingCollectionFilter<$PrismaModel = never> = {
+  equals?: $Enums.BillingCollection | Prisma.EnumBillingCollectionFieldRefInput<$PrismaModel>
+  in?: $Enums.BillingCollection[] | Prisma.ListEnumBillingCollectionFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BillingCollection[] | Prisma.ListEnumBillingCollectionFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBillingCollectionFilter<$PrismaModel> | $Enums.BillingCollection
+}
+
 export type NestedEnumBillingPeriodWithAggregatesFilter<$PrismaModel = never> = {
   equals?: $Enums.BillingPeriod | Prisma.EnumBillingPeriodFieldRefInput<$PrismaModel>
   in?: $Enums.BillingPeriod[] | Prisma.ListEnumBillingPeriodFieldRefInput<$PrismaModel>
@@ -1394,6 +1486,16 @@ export type NestedEnumBillingProviderWithAggregatesFilter<$PrismaModel = never> 
   _max?: Prisma.NestedEnumBillingProviderFilter<$PrismaModel>
 }
 
+export type NestedEnumBillingCollectionWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BillingCollection | Prisma.EnumBillingCollectionFieldRefInput<$PrismaModel>
+  in?: $Enums.BillingCollection[] | Prisma.ListEnumBillingCollectionFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BillingCollection[] | Prisma.ListEnumBillingCollectionFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBillingCollectionWithAggregatesFilter<$PrismaModel> | $Enums.BillingCollection
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBillingCollectionFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBillingCollectionFilter<$PrismaModel>
+}
+
 export type NestedEnumSubscriptionStatusFilter<$PrismaModel = never> = {
   equals?: $Enums.SubscriptionStatus | Prisma.EnumSubscriptionStatusFieldRefInput<$PrismaModel>
   in?: $Enums.SubscriptionStatus[] | Prisma.ListEnumSubscriptionStatusFieldRefInput<$PrismaModel>
@@ -1409,6 +1511,40 @@ export type NestedEnumSubscriptionStatusWithAggregatesFilter<$PrismaModel = neve
   _count?: Prisma.NestedIntFilter<$PrismaModel>
   _min?: Prisma.NestedEnumSubscriptionStatusFilter<$PrismaModel>
   _max?: Prisma.NestedEnumSubscriptionStatusFilter<$PrismaModel>
+}
+
+export type NestedEnumBillingInvoiceKindFilter<$PrismaModel = never> = {
+  equals?: $Enums.BillingInvoiceKind | Prisma.EnumBillingInvoiceKindFieldRefInput<$PrismaModel>
+  in?: $Enums.BillingInvoiceKind[] | Prisma.ListEnumBillingInvoiceKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BillingInvoiceKind[] | Prisma.ListEnumBillingInvoiceKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBillingInvoiceKindFilter<$PrismaModel> | $Enums.BillingInvoiceKind
+}
+
+export type NestedEnumBillingInvoiceKindWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.BillingInvoiceKind | Prisma.EnumBillingInvoiceKindFieldRefInput<$PrismaModel>
+  in?: $Enums.BillingInvoiceKind[] | Prisma.ListEnumBillingInvoiceKindFieldRefInput<$PrismaModel>
+  notIn?: $Enums.BillingInvoiceKind[] | Prisma.ListEnumBillingInvoiceKindFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumBillingInvoiceKindWithAggregatesFilter<$PrismaModel> | $Enums.BillingInvoiceKind
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumBillingInvoiceKindFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumBillingInvoiceKindFilter<$PrismaModel>
+}
+
+export type NestedEnumSeatChangeEffectFilter<$PrismaModel = never> = {
+  equals?: $Enums.SeatChangeEffect | Prisma.EnumSeatChangeEffectFieldRefInput<$PrismaModel>
+  in?: $Enums.SeatChangeEffect[] | Prisma.ListEnumSeatChangeEffectFieldRefInput<$PrismaModel>
+  notIn?: $Enums.SeatChangeEffect[] | Prisma.ListEnumSeatChangeEffectFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumSeatChangeEffectFilter<$PrismaModel> | $Enums.SeatChangeEffect
+}
+
+export type NestedEnumSeatChangeEffectWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.SeatChangeEffect | Prisma.EnumSeatChangeEffectFieldRefInput<$PrismaModel>
+  in?: $Enums.SeatChangeEffect[] | Prisma.ListEnumSeatChangeEffectFieldRefInput<$PrismaModel>
+  notIn?: $Enums.SeatChangeEffect[] | Prisma.ListEnumSeatChangeEffectFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumSeatChangeEffectWithAggregatesFilter<$PrismaModel> | $Enums.SeatChangeEffect
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumSeatChangeEffectFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumSeatChangeEffectFilter<$PrismaModel>
 }
 
 

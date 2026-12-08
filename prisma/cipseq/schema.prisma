@@ -687,12 +687,40 @@ enum BillingPeriod {
   YEARLY
 }
 
+// Which accounts a tier is for (the auth database's account type). A company
+// tier's price is per seat.
+enum BillingAccountType {
+  INDIVIDUAL
+  COMPANY
+}
+
+// How a price is paid. AUTOPAY: a provider subscription, charged automatically
+// each period. INVOICE: the gateway issues an invoice each period (company
+// seats: Razorpay can't change a subscription's quantity in India).
+enum BillingCollection {
+  AUTOPAY
+  INVOICE
+}
+
+// SUBSCRIPTION_CHARGE: the provider's invoice for an AUTOPAY charge. PERIOD: a
+// period of an INVOICE subscription. SEATS: seats added during a period.
+enum BillingInvoiceKind {
+  SUBSCRIPTION_CHARGE
+  PERIOD
+  SEATS
+}
+
+enum SeatChangeEffect {
+  NOW
+  NEXT_PERIOD
+}
+
 // A paid tier and its limits. Null means unlimited. A limit change applies to
 // every subscriber at once.
 model BillingPlan {
-  id                     String         @id @default(uuid(7)) @db.Uuid
+  id                     String             @id @default(uuid(7)) @db.Uuid
   // Unique and never changed, for the frontend to recognise a tier.
-  code                   String         @unique
+  code                   String             @unique
   name                   String
   description            String?
   maxProjects            Int?
@@ -701,11 +729,12 @@ model BillingPlan {
   maxDevices             Int?
   maxEncryptionsPerMonth Int?
   maxDecryptionsPerMonth Int?
+  accountType            BillingAccountType @default(INDIVIDUAL)
   // Inactive tiers aren't offered; existing subscribers keep them.
-  active                 Boolean        @default(true)
-  sortOrder              Int            @default(0)
-  createdAt              DateTime       @default(now())
-  updatedAt              DateTime       @updatedAt
+  active                 Boolean            @default(true)
+  sortOrder              Int                @default(0)
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
   prices                 BillingPrice[]
 
   @@map("billingPlan")
@@ -714,19 +743,25 @@ model BillingPlan {
 // A price of a tier. Never edited, because the provider's plan can't be: a new
 // price is a new row, and subscribers stay on the one they chose.
 model BillingPrice {
-  id             String          @id @default(uuid(7)) @db.Uuid
-  planId         String          @db.Uuid
-  plan           BillingPlan     @relation(fields: [planId], references: [id], onDelete: Restrict)
+  id             String            @id @default(uuid(7)) @db.Uuid
+  planId         String            @db.Uuid
+  plan           BillingPlan       @relation(fields: [planId], references: [id], onDelete: Restrict)
   period         BillingPeriod
   // ISO 4217, upper case. INR only for now.
   currency       String
-  // In the currency's smallest unit (paise for INR), tax included.
+  // In the currency's smallest unit (paise for INR), tax included. Per seat
+  // for a company tier.
   amountMinor    BigInt
   provider       BillingProvider
-  // The provider's plan id (Razorpay: plan_…).
-  providerPlanId String          @unique
-  active         Boolean         @default(true)
-  createdAt      DateTime        @default(now())
+  collection     BillingCollection @default(AUTOPAY)
+  // The provider's plan id (Razorpay: plan_…). Set exactly for AUTOPAY (a
+  // hand-written CHECK).
+  providerPlanId String?           @unique
+  // A negotiated price: offered only to this account (Better Auth user id),
+  // never listed.
+  forUserId      String?
+  active         Boolean           @default(true)
+  createdAt      DateTime          @default(now())
   subscriptions  Subscription[]
 
   @@index([planId])
@@ -768,6 +803,9 @@ enum SubscriptionStatus {
 // migration covers CREATED, AUTHENTICATED, ACTIVE and PENDING. Changed only from
 // the provider's own state (a signed webhook, or a fetch from its API), never
 // from what the browser says.
+//
+// An INVOICE subscription has no provider subscription: the gateway issues an
+// invoice each period, and the invoice.paid webhook starts or extends it.
 model Subscription {
   id                     String             @id @default(uuid(7)) @db.Uuid
   // Better Auth user id.
@@ -775,8 +813,18 @@ model Subscription {
   priceId                String             @db.Uuid
   price                  BillingPrice       @relation(fields: [priceId], references: [id], onDelete: Restrict)
   provider               BillingProvider
-  providerSubscriptionId String             @unique
+  collection             BillingCollection  @default(AUTOPAY)
+  // Set exactly for AUTOPAY (a hand-written CHECK).
+  providerSubscriptionId String?            @unique
   status                 SubscriptionStatus @default(CREATED)
+  // Seats paid for (1 for an individual tier). Raised only by a paid SEATS
+  // invoice, or at once with payment terms.
+  seats                  Int                @default(1)
+  // A lower count chosen for the next period, used by its invoice.
+  nextSeats              Int?
+  // INVOICE only. 0: paid in advance. N: active once an invoice is issued,
+  // due N days later.
+  paymentTermsDays       Int                @default(0)
   currentPeriodStart     DateTime?
   currentPeriodEnd       DateTime?
   // Set when the user cancels: the subscription ends with the paid period.
@@ -789,32 +837,66 @@ model Subscription {
   createdAt              DateTime           @default(now())
   updatedAt              DateTime           @updatedAt
   invoices               BillingInvoice[]
+  seatChanges            SeatChange[]
 
   @@index([userId, status])
   @@map("subscription")
 }
 
-// A paid invoice, from the provider's webhook. invoiceUrl is the provider's
-// hosted GST invoice.
+// An invoice. SUBSCRIPTION_CHARGE rows come from the provider's webhook; PERIOD
+// and SEATS rows are created when the gateway issues them (status `issued`) and
+// updated by the webhook (`paid`, `expired`) or by the gateway (`cancelled`).
+// invoiceUrl is the provider's hosted GST invoice. Never deleted.
 model BillingInvoice {
-  id                String       @id @default(uuid(7)) @db.Uuid
-  subscriptionId    String       @db.Uuid
-  subscription      Subscription @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  id                String             @id @default(uuid(7)) @db.Uuid
+  subscriptionId    String             @db.Uuid
+  subscription      Subscription       @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
   userId            String
-  providerInvoiceId String       @unique
+  kind              BillingInvoiceKind @default(SUBSCRIPTION_CHARGE)
+  providerInvoiceId String             @unique
+  // The provider's order for the invoice, for Checkout (Razorpay: order_…).
+  providerOrderId   String?
   providerPaymentId String?
   amountMinor       BigInt
   taxMinor          BigInt?
   currency          String
   status            String
+  // PERIOD: the seats it pays for. SEATS: the seats added.
+  seats             Int?
   periodStart       DateTime?
   periodEnd         DateTime?
+  dueAt             DateTime?
+  // When the reminder for an unpaid invoice was sent, so it's sent once.
+  remindedAt        DateTime?
   invoiceUrl        String?
   paidAt            DateTime?
-  createdAt         DateTime     @default(now())
+  createdAt         DateTime           @default(now())
+  seatChanges       SeatChange[]
 
+  // A hand-written partial unique index on (subscriptionId, periodStart) for
+  // PERIOD rows, so a period is never invoiced twice.
   @@index([userId, createdAt])
+  @@index([subscriptionId, kind, status])
   @@map("billingInvoice")
+}
+
+// Each change of seats, and the invoice that pays for it. Never edited.
+model SeatChange {
+  id                String           @id @default(uuid(7)) @db.Uuid
+  subscriptionId    String           @db.Uuid
+  subscription      Subscription     @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  fromSeats         Int
+  toSeats           Int
+  effective         SeatChangeEffect
+  invoiceId         String?          @db.Uuid
+  invoice           BillingInvoice?  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  // Better Auth user id: the company admin, or the master account behind an
+  // admin API key.
+  requestedByUserId String
+  createdAt         DateTime         @default(now())
+
+  @@index([subscriptionId, createdAt])
+  @@map("seatChange")
 }
 
 // Each webhook event, stored once, so a resent event changes nothing twice.
