@@ -75,6 +75,14 @@ export type AuditAction =
   | 'subscription.created'
   | 'subscription.status_changed'
   | 'subscription.cancel_requested'
+  // A company plan's invoices and seats (src/billing/company-billing.ts). paid
+  // and expired are written from the provider's own state.
+  | 'billing.invoice_issued'
+  | 'billing.invoice_paid'
+  | 'billing.invoice_expired'
+  | 'billing.invoice_cancelled'
+  | 'billing.seats_changed'
+  | 'billing.payment_terms_changed'
   // Not written yet: deleting an account isn't possible. Named now because the
   // master metrics count it; the delete-account work must write it.
   | 'account.deleted';
@@ -137,11 +145,43 @@ type AuditMetadata =
     }
   | {
       subscriptionId: string;
-      planCode: string;
+      planCode?: string;
       priceId?: string;
       from?: string;
       to?: string;
-      source?: 'webhook' | 'checkout' | 'user';
+      source?: 'webhook' | 'checkout' | 'user' | 'renewal';
+      collection?: 'AUTOPAY' | 'INVOICE';
+      seats?: number;
+      paymentTermsDays?: number;
+      keyId?: string;
+      keyName?: string;
+    }
+  | {
+      subscriptionId: string;
+      invoiceId: string;
+      kind: 'PERIOD' | 'SEATS';
+      seats?: number | null;
+      amountMinor?: string;
+      source?: 'webhook' | 'checkout' | 'renewal';
+      reason?: 'seats_changed';
+    }
+  | {
+      subscriptionId: string;
+      from: number;
+      to: number;
+      effective: 'NOW' | 'NEXT_PERIOD';
+      source: 'user' | 'admin';
+      invoiceId?: string;
+      amountMinor?: string;
+      keyId?: string;
+      keyName?: string;
+    }
+  | {
+      subscriptionId: string;
+      from: number;
+      to: number;
+      keyId: string;
+      keyName: string;
     }
   | {
       deviceId: string;

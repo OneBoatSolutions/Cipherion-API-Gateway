@@ -59,7 +59,10 @@ vi.mock('./passphrase-attempts.js', () => ({
   releasePassphraseAttempt: mocks.releasePassphraseAttempt,
   clearPassphraseAttempts: mocks.clearPassphraseAttempts,
 }));
-const plan = vi.hoisted(() => ({ assertGroupAllowed: vi.fn() }));
+const plan = vi.hoisted(() => ({
+  assertGroupAllowed: vi.fn(),
+  seatCheckAround: vi.fn(),
+}));
 vi.mock('./plan-limits.js', () => plan);
 
 // Array transactions run their operations; interactive ones get the mocked
@@ -205,6 +208,7 @@ describe('GroupsController', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    plan.seatCheckAround.mockResolvedValue(async () => undefined);
     mocks.$transaction.mockImplementation(runTransaction);
     mocks.project.findFirst.mockResolvedValue(projectRow());
     mocks.group.findFirst.mockResolvedValue(groupRow());

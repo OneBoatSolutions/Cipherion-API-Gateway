@@ -79,6 +79,7 @@ export const ModelName = {
   BillingCustomer: 'BillingCustomer',
   Subscription: 'Subscription',
   BillingInvoice: 'BillingInvoice',
+  SeatChange: 'SeatChange',
   PaymentEvent: 'PaymentEvent'
 } as const
 
@@ -442,6 +443,7 @@ export const BillingPlanScalarFieldEnum = {
   maxDevices: 'maxDevices',
   maxEncryptionsPerMonth: 'maxEncryptionsPerMonth',
   maxDecryptionsPerMonth: 'maxDecryptionsPerMonth',
+  accountType: 'accountType',
   active: 'active',
   sortOrder: 'sortOrder',
   createdAt: 'createdAt',
@@ -458,7 +460,9 @@ export const BillingPriceScalarFieldEnum = {
   currency: 'currency',
   amountMinor: 'amountMinor',
   provider: 'provider',
+  collection: 'collection',
   providerPlanId: 'providerPlanId',
+  forUserId: 'forUserId',
   active: 'active',
   createdAt: 'createdAt'
 } as const
@@ -484,8 +488,12 @@ export const SubscriptionScalarFieldEnum = {
   userId: 'userId',
   priceId: 'priceId',
   provider: 'provider',
+  collection: 'collection',
   providerSubscriptionId: 'providerSubscriptionId',
   status: 'status',
+  seats: 'seats',
+  nextSeats: 'nextSeats',
+  paymentTermsDays: 'paymentTermsDays',
   currentPeriodStart: 'currentPeriodStart',
   currentPeriodEnd: 'currentPeriodEnd',
   cancelAtPeriodEnd: 'cancelAtPeriodEnd',
@@ -503,20 +511,39 @@ export const BillingInvoiceScalarFieldEnum = {
   id: 'id',
   subscriptionId: 'subscriptionId',
   userId: 'userId',
+  kind: 'kind',
   providerInvoiceId: 'providerInvoiceId',
+  providerOrderId: 'providerOrderId',
   providerPaymentId: 'providerPaymentId',
   amountMinor: 'amountMinor',
   taxMinor: 'taxMinor',
   currency: 'currency',
   status: 'status',
+  seats: 'seats',
   periodStart: 'periodStart',
   periodEnd: 'periodEnd',
+  dueAt: 'dueAt',
+  remindedAt: 'remindedAt',
   invoiceUrl: 'invoiceUrl',
   paidAt: 'paidAt',
   createdAt: 'createdAt'
 } as const
 
 export type BillingInvoiceScalarFieldEnum = (typeof BillingInvoiceScalarFieldEnum)[keyof typeof BillingInvoiceScalarFieldEnum]
+
+
+export const SeatChangeScalarFieldEnum = {
+  id: 'id',
+  subscriptionId: 'subscriptionId',
+  fromSeats: 'fromSeats',
+  toSeats: 'toSeats',
+  effective: 'effective',
+  invoiceId: 'invoiceId',
+  requestedByUserId: 'requestedByUserId',
+  createdAt: 'createdAt'
+} as const
+
+export type SeatChangeScalarFieldEnum = (typeof SeatChangeScalarFieldEnum)[keyof typeof SeatChangeScalarFieldEnum]
 
 
 export const PaymentEventScalarFieldEnum = {

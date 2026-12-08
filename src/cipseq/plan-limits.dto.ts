@@ -91,6 +91,14 @@ export class PlanLimitsResponse {
 
   @ApiProperty({
     type: PlanUsageResponse,
+    nullable: true,
+    description:
+      'Company plans only, otherwise null: the seats paid for (`max`) and held (`used`). A seat is held by you, each member of your live groups and each open invitation; one person in several groups holds one seat',
+  })
+  seats!: PlanUsageResponse | null;
+
+  @ApiProperty({
+    type: PlanUsageResponse,
     description: 'Active devices (revoked ones not counted)',
   })
   devices!: PlanUsageResponse;

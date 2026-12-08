@@ -356,6 +356,33 @@ export const billingChangeEmail = (
     ],
   });
 
+export interface OverdueInvoiceDetails {
+  // The company's name, or the account's name.
+  customer: string;
+  amount: string;
+  dueAt: Date;
+  invoiceId: string;
+}
+
+// To every master account, when an invoice with payment terms isn't paid by its
+// due date. Nothing is switched off automatically. Names are escaped in layout().
+export const overdueInvoiceEmail = (
+  user: Recipient,
+  details: OverdueInvoiceDetails,
+): Email =>
+  build(user, {
+    subject: 'A Cipherion invoice is overdue',
+    preview: `${details.customer} hasn't paid ${details.amount}.`,
+    heading: 'An invoice is overdue',
+    paragraphs: [
+      `${details.customer} hasn't paid an invoice of ${details.amount}, due on ${details.dueAt.toUTCString()}.`,
+      `Their plan stays in place: invoices with payment terms never switch it off. Follow up with them, or end the subscription with the admin API (invoice ${details.invoiceId}).`,
+    ],
+    notes: [
+      'You get this once per invoice, from the hourly renewal job.',
+    ],
+  });
+
 export type SubscriptionEmailKind =
   'activated' | 'payment_pending' | 'halted' | 'cancel_scheduled' | 'ended';
 
@@ -363,6 +390,8 @@ export interface SubscriptionEmailDetails {
   kind: SubscriptionEmailKind;
   planName: string;
   periodEnd: Date | null;
+  // INVOICE: a company plan paid by an invoice each period, not by autopay.
+  byInvoice?: boolean;
 }
 
 const until = (date: Date | null) =>
@@ -372,10 +401,24 @@ const until = (date: Date | null) =>
 // invoices come from the payment provider. The tier name is escaped in layout().
 export function subscriptionEmail(
   user: Recipient,
-  { kind, planName, periodEnd }: SubscriptionEmailDetails,
+  { kind, planName, periodEnd, byInvoice = false }: SubscriptionEmailDetails,
 ): Email {
   switch (kind) {
     case 'activated':
+      if (byInvoice) {
+        return build(user, {
+          subject: 'Your Cipherion subscription is active',
+          preview: `The ${planName} plan's limits now apply to your account.`,
+          heading: 'Your subscription is active',
+          paragraphs: [
+            `Thank you. Your ${planName} subscription is active, and its limits now apply to your account.`,
+            `The current period ends${until(periodEnd)}. The invoice for the next one is emailed a few days before.`,
+          ],
+          notes: [
+            'Your receipts and GST invoices come from Razorpay, our payment provider.',
+          ],
+        });
+      }
       return build(user, {
         subject: 'Your Cipherion subscription is active',
         preview: `The ${planName} plan's limits now apply to your account.`,
@@ -389,6 +432,20 @@ export function subscriptionEmail(
         ],
       });
     case 'payment_pending':
+      if (byInvoice) {
+        return build(user, {
+          subject: 'Your Cipherion invoice is unpaid',
+          preview: 'Pay it to keep your plan.',
+          heading: "Your next period's invoice is unpaid",
+          paragraphs: [
+            `The period of your ${planName} subscription has ended, and the invoice for the next one hasn't been paid.`,
+            'Your plan stays for a few more days. Pay the invoice from the billing page in Cipherion, or from the link Razorpay emailed you.',
+          ],
+          notes: [
+            "If it isn't paid, your account moves to the free plan. Nothing you created is removed.",
+          ],
+        });
+      }
       return build(user, {
         subject: 'Your Cipherion renewal payment failed',
         preview: "We'll try again. Your plan stays for now.",

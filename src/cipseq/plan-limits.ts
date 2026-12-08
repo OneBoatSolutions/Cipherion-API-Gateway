@@ -1,5 +1,6 @@
 import { ForbiddenException } from '@nestjs/common';
 import { type PaidPlan, paidPlanFor } from '../billing/paid-plan.js';
+import { countSeatsUsed, seatHolders } from '../billing/seats.js';
 import {
   FREE_PLAN_DEFAULTS,
   type FreePlanVariable,
@@ -61,6 +62,8 @@ export interface EffectivePlan {
   code: string;
   name: string;
   max: (limit: PlanLimit) => number | null;
+  // A company tier's paid seats; null: no seat limit.
+  seats: number | null;
   paid: PaidPlan | null;
 }
 
@@ -71,6 +74,7 @@ const FREE_PLAN: EffectivePlan = {
   code: FREE_PLAN_CODE,
   name: 'Free',
   max: freePlanMax,
+  seats: null,
   paid: null,
 };
 
@@ -84,6 +88,7 @@ export async function effectivePlan(
         code: paid.code,
         name: paid.name,
         max: (limit) => paid.limits[limit],
+        seats: paid.seats ?? null,
         paid,
       }
     : FREE_PLAN;
@@ -105,6 +110,20 @@ export function planLimitReached(
     max,
     message: `The ${label} plan allows ${max} ${max === 1 ? one : many}`,
     ...extra,
+  });
+}
+
+// Seats aren't a PlanLimit: the free plan has none, and their max is the
+// company's own count, not the tier's.
+export function seatLimitReached(plan: EffectivePlan): ForbiddenException {
+  const max = plan.seats ?? 0;
+  return new ForbiddenException({
+    statusCode: 403,
+    error: 'Forbidden',
+    code: PLAN_LIMIT_REACHED,
+    limit: 'seats',
+    max,
+    message: `Every seat of the ${plan.name} plan is taken (${max}). Add seats in billing, or remove someone first`,
   });
 }
 
@@ -183,7 +202,7 @@ type CipSeqClient = Pick<
 // Held until the transaction ends. $executeRaw, because it returns void.
 export const lockPlan = (
   tx: Pick<typeof cipseqPrisma, '$executeRaw'>,
-  scope: 'user' | 'project' | 'group' | 'usage',
+  scope: 'user' | 'project' | 'group' | 'usage' | 'seats',
   id: string,
 ) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan:${scope}:${id}`}::text, 0))`;
@@ -276,10 +295,12 @@ export async function assertGroupAllowed(
 
 // For a new invitation, and again when one is accepted (pass its id, so it
 // doesn't count against itself). Invitations sent before the limit existed are
-// caught on accept.
+// caught on accept. On a company tier the person also needs a seat, unless they
+// hold one already (a member of another group, or invited before).
 export async function assertPersonAllowed(
   groupId: string,
   adminUserId: string,
+  person: { email: string; userId?: string | null },
   tx?: CipSeqClient,
   exceptInvitationId?: string,
 ): Promise<void> {
@@ -287,17 +308,59 @@ export async function assertPersonAllowed(
     return;
   }
   const plan = await effectivePlan(adminUserId);
-  if (plan.max('peoplePerGroup') === null) {
+  if (plan.max('peoplePerGroup') !== null) {
+    if (tx) {
+      await lockPlan(tx, 'group', groupId);
+    }
+    assertBelow(
+      plan,
+      'peoplePerGroup',
+      await countPeople(tx ?? cipseqPrisma, groupId, exceptInvitationId),
+    );
+  }
+  if (plan.seats === null) {
     return;
   }
+  // Always after the group lock, so the two are taken in one order.
   if (tx) {
-    await lockPlan(tx, 'group', groupId);
+    await lockPlan(tx, 'seats', adminUserId);
   }
-  assertBelow(
-    plan,
-    'peoplePerGroup',
-    await countPeople(tx ?? cipseqPrisma, groupId, exceptInvitationId),
-  );
+  const holders = await seatHolders(tx ?? cipseqPrisma, adminUserId);
+  if (
+    holders.has(`e:${person.email.toLowerCase()}`) ||
+    (person.userId && holders.has(`u:${person.userId}`))
+  ) {
+    return;
+  }
+  if (holders.size >= plan.seats) {
+    throw seatLimitReached(plan);
+  }
+}
+
+// Un-archiving brings a project's or group's people back, so on a company tier
+// it mustn't take more seats than are paid for. Call inside the transaction,
+// before the change; the returned check runs after it. Only a change that adds
+// seat holders is refused, so a company already over its seats can still
+// un-archive what adds nobody.
+export async function seatCheckAround(
+  adminUserId: string,
+  tx: CipSeqClient,
+): Promise<() => Promise<void>> {
+  if (await isMasterUserId(adminUserId)) {
+    return async () => undefined;
+  }
+  const plan = await effectivePlan(adminUserId);
+  if (plan.seats === null) {
+    return async () => undefined;
+  }
+  await lockPlan(tx, 'seats', adminUserId);
+  const before = await countSeatsUsed(tx, adminUserId);
+  return async () => {
+    const after = await countSeatsUsed(tx, adminUserId);
+    if (after > before && after > (plan.seats ?? 0)) {
+      throw seatLimitReached(plan);
+    }
+  };
 }
 
 // Active devices only, so revoking one frees its slot. `deviceId` is left out
@@ -383,6 +446,8 @@ export interface CurrentPlan {
 export interface PlanLimits {
   master: boolean;
   plan: CurrentPlan;
+  // A company tier's seats; null without a seat limit.
+  seats: PlanUsage | null;
   projects: PlanUsage;
   groupsPerProject: number | null;
   peoplePerGroup: number | null;
@@ -399,7 +464,8 @@ export async function planLimitsFor(
   const master = isMaster(user);
   const plan = master ? null : await effectivePlan(user.id, now);
   const max = (limit: PlanLimit) => (plan ? plan.max(limit) : null);
-  const [projects, devices, deliveries] = await Promise.all([
+  const seatsMax = plan?.seats ?? null;
+  const [projects, devices, deliveries, seatsUsed] = await Promise.all([
     countProjects(cipseqPrisma, user.id),
     countDevices(cipseqPrisma, user.id),
     cipseqPrisma.envelopeDelivery.groupBy({
@@ -407,6 +473,7 @@ export async function planLimitsFor(
       where: { userId: user.id, createdAt: { gte: monthStart(now) } },
       _count: { _all: true },
     }),
+    seatsMax === null ? null : countSeatsUsed(cipseqPrisma, user.id),
   ]);
   const used = (operation: CryptoOperation) =>
     deliveries.find((row) => row.operation === operation)?._count._all ?? 0;
@@ -420,6 +487,7 @@ export async function planLimitsFor(
       currentPeriodEnd: plan?.paid?.currentPeriodEnd ?? null,
       cancelAtPeriodEnd: plan?.paid?.cancelAtPeriodEnd ?? false,
     },
+    seats: seatsMax === null ? null : { max: seatsMax, used: seatsUsed ?? 0 },
     projects: { max: max('projects'), used: projects },
     groupsPerProject: max('groupsPerProject'),
     peoplePerGroup: max('peoplePerGroup'),

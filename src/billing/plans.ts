@@ -1,10 +1,16 @@
-import { ConflictException, Logger, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  ConflictException,
+  Logger,
+  NotFoundException,
+} from '@nestjs/common';
 import { billingChangeEmail } from '../auth/emails.js';
 import { auditEvent } from '../cipseq/audit.js';
 import type { BillingPeriod } from '../generated/cipseq/enums.js';
 import { Prisma } from '../generated/cipseq/client.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 import { mailer } from '../lib/mailer.js';
+import { prisma } from '../lib/prisma.js';
 import { adminKeyOwner, findMasterAccounts } from '../master/admin-keys.js';
 import type {
   AdminPlanResponse,
@@ -43,8 +49,10 @@ const PRICE_FIELDS = {
   period: true,
   currency: true,
   amountMinor: true,
+  collection: true,
   active: true,
   providerPlanId: true,
+  forUserId: true,
   createdAt: true,
 } as const;
 
@@ -53,6 +61,7 @@ const PLAN_FIELDS = {
   code: true,
   name: true,
   description: true,
+  accountType: true,
   active: true,
   sortOrder: true,
   createdAt: true,
@@ -78,6 +87,7 @@ function toAdminPlan(
     code: row.code,
     name: row.name,
     description: row.description,
+    accountType: row.accountType,
     limits: toLimits(row),
     active: row.active,
     sortOrder: row.sortOrder,
@@ -143,20 +153,29 @@ export async function listPlansForAdmin(): Promise<AdminPlanResponse[]> {
 }
 
 // For the pricing page: active tiers with at least one active price.
+// Negotiated prices (for one account) are never listed.
 export async function listPublicPlans(): Promise<PublicPlanResponse[]> {
+  const listed = { active: true, forUserId: null };
   const rows = await cipseqPrisma.billingPlan.findMany({
-    where: { active: true, prices: { some: { active: true } } },
+    where: { active: true, prices: { some: listed } },
     orderBy: PLAN_ORDER,
     select: {
       id: true,
       code: true,
       name: true,
       description: true,
+      accountType: true,
       ...PLAN_LIMIT_FIELDS,
       prices: {
-        where: { active: true },
+        where: listed,
         orderBy: [{ period: 'asc' }, { createdAt: 'asc' }],
-        select: { id: true, period: true, currency: true, amountMinor: true },
+        select: {
+          id: true,
+          period: true,
+          currency: true,
+          amountMinor: true,
+          collection: true,
+        },
       },
     },
   });
@@ -165,6 +184,7 @@ export async function listPublicPlans(): Promise<PublicPlanResponse[]> {
     code: row.code,
     name: row.name,
     description: row.description,
+    accountType: row.accountType,
     limits: toLimits(row),
     prices: row.prices.map((price) => ({
       ...price,
@@ -173,7 +193,7 @@ export async function listPublicPlans(): Promise<PublicPlanResponse[]> {
   }));
 }
 
-async function keyOwner(keyId: string) {
+export async function keyOwner(keyId: string) {
   // The guard has just checked the key, so it exists.
   const key = await adminKeyOwner(keyId);
   if (!key) {
@@ -205,6 +225,7 @@ export async function createPlan(
           maxDevices: dto.maxDevices,
           maxEncryptionsPerMonth: dto.maxEncryptionsPerMonth,
           maxDecryptionsPerMonth: dto.maxDecryptionsPerMonth,
+          accountType: dto.accountType ?? 'INDIVIDUAL',
           sortOrder: dto.sortOrder ?? 0,
         },
         select: { id: true },
@@ -300,32 +321,62 @@ export async function updatePlan(
   return adminPlan(planId);
 }
 
-// The provider's plan first, outside any transaction, then the row. If the
-// row can't be written, the provider's plan is left unused; nobody can
-// subscribe to it without a row here.
+// An individual tier's price is paid by autopay: the provider's plan first,
+// outside any transaction, then the row. If the row can't be written, the
+// provider's plan is left unused; nobody can subscribe to it without a row
+// here. A company tier's price is per seat, paid by the gateway's invoices,
+// so it has no provider plan.
 export async function createPrice(
   keyId: string,
   planId: string,
   period: BillingPeriod,
   amountMinor: number,
+  forEmail?: string,
 ): Promise<AdminPlanResponse> {
   const key = await keyOwner(keyId);
   const plan = await cipseqPrisma.billingPlan.findUnique({
     where: { id: planId },
-    select: { id: true, code: true, name: true, description: true },
+    select: {
+      id: true,
+      code: true,
+      name: true,
+      description: true,
+      accountType: true,
+    },
   });
   if (!plan) {
     throw new NotFoundException('No such plan');
   }
+  const byInvoice = plan.accountType === 'COMPANY';
+  let forUserId: string | null = null;
+  if (forEmail !== undefined) {
+    if (!byInvoice) {
+      throw new BadRequestException(
+        'Negotiated prices are for company tiers only',
+      );
+    }
+    const account = await prisma.user.findUnique({
+      where: { email: forEmail.toLowerCase() },
+      select: { id: true },
+    });
+    if (!account) {
+      throw new NotFoundException('No account with that email');
+    }
+    forUserId = account.id;
+  }
   const provider = billingProvider();
   const amount = BigInt(amountMinor);
-  const { providerPlanId } = await provider.createPlan({
-    name: `${plan.name} (${PERIOD_WORDS[period]})`,
-    description: plan.description,
-    period,
-    amountMinor: amount,
-    currency: CURRENCY,
-  });
+  const providerPlanId = byInvoice
+    ? null
+    : (
+        await provider.createPlan({
+          name: `${plan.name} (${PERIOD_WORDS[period]})`,
+          description: plan.description,
+          period,
+          amountMinor: amount,
+          currency: CURRENCY,
+        })
+      ).providerPlanId;
   const price = await cipseqPrisma.$transaction(async (tx) => {
     const row = await tx.billingPrice.create({
       data: {
@@ -334,7 +385,9 @@ export async function createPrice(
         currency: CURRENCY,
         amountMinor: amount,
         provider: provider.provider,
+        collection: byInvoice ? 'INVOICE' : 'AUTOPAY',
         providerPlanId,
+        forUserId,
       },
       select: { id: true },
     });
@@ -350,7 +403,7 @@ export async function createPrice(
   logger.log(`Price ${price.id} created with admin key ${keyId}`);
   notifyMasters(
     [
-      `A ${PERIOD_WORDS[period]} price of ${formatAmount(amount, CURRENCY)} was added to the tier "${plan.name}" (${plan.code}).`,
+      `A ${PERIOD_WORDS[period]} price of ${formatAmount(amount, CURRENCY)}${byInvoice ? ' per seat' : ''} was added to the tier "${plan.name}" (${plan.code})${forUserId ? ', negotiated for one company account' : ''}.`,
     ],
     key.name,
   );
@@ -412,7 +465,7 @@ export async function deactivatePrice(
 
 // Every master account hears of every change, so a stolen admin key can't
 // change prices unseen. Not awaited.
-function notifyMasters(changes: string[], keyName: string): void {
+export function notifyMasters(changes: string[], keyName: string): void {
   const at = new Date();
   void (async () => {
     for (const master of await findMasterAccounts()) {

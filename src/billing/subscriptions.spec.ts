@@ -10,6 +10,7 @@ import {
   saveBillingDetails,
   subscribe,
   verifyCheckout,
+  verifyInvoicePayment,
 } from './subscriptions.js';
 
 const db = vi.hoisted(() => {
@@ -24,7 +25,12 @@ const db = vi.hoisted(() => {
     },
     billingCustomer: { findUnique: vi.fn(), upsert: vi.fn() },
     billingPrice: { findFirst: vi.fn() },
-    billingInvoice: { upsert: vi.fn(), updateMany: vi.fn(), findMany: vi.fn() },
+    billingInvoice: {
+      upsert: vi.fn(),
+      updateMany: vi.fn(),
+      findMany: vi.fn(),
+      findFirst: vi.fn(),
+    },
     paymentEvent: { create: vi.fn() },
   };
   return client;
@@ -38,7 +44,19 @@ const provider = vi.hoisted(() => ({
   fetchSubscription: vi.fn(),
   cancelSubscription: vi.fn(),
   verifyCheckout: vi.fn(),
+  verifyOrderPayment: vi.fn(),
+  fetchInvoice: vi.fn(),
   parseWebhook: vi.fn(),
+}));
+const company = vi.hoisted(() => ({
+  afterInvoiceOutcome: vi.fn(),
+  applyInvoiceState: vi.fn(),
+  cancelInvoiceSubscription: vi.fn(),
+  endUnpaidSubscription: vi.fn(),
+  firstInvoiceOf: vi.fn(),
+  INVOICE_VIEW_FIELDS: { id: true },
+  subscribeByInvoice: vi.fn(),
+  toInvoiceView: vi.fn(),
 }));
 const mocks = vi.hoisted(() => ({
   auditEvent: vi.fn(),
@@ -70,6 +88,8 @@ vi.mock('../cipseq/plan-limits.js', () => ({
 vi.mock('./paid-plan.js', () => ({
   clearPaidPlanCache: mocks.clearPaidPlanCache,
 }));
+vi.mock('./company-billing.js', () => company);
+vi.mock('./seats.js', () => ({ countSeatsUsed: vi.fn() }));
 vi.mock('./razorpay.js', () => ({
   billingProvider: () => provider,
   razorpayConfig: () => ({}),
@@ -89,8 +109,25 @@ const PRICE = {
   period: 'MONTHLY',
   currency: 'INR',
   amountMinor: 99_900n,
+  collection: 'AUTOPAY',
   providerPlanId: 'plan_1',
-  plan: { code: 'pro', name: 'Pro' },
+  plan: { code: 'pro', name: 'Pro', accountType: 'INDIVIDUAL' },
+};
+const COMPANY_PRICE = {
+  ...PRICE,
+  id: 'price-2',
+  amountMinor: 9_900n,
+  collection: 'INVOICE',
+  providerPlanId: null,
+  plan: { code: 'business', name: 'Business', accountType: 'COMPANY' },
+};
+const INVOICE = {
+  id: 'invoice-1',
+  kind: 'PERIOD',
+  amountMinor: 29_700,
+  seats: 3,
+  status: 'issued',
+  providerOrderId: 'order_1',
 };
 const STORED = {
   id: 'subscription-1',
@@ -122,7 +159,7 @@ describe('subscriptions', () => {
       work(db),
     );
     mocks.isMaster.mockReturnValue(false);
-    mocks.loadAccountType.mockResolvedValue({ accountType: 'COMPANY' });
+    mocks.loadAccountType.mockResolvedValue({ accountType: 'INDIVIDUAL' });
     mocks.loadPhoneNumber.mockResolvedValue(PHONE);
     mocks.userFind.mockResolvedValue({ name: user.name, email: user.email });
     mocks.effectivePlan.mockResolvedValue({
@@ -412,6 +449,8 @@ describe('subscriptions', () => {
         id: STORED.id,
         status: 'ACTIVE',
         priceId: PRICE.id,
+        collection: 'AUTOPAY',
+        seats: 1,
         providerSubscriptionId: 'sub_1',
       });
       await expect(refusal(subscribe(user, PRICE.id))).resolves.toMatchObject({
@@ -424,6 +463,8 @@ describe('subscriptions', () => {
         id: STORED.id,
         status: 'CREATED',
         priceId: PRICE.id,
+        collection: 'AUTOPAY',
+        seats: 1,
         providerSubscriptionId: 'sub_1',
       });
       await expect(subscribe(user, PRICE.id)).resolves.toMatchObject({
@@ -448,7 +489,10 @@ describe('subscriptions', () => {
       await expect(subscribe(user, PRICE.id)).resolves.toEqual({
         subscriptionId: 'subscription-2',
         provider: 'RAZORPAY',
+        collection: 'AUTOPAY',
         providerSubscriptionId: 'sub_1',
+        seats: 1,
+        invoice: null,
         keyId: 'rzp_test_abc',
         planName: 'Pro',
         period: 'MONTHLY',
@@ -488,6 +532,145 @@ describe('subscriptions', () => {
         code: 'SUBSCRIPTION_EXISTS',
       });
       expect(provider.cancelSubscription).toHaveBeenCalledWith('sub_1', false);
+    });
+
+    it('refuses a plan for the other account type', async () => {
+      db.billingPrice.findFirst.mockResolvedValue(COMPANY_PRICE);
+      await expect(
+        refusal(subscribe(user, COMPANY_PRICE.id, 3)),
+      ).resolves.toMatchObject({ code: 'ACCOUNT_TYPE_MISMATCH' });
+
+      mocks.loadAccountType.mockResolvedValue({ accountType: 'COMPANY' });
+      db.billingPrice.findFirst.mockResolvedValue(PRICE);
+      await expect(refusal(subscribe(user, PRICE.id))).resolves.toMatchObject({
+        code: 'ACCOUNT_TYPE_MISMATCH',
+      });
+      expect(provider.createSubscription).not.toHaveBeenCalled();
+    });
+
+    it('offers a negotiated price only to its own account', async () => {
+      await subscribe(user, PRICE.id).catch(() => undefined);
+      expect(db.billingPrice.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            OR: [{ forUserId: null }, { forUserId: user.id }],
+          }),
+        }),
+      );
+    });
+
+    describe('a company plan', () => {
+      beforeEach(() => {
+        mocks.loadAccountType.mockResolvedValue({ accountType: 'COMPANY' });
+        db.billingPrice.findFirst.mockResolvedValue(COMPANY_PRICE);
+      });
+
+      it('needs the number of seats', async () => {
+        await expect(subscribe(user, COMPANY_PRICE.id)).rejects.toBeInstanceOf(
+          BadRequestException,
+        );
+        expect(company.subscribeByInvoice).not.toHaveBeenCalled();
+      });
+
+      it('issues the first invoice and returns its order for Checkout', async () => {
+        company.subscribeByInvoice.mockResolvedValue({
+          subscriptionId: 'subscription-3',
+          invoice: INVOICE,
+        });
+
+        await expect(
+          subscribe(user, COMPANY_PRICE.id, 3),
+        ).resolves.toMatchObject({
+          subscriptionId: 'subscription-3',
+          collection: 'INVOICE',
+          providerSubscriptionId: null,
+          seats: 3,
+          amountMinor: 29_700,
+          invoice: INVOICE,
+        });
+        expect(company.subscribeByInvoice).toHaveBeenCalledWith({
+          userId: user.id,
+          providerCustomerId: 'cust_1',
+          price: COMPANY_PRICE,
+          seats: 3,
+          paymentTermsDays: 0,
+          actorUserId: user.id,
+        });
+        expect(provider.createSubscription).not.toHaveBeenCalled();
+      });
+
+      it('reuses the unpaid first invoice for the same price and seats', async () => {
+        db.subscription.findFirst.mockResolvedValue({
+          id: STORED.id,
+          status: 'CREATED',
+          priceId: COMPANY_PRICE.id,
+          collection: 'INVOICE',
+          seats: 3,
+          providerSubscriptionId: null,
+        });
+        company.firstInvoiceOf.mockResolvedValue(INVOICE);
+
+        await expect(
+          subscribe(user, COMPANY_PRICE.id, 3),
+        ).resolves.toMatchObject({
+          subscriptionId: STORED.id,
+          invoice: INVOICE,
+        });
+        expect(company.subscribeByInvoice).not.toHaveBeenCalled();
+      });
+
+      it('replaces an unpaid checkout for another seat count', async () => {
+        db.subscription.findFirst.mockResolvedValue({
+          id: STORED.id,
+          status: 'CREATED',
+          priceId: COMPANY_PRICE.id,
+          collection: 'INVOICE',
+          seats: 3,
+          providerSubscriptionId: null,
+        });
+        company.subscribeByInvoice.mockResolvedValue({
+          subscriptionId: 'subscription-3',
+          invoice: { ...INVOICE, seats: 5 },
+        });
+
+        await subscribe(user, COMPANY_PRICE.id, 5);
+
+        expect(company.endUnpaidSubscription).toHaveBeenCalledWith(
+          STORED.id,
+          user.id,
+        );
+        expect(company.subscribeByInvoice).toHaveBeenCalledWith(
+          expect.objectContaining({ seats: 5 }),
+        );
+      });
+    });
+  });
+
+  describe('verifyInvoicePayment', () => {
+    const proof = { paymentId: 'pay_1', orderId: 'order_1', signature: 'sig' };
+
+    it('refuses a signature that does not match', async () => {
+      provider.verifyOrderPayment.mockReturnValue(false);
+      await expect(verifyInvoicePayment(user, proof)).rejects.toBeInstanceOf(
+        BadRequestException,
+      );
+      expect(provider.fetchInvoice).not.toHaveBeenCalled();
+    });
+
+    it("refuses another account's order", async () => {
+      provider.verifyOrderPayment.mockReturnValue(true);
+      db.billingInvoice.findFirst.mockResolvedValue(null);
+      await expect(verifyInvoicePayment(user, proof)).rejects.toBeInstanceOf(
+        NotFoundException,
+      );
+      expect(db.billingInvoice.findFirst).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({
+            userId: user.id,
+            providerOrderId: 'order_1',
+          }),
+        }),
+      );
     });
   });
 

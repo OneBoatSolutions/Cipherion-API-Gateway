@@ -115,6 +115,28 @@ describe('Razorpay', () => {
     });
   });
 
+  describe('verifyOrderPayment', () => {
+    const client = new RazorpayClient(config);
+
+    it('checks order_id|payment_id with the key secret', () => {
+      const proof = {
+        paymentId: 'pay_1',
+        orderId: 'order_1',
+        signature: hmac(config.keySecret, 'order_1|pay_1'),
+      };
+      expect(client.verifyOrderPayment(proof)).toBe(true);
+      expect(client.verifyOrderPayment({ ...proof, orderId: 'order_2' })).toBe(
+        false,
+      );
+      expect(
+        client.verifyOrderPayment({
+          ...proof,
+          signature: hmac(config.keySecret, 'pay_1|order_1'),
+        }),
+      ).toBe(false);
+    });
+  });
+
   describe('parseWebhook', () => {
     const client = new RazorpayClient(config);
     const signed = (body: object, eventId = 'evt_1') => {
@@ -200,6 +222,63 @@ describe('Razorpay', () => {
         periodEnd: new Date(1_769_904_000_000),
         invoiceUrl: 'https://rzp.io/i/abc',
         paidAt: new Date(1_767_225_650_000),
+        providerOrderId: null,
+      });
+    });
+
+    it("reads a company invoice's payment and expiry, outside any subscription", () => {
+      const entity = {
+        id: 'inv_2',
+        subscription_id: null,
+        order_id: 'order_2',
+        payment_id: null,
+        status: 'expired',
+        amount: 29_700,
+        amount_paid: 0,
+        currency: 'INR',
+        short_url: 'https://rzp.io/i/def',
+      };
+      const expired = signed({
+        event: 'invoice.expired',
+        created_at: 1_767_225_700,
+        payload: { invoice: { entity } },
+      });
+      expect(client.parseWebhook(expired.raw, expired.headers)).toMatchObject({
+        type: 'invoice.expired',
+        invoice: {
+          providerInvoiceId: 'inv_2',
+          providerSubscriptionId: null,
+          providerOrderId: 'order_2',
+          amountMinor: 29_700n,
+          status: 'expired',
+        },
+      });
+
+      const paid = signed(
+        {
+          event: 'invoice.paid',
+          created_at: 1_767_225_800,
+          payload: {
+            invoice: {
+              entity: {
+                ...entity,
+                status: 'paid',
+                payment_id: 'pay_2',
+                amount_paid: 29_700,
+                paid_at: 1_767_225_790,
+              },
+            },
+          },
+        },
+        'evt_2',
+      );
+      expect(
+        client.parseWebhook(paid.raw, paid.headers)?.invoice,
+      ).toMatchObject({
+        providerSubscriptionId: null,
+        providerPaymentId: 'pay_2',
+        status: 'paid',
+        paidAt: new Date(1_767_225_790_000),
       });
     });
 
@@ -328,6 +407,78 @@ describe('Razorpay', () => {
       expect(JSON.parse(init.body as string)).toEqual({
         cancel_at_cycle_end: 1,
       });
+    });
+
+    it('issues an invoice that Razorpay emails, with its order for Checkout', async () => {
+      fetchMock.mockResolvedValue(
+        json(200, {
+          id: 'inv_3',
+          order_id: 'order_3',
+          status: 'issued',
+          amount: 29_700,
+          amount_paid: 0,
+          currency: 'INR',
+          short_url: 'https://rzp.io/i/ghi',
+        }),
+      );
+
+      await expect(
+        client.createInvoice({
+          providerCustomerId: 'cust_1',
+          line: {
+            name: 'Business seats',
+            description: '1 April to 1 May 2027',
+            unitAmountMinor: 9_900n,
+            quantity: 3,
+          },
+          currency: 'INR',
+          expireBy: new Date('2027-04-04T00:00:00.000Z'),
+          notes: { subscriptionId: 'subscription-1' },
+        }),
+      ).resolves.toMatchObject({
+        providerInvoiceId: 'inv_3',
+        providerOrderId: 'order_3',
+        amountMinor: 29_700n,
+        status: 'issued',
+        invoiceUrl: 'https://rzp.io/i/ghi',
+      });
+      const [url, init] = fetchMock.mock.calls[0] as [string, RequestInit];
+      expect(url).toBe('https://api.razorpay.com/v1/invoices');
+      expect(JSON.parse(init.body as string)).toEqual({
+        type: 'invoice',
+        customer_id: 'cust_1',
+        line_items: [
+          {
+            name: 'Business seats',
+            description: '1 April to 1 May 2027',
+            amount: 9_900,
+            currency: 'INR',
+            quantity: 3,
+          },
+        ],
+        currency: 'INR',
+        expire_by: 1_806_796_800,
+        sms_notify: 0,
+        email_notify: 1,
+        notes: { subscriptionId: 'subscription-1' },
+      });
+    });
+
+    it('fetches and cancels an invoice', async () => {
+      const issued = {
+        id: 'inv_3',
+        status: 'cancelled',
+        amount: 29_700,
+        amount_paid: 0,
+      };
+      fetchMock.mockImplementation(async () => json(200, issued));
+      await client.fetchInvoice('inv_3');
+      await client.cancelInvoice('inv_3');
+      expect(fetchMock.mock.calls.map((call: unknown[]) => call[0])).toEqual([
+        'https://api.razorpay.com/v1/invoices/inv_3',
+        'https://api.razorpay.com/v1/invoices/inv_3/cancel',
+      ]);
+      expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe('POST');
     });
 
     it('creates a monthly plan in paise', async () => {

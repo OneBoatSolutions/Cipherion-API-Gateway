@@ -57,6 +57,7 @@ export type BillingPlanMinAggregateOutputType = {
   maxDevices: number | null
   maxEncryptionsPerMonth: number | null
   maxDecryptionsPerMonth: number | null
+  accountType: $Enums.BillingAccountType | null
   active: boolean | null
   sortOrder: number | null
   createdAt: Date | null
@@ -74,6 +75,7 @@ export type BillingPlanMaxAggregateOutputType = {
   maxDevices: number | null
   maxEncryptionsPerMonth: number | null
   maxDecryptionsPerMonth: number | null
+  accountType: $Enums.BillingAccountType | null
   active: boolean | null
   sortOrder: number | null
   createdAt: Date | null
@@ -91,6 +93,7 @@ export type BillingPlanCountAggregateOutputType = {
   maxDevices: number
   maxEncryptionsPerMonth: number
   maxDecryptionsPerMonth: number
+  accountType: number
   active: number
   sortOrder: number
   createdAt: number
@@ -130,6 +133,7 @@ export type BillingPlanMinAggregateInputType = {
   maxDevices?: true
   maxEncryptionsPerMonth?: true
   maxDecryptionsPerMonth?: true
+  accountType?: true
   active?: true
   sortOrder?: true
   createdAt?: true
@@ -147,6 +151,7 @@ export type BillingPlanMaxAggregateInputType = {
   maxDevices?: true
   maxEncryptionsPerMonth?: true
   maxDecryptionsPerMonth?: true
+  accountType?: true
   active?: true
   sortOrder?: true
   createdAt?: true
@@ -164,6 +169,7 @@ export type BillingPlanCountAggregateInputType = {
   maxDevices?: true
   maxEncryptionsPerMonth?: true
   maxDecryptionsPerMonth?: true
+  accountType?: true
   active?: true
   sortOrder?: true
   createdAt?: true
@@ -268,6 +274,7 @@ export type BillingPlanGroupByOutputType = {
   maxDevices: number | null
   maxEncryptionsPerMonth: number | null
   maxDecryptionsPerMonth: number | null
+  accountType: $Enums.BillingAccountType
   active: boolean
   sortOrder: number
   createdAt: Date
@@ -308,6 +315,7 @@ export type BillingPlanWhereInput = {
   maxDevices?: Prisma.IntNullableFilter<"BillingPlan"> | number | null
   maxEncryptionsPerMonth?: Prisma.IntNullableFilter<"BillingPlan"> | number | null
   maxDecryptionsPerMonth?: Prisma.IntNullableFilter<"BillingPlan"> | number | null
+  accountType?: Prisma.EnumBillingAccountTypeFilter<"BillingPlan"> | $Enums.BillingAccountType
   active?: Prisma.BoolFilter<"BillingPlan"> | boolean
   sortOrder?: Prisma.IntFilter<"BillingPlan"> | number
   createdAt?: Prisma.DateTimeFilter<"BillingPlan"> | Date | string
@@ -326,6 +334,7 @@ export type BillingPlanOrderByWithRelationInput = {
   maxDevices?: Prisma.SortOrderInput | Prisma.SortOrder
   maxEncryptionsPerMonth?: Prisma.SortOrderInput | Prisma.SortOrder
   maxDecryptionsPerMonth?: Prisma.SortOrderInput | Prisma.SortOrder
+  accountType?: Prisma.SortOrder
   active?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -347,6 +356,7 @@ export type BillingPlanWhereUniqueInput = Prisma.AtLeast<{
   maxDevices?: Prisma.IntNullableFilter<"BillingPlan"> | number | null
   maxEncryptionsPerMonth?: Prisma.IntNullableFilter<"BillingPlan"> | number | null
   maxDecryptionsPerMonth?: Prisma.IntNullableFilter<"BillingPlan"> | number | null
+  accountType?: Prisma.EnumBillingAccountTypeFilter<"BillingPlan"> | $Enums.BillingAccountType
   active?: Prisma.BoolFilter<"BillingPlan"> | boolean
   sortOrder?: Prisma.IntFilter<"BillingPlan"> | number
   createdAt?: Prisma.DateTimeFilter<"BillingPlan"> | Date | string
@@ -365,6 +375,7 @@ export type BillingPlanOrderByWithAggregationInput = {
   maxDevices?: Prisma.SortOrderInput | Prisma.SortOrder
   maxEncryptionsPerMonth?: Prisma.SortOrderInput | Prisma.SortOrder
   maxDecryptionsPerMonth?: Prisma.SortOrderInput | Prisma.SortOrder
+  accountType?: Prisma.SortOrder
   active?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -390,6 +401,7 @@ export type BillingPlanScalarWhereWithAggregatesInput = {
   maxDevices?: Prisma.IntNullableWithAggregatesFilter<"BillingPlan"> | number | null
   maxEncryptionsPerMonth?: Prisma.IntNullableWithAggregatesFilter<"BillingPlan"> | number | null
   maxDecryptionsPerMonth?: Prisma.IntNullableWithAggregatesFilter<"BillingPlan"> | number | null
+  accountType?: Prisma.EnumBillingAccountTypeWithAggregatesFilter<"BillingPlan"> | $Enums.BillingAccountType
   active?: Prisma.BoolWithAggregatesFilter<"BillingPlan"> | boolean
   sortOrder?: Prisma.IntWithAggregatesFilter<"BillingPlan"> | number
   createdAt?: Prisma.DateTimeWithAggregatesFilter<"BillingPlan"> | Date | string
@@ -407,6 +419,7 @@ export type BillingPlanCreateInput = {
   maxDevices?: number | null
   maxEncryptionsPerMonth?: number | null
   maxDecryptionsPerMonth?: number | null
+  accountType?: $Enums.BillingAccountType
   active?: boolean
   sortOrder?: number
   createdAt?: Date | string
@@ -425,6 +438,7 @@ export type BillingPlanUncheckedCreateInput = {
   maxDevices?: number | null
   maxEncryptionsPerMonth?: number | null
   maxDecryptionsPerMonth?: number | null
+  accountType?: $Enums.BillingAccountType
   active?: boolean
   sortOrder?: number
   createdAt?: Date | string
@@ -443,6 +457,7 @@ export type BillingPlanUpdateInput = {
   maxDevices?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   maxEncryptionsPerMonth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   maxDecryptionsPerMonth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  accountType?: Prisma.EnumBillingAccountTypeFieldUpdateOperationsInput | $Enums.BillingAccountType
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -461,6 +476,7 @@ export type BillingPlanUncheckedUpdateInput = {
   maxDevices?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   maxEncryptionsPerMonth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   maxDecryptionsPerMonth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  accountType?: Prisma.EnumBillingAccountTypeFieldUpdateOperationsInput | $Enums.BillingAccountType
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -479,6 +495,7 @@ export type BillingPlanCreateManyInput = {
   maxDevices?: number | null
   maxEncryptionsPerMonth?: number | null
   maxDecryptionsPerMonth?: number | null
+  accountType?: $Enums.BillingAccountType
   active?: boolean
   sortOrder?: number
   createdAt?: Date | string
@@ -496,6 +513,7 @@ export type BillingPlanUpdateManyMutationInput = {
   maxDevices?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   maxEncryptionsPerMonth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   maxDecryptionsPerMonth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  accountType?: Prisma.EnumBillingAccountTypeFieldUpdateOperationsInput | $Enums.BillingAccountType
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -513,6 +531,7 @@ export type BillingPlanUncheckedUpdateManyInput = {
   maxDevices?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   maxEncryptionsPerMonth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   maxDecryptionsPerMonth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  accountType?: Prisma.EnumBillingAccountTypeFieldUpdateOperationsInput | $Enums.BillingAccountType
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -530,6 +549,7 @@ export type BillingPlanCountOrderByAggregateInput = {
   maxDevices?: Prisma.SortOrder
   maxEncryptionsPerMonth?: Prisma.SortOrder
   maxDecryptionsPerMonth?: Prisma.SortOrder
+  accountType?: Prisma.SortOrder
   active?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -557,6 +577,7 @@ export type BillingPlanMaxOrderByAggregateInput = {
   maxDevices?: Prisma.SortOrder
   maxEncryptionsPerMonth?: Prisma.SortOrder
   maxDecryptionsPerMonth?: Prisma.SortOrder
+  accountType?: Prisma.SortOrder
   active?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -574,6 +595,7 @@ export type BillingPlanMinOrderByAggregateInput = {
   maxDevices?: Prisma.SortOrder
   maxEncryptionsPerMonth?: Prisma.SortOrder
   maxDecryptionsPerMonth?: Prisma.SortOrder
+  accountType?: Prisma.SortOrder
   active?: Prisma.SortOrder
   sortOrder?: Prisma.SortOrder
   createdAt?: Prisma.SortOrder
@@ -593,6 +615,10 @@ export type BillingPlanSumOrderByAggregateInput = {
 export type BillingPlanScalarRelationFilter = {
   is?: Prisma.BillingPlanWhereInput
   isNot?: Prisma.BillingPlanWhereInput
+}
+
+export type EnumBillingAccountTypeFieldUpdateOperationsInput = {
+  set?: $Enums.BillingAccountType
 }
 
 export type BoolFieldUpdateOperationsInput = {
@@ -624,6 +650,7 @@ export type BillingPlanCreateWithoutPricesInput = {
   maxDevices?: number | null
   maxEncryptionsPerMonth?: number | null
   maxDecryptionsPerMonth?: number | null
+  accountType?: $Enums.BillingAccountType
   active?: boolean
   sortOrder?: number
   createdAt?: Date | string
@@ -641,6 +668,7 @@ export type BillingPlanUncheckedCreateWithoutPricesInput = {
   maxDevices?: number | null
   maxEncryptionsPerMonth?: number | null
   maxDecryptionsPerMonth?: number | null
+  accountType?: $Enums.BillingAccountType
   active?: boolean
   sortOrder?: number
   createdAt?: Date | string
@@ -674,6 +702,7 @@ export type BillingPlanUpdateWithoutPricesInput = {
   maxDevices?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   maxEncryptionsPerMonth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   maxDecryptionsPerMonth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  accountType?: Prisma.EnumBillingAccountTypeFieldUpdateOperationsInput | $Enums.BillingAccountType
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -691,6 +720,7 @@ export type BillingPlanUncheckedUpdateWithoutPricesInput = {
   maxDevices?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   maxEncryptionsPerMonth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
   maxDecryptionsPerMonth?: Prisma.NullableIntFieldUpdateOperationsInput | number | null
+  accountType?: Prisma.EnumBillingAccountTypeFieldUpdateOperationsInput | $Enums.BillingAccountType
   active?: Prisma.BoolFieldUpdateOperationsInput | boolean
   sortOrder?: Prisma.IntFieldUpdateOperationsInput | number
   createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
@@ -739,6 +769,7 @@ export type BillingPlanSelect<ExtArgs extends runtime.Types.Extensions.InternalA
   maxDevices?: boolean
   maxEncryptionsPerMonth?: boolean
   maxDecryptionsPerMonth?: boolean
+  accountType?: boolean
   active?: boolean
   sortOrder?: boolean
   createdAt?: boolean
@@ -758,6 +789,7 @@ export type BillingPlanSelectCreateManyAndReturn<ExtArgs extends runtime.Types.E
   maxDevices?: boolean
   maxEncryptionsPerMonth?: boolean
   maxDecryptionsPerMonth?: boolean
+  accountType?: boolean
   active?: boolean
   sortOrder?: boolean
   createdAt?: boolean
@@ -775,6 +807,7 @@ export type BillingPlanSelectUpdateManyAndReturn<ExtArgs extends runtime.Types.E
   maxDevices?: boolean
   maxEncryptionsPerMonth?: boolean
   maxDecryptionsPerMonth?: boolean
+  accountType?: boolean
   active?: boolean
   sortOrder?: boolean
   createdAt?: boolean
@@ -792,13 +825,14 @@ export type BillingPlanSelectScalar = {
   maxDevices?: boolean
   maxEncryptionsPerMonth?: boolean
   maxDecryptionsPerMonth?: boolean
+  accountType?: boolean
   active?: boolean
   sortOrder?: boolean
   createdAt?: boolean
   updatedAt?: boolean
 }
 
-export type BillingPlanOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "name" | "description" | "maxProjects" | "maxGroupsPerProject" | "maxPeoplePerGroup" | "maxDevices" | "maxEncryptionsPerMonth" | "maxDecryptionsPerMonth" | "active" | "sortOrder" | "createdAt" | "updatedAt", ExtArgs["result"]["billingPlan"]>
+export type BillingPlanOmit<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetOmit<"id" | "code" | "name" | "description" | "maxProjects" | "maxGroupsPerProject" | "maxPeoplePerGroup" | "maxDevices" | "maxEncryptionsPerMonth" | "maxDecryptionsPerMonth" | "accountType" | "active" | "sortOrder" | "createdAt" | "updatedAt", ExtArgs["result"]["billingPlan"]>
 export type BillingPlanInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
   prices?: boolean | Prisma.BillingPlan$pricesArgs<ExtArgs>
   _count?: boolean | Prisma.BillingPlanCountOutputTypeDefaultArgs<ExtArgs>
@@ -822,6 +856,7 @@ export type $BillingPlanPayload<ExtArgs extends runtime.Types.Extensions.Interna
     maxDevices: number | null
     maxEncryptionsPerMonth: number | null
     maxDecryptionsPerMonth: number | null
+    accountType: $Enums.BillingAccountType
     active: boolean
     sortOrder: number
     createdAt: Date
@@ -1260,6 +1295,7 @@ export interface BillingPlanFieldRefs {
   readonly maxDevices: Prisma.FieldRef<"BillingPlan", 'Int'>
   readonly maxEncryptionsPerMonth: Prisma.FieldRef<"BillingPlan", 'Int'>
   readonly maxDecryptionsPerMonth: Prisma.FieldRef<"BillingPlan", 'Int'>
+  readonly accountType: Prisma.FieldRef<"BillingPlan", 'BillingAccountType'>
   readonly active: Prisma.FieldRef<"BillingPlan", 'Boolean'>
   readonly sortOrder: Prisma.FieldRef<"BillingPlan", 'Int'>
   readonly createdAt: Prisma.FieldRef<"BillingPlan", 'DateTime'>

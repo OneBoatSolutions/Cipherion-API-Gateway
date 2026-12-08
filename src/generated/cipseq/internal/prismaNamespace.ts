@@ -425,6 +425,7 @@ export const ModelName = {
   BillingCustomer: 'BillingCustomer',
   Subscription: 'Subscription',
   BillingInvoice: 'BillingInvoice',
+  SeatChange: 'SeatChange',
   PaymentEvent: 'PaymentEvent'
 } as const
 
@@ -441,7 +442,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "project" | "projectKeys" | "projectKeyVersion" | "group" | "groupKeys" | "groupKeyVersion" | "groupMember" | "groupInvitation" | "device" | "deviceCertificate" | "deviceCertificateAttempt" | "deviceCertificateNotice" | "groupDevice" | "deviceEnvelope" | "envelopeJob" | "auditEvent" | "envelopeDelivery" | "accessRefusal" | "accessRefusalNotice" | "deviceFormerGroup" | "masterMetricsSnapshot" | "adminApiKey" | "apiRequestStat" | "billingPlan" | "billingPrice" | "billingCustomer" | "subscription" | "billingInvoice" | "paymentEvent"
+    modelProps: "project" | "projectKeys" | "projectKeyVersion" | "group" | "groupKeys" | "groupKeyVersion" | "groupMember" | "groupInvitation" | "device" | "deviceCertificate" | "deviceCertificateAttempt" | "deviceCertificateNotice" | "groupDevice" | "deviceEnvelope" | "envelopeJob" | "auditEvent" | "envelopeDelivery" | "accessRefusal" | "accessRefusalNotice" | "deviceFormerGroup" | "masterMetricsSnapshot" | "adminApiKey" | "apiRequestStat" | "billingPlan" | "billingPrice" | "billingCustomer" | "subscription" | "billingInvoice" | "seatChange" | "paymentEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -2517,6 +2518,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    SeatChange: {
+      payload: Prisma.$SeatChangePayload<ExtArgs>
+      fields: Prisma.SeatChangeFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.SeatChangeFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatChangePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.SeatChangeFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatChangePayload>
+        }
+        findFirst: {
+          args: Prisma.SeatChangeFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatChangePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.SeatChangeFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatChangePayload>
+        }
+        findMany: {
+          args: Prisma.SeatChangeFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatChangePayload>[]
+        }
+        create: {
+          args: Prisma.SeatChangeCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatChangePayload>
+        }
+        createMany: {
+          args: Prisma.SeatChangeCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.SeatChangeCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatChangePayload>[]
+        }
+        delete: {
+          args: Prisma.SeatChangeDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatChangePayload>
+        }
+        update: {
+          args: Prisma.SeatChangeUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatChangePayload>
+        }
+        deleteMany: {
+          args: Prisma.SeatChangeDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.SeatChangeUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.SeatChangeUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatChangePayload>[]
+        }
+        upsert: {
+          args: Prisma.SeatChangeUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$SeatChangePayload>
+        }
+        aggregate: {
+          args: Prisma.SeatChangeAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateSeatChange>
+        }
+        groupBy: {
+          args: Prisma.SeatChangeGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SeatChangeGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.SeatChangeCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.SeatChangeCountAggregateOutputType> | number
+        }
+      }
+    }
     PaymentEvent: {
       payload: Prisma.$PaymentEventPayload<ExtArgs>
       fields: Prisma.PaymentEventFieldRefs
@@ -2974,6 +3049,7 @@ export const BillingPlanScalarFieldEnum = {
   maxDevices: 'maxDevices',
   maxEncryptionsPerMonth: 'maxEncryptionsPerMonth',
   maxDecryptionsPerMonth: 'maxDecryptionsPerMonth',
+  accountType: 'accountType',
   active: 'active',
   sortOrder: 'sortOrder',
   createdAt: 'createdAt',
@@ -2990,7 +3066,9 @@ export const BillingPriceScalarFieldEnum = {
   currency: 'currency',
   amountMinor: 'amountMinor',
   provider: 'provider',
+  collection: 'collection',
   providerPlanId: 'providerPlanId',
+  forUserId: 'forUserId',
   active: 'active',
   createdAt: 'createdAt'
 } as const
@@ -3016,8 +3094,12 @@ export const SubscriptionScalarFieldEnum = {
   userId: 'userId',
   priceId: 'priceId',
   provider: 'provider',
+  collection: 'collection',
   providerSubscriptionId: 'providerSubscriptionId',
   status: 'status',
+  seats: 'seats',
+  nextSeats: 'nextSeats',
+  paymentTermsDays: 'paymentTermsDays',
   currentPeriodStart: 'currentPeriodStart',
   currentPeriodEnd: 'currentPeriodEnd',
   cancelAtPeriodEnd: 'cancelAtPeriodEnd',
@@ -3035,20 +3117,39 @@ export const BillingInvoiceScalarFieldEnum = {
   id: 'id',
   subscriptionId: 'subscriptionId',
   userId: 'userId',
+  kind: 'kind',
   providerInvoiceId: 'providerInvoiceId',
+  providerOrderId: 'providerOrderId',
   providerPaymentId: 'providerPaymentId',
   amountMinor: 'amountMinor',
   taxMinor: 'taxMinor',
   currency: 'currency',
   status: 'status',
+  seats: 'seats',
   periodStart: 'periodStart',
   periodEnd: 'periodEnd',
+  dueAt: 'dueAt',
+  remindedAt: 'remindedAt',
   invoiceUrl: 'invoiceUrl',
   paidAt: 'paidAt',
   createdAt: 'createdAt'
 } as const
 
 export type BillingInvoiceScalarFieldEnum = (typeof BillingInvoiceScalarFieldEnum)[keyof typeof BillingInvoiceScalarFieldEnum]
+
+
+export const SeatChangeScalarFieldEnum = {
+  id: 'id',
+  subscriptionId: 'subscriptionId',
+  fromSeats: 'fromSeats',
+  toSeats: 'toSeats',
+  effective: 'effective',
+  invoiceId: 'invoiceId',
+  requestedByUserId: 'requestedByUserId',
+  createdAt: 'createdAt'
+} as const
+
+export type SeatChangeScalarFieldEnum = (typeof SeatChangeScalarFieldEnum)[keyof typeof SeatChangeScalarFieldEnum]
 
 
 export const PaymentEventScalarFieldEnum = {
@@ -3397,6 +3498,20 @@ export type ListEnumRequestListenerFieldRefInput<$PrismaModel> = FieldRefInputTy
 
 
 /**
+ * Reference to a field of type 'BillingAccountType'
+ */
+export type EnumBillingAccountTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BillingAccountType'>
+    
+
+
+/**
+ * Reference to a field of type 'BillingAccountType[]'
+ */
+export type ListEnumBillingAccountTypeFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BillingAccountType[]'>
+    
+
+
+/**
  * Reference to a field of type 'Boolean'
  */
 export type BooleanFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'Boolean'>
@@ -3432,6 +3547,20 @@ export type ListEnumBillingProviderFieldRefInput<$PrismaModel> = FieldRefInputTy
 
 
 /**
+ * Reference to a field of type 'BillingCollection'
+ */
+export type EnumBillingCollectionFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BillingCollection'>
+    
+
+
+/**
+ * Reference to a field of type 'BillingCollection[]'
+ */
+export type ListEnumBillingCollectionFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BillingCollection[]'>
+    
+
+
+/**
  * Reference to a field of type 'SubscriptionStatus'
  */
 export type EnumSubscriptionStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'SubscriptionStatus'>
@@ -3442,6 +3571,34 @@ export type EnumSubscriptionStatusFieldRefInput<$PrismaModel> = FieldRefInputTyp
  * Reference to a field of type 'SubscriptionStatus[]'
  */
 export type ListEnumSubscriptionStatusFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'SubscriptionStatus[]'>
+    
+
+
+/**
+ * Reference to a field of type 'BillingInvoiceKind'
+ */
+export type EnumBillingInvoiceKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BillingInvoiceKind'>
+    
+
+
+/**
+ * Reference to a field of type 'BillingInvoiceKind[]'
+ */
+export type ListEnumBillingInvoiceKindFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'BillingInvoiceKind[]'>
+    
+
+
+/**
+ * Reference to a field of type 'SeatChangeEffect'
+ */
+export type EnumSeatChangeEffectFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'SeatChangeEffect'>
+    
+
+
+/**
+ * Reference to a field of type 'SeatChangeEffect[]'
+ */
+export type ListEnumSeatChangeEffectFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'SeatChangeEffect[]'>
     
 
 
@@ -3637,6 +3794,7 @@ export type GlobalOmitConfig = {
   billingCustomer?: Prisma.BillingCustomerOmit
   subscription?: Prisma.SubscriptionOmit
   billingInvoice?: Prisma.BillingInvoiceOmit
+  seatChange?: Prisma.SeatChangeOmit
   paymentEvent?: Prisma.PaymentEventOmit
 }
 

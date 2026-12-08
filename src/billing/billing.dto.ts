@@ -1,6 +1,7 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
   IsBoolean,
+  IsEmail,
   IsEnum,
   IsIn,
   IsInt,
@@ -16,10 +17,18 @@ import {
 } from 'class-validator';
 import { CurrentPlanResponse } from '../cipseq/plan-limits.dto.js';
 import {
+  BillingAccountType,
+  BillingCollection,
+  BillingInvoiceKind,
   BillingPeriod,
   BillingProvider,
   SubscriptionStatus,
 } from '../generated/cipseq/enums.js';
+
+// Seats on a company plan.
+export const SEATS_MAX = 100_000;
+// Days a company has to pay an invoice with payment terms.
+export const PAYMENT_TERMS_MAX = 365;
 
 // GST state codes (place of supply). 25 was merged into 26 and 28 retired.
 export const GST_STATE_CODES = [
@@ -172,6 +181,15 @@ export class CreatePlanDto {
   @Min(0)
   @Max(1000)
   sortOrder?: number;
+
+  @ApiPropertyOptional({
+    enum: BillingAccountType,
+    description:
+      'Who the tier is for. Default `INDIVIDUAL`: one seat, paid by autopay. `COMPANY`: priced per seat and paid by an invoice each period, because Razorpay can\'t change the seats of a subscription. Never changed afterwards',
+  })
+  @IsOptional()
+  @IsEnum(BillingAccountType)
+  accountType?: BillingAccountType;
 }
 
 export class UpdatePlanDto {
@@ -239,6 +257,15 @@ export class CreatePriceDto {
   @Min(PRICE_MIN_MINOR)
   @Max(PRICE_MAX_MINOR)
   amountMinor!: number;
+
+  @ApiPropertyOptional({
+    format: 'email',
+    description:
+      'A negotiated price for one company: offered only to that account and never listed. Company tiers only. Use it with `POST /admin/billing/company-subscriptions`',
+  })
+  @IsOptional()
+  @IsEmail()
+  forEmail?: string;
 }
 
 export class PlanParams {
@@ -283,6 +310,52 @@ export class SubscribeDto {
   })
   @IsUUID()
   priceId!: string;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    maximum: SEATS_MAX,
+    description:
+      'Company plans only, and required there: seats to pay for, at least the people already in your projects\' groups. Ignored for an individual plan',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(SEATS_MAX)
+  seats?: number;
+}
+
+export class ChangeSeatsDto {
+  @ApiProperty({
+    type: 'integer',
+    minimum: 1,
+    maximum: SEATS_MAX,
+    description:
+      'The new number of seats. More: an invoice for the rest of the period, and the seats are added once it\'s paid. Fewer (at least the seats in use): from the next period. The current number: cancels a lower count chosen for the next period',
+  })
+  @IsInt()
+  @Min(1)
+  @Max(SEATS_MAX)
+  seats!: number;
+}
+
+// The three values Razorpay Checkout's handler receives after paying an
+// invoice's order, passed on unchanged.
+export class VerifyInvoicePaymentDto {
+  @ApiProperty({ example: 'pay_29QQoUBi66xm2f' })
+  @IsString()
+  @Matches(/^pay_[A-Za-z0-9]{1,40}$/)
+  razorpay_payment_id!: string;
+
+  @ApiProperty({ example: 'order_00000000000001' })
+  @IsString()
+  @Matches(/^order_[A-Za-z0-9]{1,40}$/)
+  razorpay_order_id!: string;
+
+  @ApiProperty({ description: 'Hex HMAC-SHA256, 64 characters' })
+  @IsString()
+  @Matches(/^[a-f0-9]{64}$/)
+  razorpay_signature!: string;
 }
 
 // The three values Razorpay Checkout's handler receives, passed on unchanged.
@@ -347,10 +420,17 @@ export class PriceResponse {
 
   @ApiProperty({
     type: 'integer',
-    description: 'In paise, GST included',
+    description: 'In paise, GST included. Per seat on a company plan',
     example: 99900,
   })
   amountMinor!: number;
+
+  @ApiProperty({
+    enum: BillingCollection,
+    description:
+      '`AUTOPAY`: charged automatically each period. `INVOICE`: an invoice each period (company plans)',
+  })
+  collection!: BillingCollection;
 }
 
 export class PublicPlanResponse {
@@ -366,6 +446,13 @@ export class PublicPlanResponse {
   @ApiProperty({ type: String, nullable: true })
   description!: string | null;
 
+  @ApiProperty({
+    enum: BillingAccountType,
+    description:
+      'Which accounts can subscribe. `COMPANY` plans are priced per seat',
+  })
+  accountType!: BillingAccountType;
+
   @ApiProperty({ type: PlanLimitValuesResponse })
   limits!: PlanLimitValuesResponse;
 
@@ -379,8 +466,20 @@ export class AdminPriceResponse extends PriceResponse {
   })
   active!: boolean;
 
-  @ApiProperty({ example: 'plan_00000000000001' })
-  providerPlanId!: string;
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    example: 'plan_00000000000001',
+    description: "Razorpay's plan, for `AUTOPAY` prices only",
+  })
+  providerPlanId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'A negotiated price: the only account it is offered to',
+  })
+  forUserId!: string | null;
 
   @ApiProperty()
   createdAt!: Date;
@@ -398,6 +497,9 @@ export class AdminPlanResponse {
 
   @ApiProperty({ type: String, nullable: true })
   description!: string | null;
+
+  @ApiProperty({ enum: BillingAccountType })
+  accountType!: BillingAccountType;
 
   @ApiProperty({ type: PlanLimitValuesResponse })
   limits!: PlanLimitValuesResponse;
@@ -451,11 +553,37 @@ export class SubscriptionResponse {
   @ApiProperty({ enum: BillingPeriod })
   period!: BillingPeriod;
 
-  @ApiProperty({ type: 'integer', description: 'In paise, GST included' })
+  @ApiProperty({
+    type: 'integer',
+    description: 'In paise, GST included. Per seat on a company plan',
+  })
   amountMinor!: number;
 
   @ApiProperty({ example: 'INR' })
   currency!: string;
+
+  @ApiProperty({ enum: BillingCollection })
+  collection!: BillingCollection;
+
+  @ApiProperty({
+    type: 'integer',
+    description: 'Seats paid for (1 on an individual plan)',
+  })
+  seats!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description: 'A lower count chosen for the next period',
+  })
+  nextSeats!: number | null;
+
+  @ApiProperty({
+    type: 'integer',
+    description:
+      'Days to pay an invoice after it is issued; 0: paid in advance. Set by Cipherion for negotiated contracts',
+  })
+  paymentTermsDays!: number;
 
   @ApiProperty({ type: Date, nullable: true })
   currentPeriodStart!: Date | null;
@@ -478,12 +606,39 @@ export class SubscriptionResponse {
   createdAt!: Date;
 }
 
+export class SeatUsageResponse {
+  @ApiProperty({ type: 'integer', description: 'Seats paid for' })
+  max!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    description:
+      "People holding a seat: you, every member of your projects' live groups, and open invitations",
+  })
+  used!: number;
+}
+
 export class BillingSummaryResponse {
   @ApiProperty({
     description:
       "False when payments aren't configured on this gateway: hide the subscribe buttons",
   })
   available!: boolean;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      "Razorpay Checkout option `key`, to pay an unpaid invoice from the list (`order_id: providerOrderId`). Null when payments aren't configured",
+  })
+  keyId!: string | null;
+
+  @ApiProperty({
+    type: SeatUsageResponse,
+    nullable: true,
+    description: 'On a company plan; null otherwise',
+  })
+  seats!: SeatUsageResponse | null;
 
   @ApiProperty({ type: CurrentPlanResponse })
   plan!: CurrentPlanResponse;
@@ -501,6 +656,83 @@ export class BillingSummaryResponse {
     description: 'Null until `PUT /dashboard/billing/details`',
   })
   details!: BillingDetailsResponse | null;
+}
+
+export class InvoiceResponse {
+  @ApiProperty({ format: 'uuid' })
+  id!: string;
+
+  @ApiProperty({ format: 'uuid' })
+  subscriptionId!: string;
+
+  @ApiProperty({
+    enum: BillingInvoiceKind,
+    description:
+      "`SUBSCRIPTION_CHARGE`: an autopay charge. `PERIOD`: a company plan's period. `SEATS`: seats added during a period",
+  })
+  kind!: BillingInvoiceKind;
+
+  @ApiProperty({
+    type: 'integer',
+    description: 'In paise: paid, or due while `issued`',
+  })
+  amountMinor!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description: 'GST in it, in paise',
+  })
+  taxMinor!: number | null;
+
+  @ApiProperty({ example: 'INR' })
+  currency!: string;
+
+  @ApiProperty({
+    example: 'paid',
+    description:
+      '`paid`; for a company plan also `issued` (to pay), `expired` or `cancelled`',
+  })
+  status!: string;
+
+  @ApiProperty({
+    type: 'integer',
+    nullable: true,
+    description:
+      '`PERIOD`: the seats it pays for. `SEATS`: the seat count once paid',
+  })
+  seats!: number | null;
+
+  @ApiProperty({ type: Date, nullable: true })
+  periodStart!: Date | null;
+
+  @ApiProperty({ type: Date, nullable: true })
+  periodEnd!: Date | null;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'An issued invoice: pay by then',
+  })
+  dueAt!: Date | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description:
+      'Razorpay Checkout option `order_id`, to pay an `issued` invoice in the page',
+  })
+  providerOrderId!: string | null;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: "Razorpay's hosted invoice, to view or download",
+  })
+  invoiceUrl!: string | null;
+
+  @ApiProperty({ type: Date, nullable: true })
+  paidAt!: Date | null;
 }
 
 export class CheckoutPrefillResponse {
@@ -525,10 +757,19 @@ export class CheckoutResponse {
   provider!: BillingProvider;
 
   @ApiProperty({
-    description: 'Razorpay Checkout option `subscription_id`',
+    enum: BillingCollection,
+    description:
+      '`AUTOPAY`: open Checkout with `subscription_id`. `INVOICE`: open it with `order_id: invoice.providerOrderId`',
+  })
+  collection!: BillingCollection;
+
+  @ApiProperty({
+    type: String,
+    nullable: true,
+    description: 'Razorpay Checkout option `subscription_id`, for `AUTOPAY`',
     example: 'sub_00000000000001',
   })
-  providerSubscriptionId!: string;
+  providerSubscriptionId!: string | null;
 
   @ApiProperty({
     description: 'Razorpay Checkout option `key`: the public key id',
@@ -542,11 +783,25 @@ export class CheckoutResponse {
   @ApiProperty({ enum: BillingPeriod })
   period!: BillingPeriod;
 
-  @ApiProperty({ type: 'integer', description: 'In paise, GST included' })
+  @ApiProperty({ type: 'integer', description: 'Seats paid for' })
+  seats!: number;
+
+  @ApiProperty({
+    type: 'integer',
+    description: 'To pay now, in paise, GST included',
+  })
   amountMinor!: number;
 
   @ApiProperty({ example: 'INR' })
   currency!: string;
+
+  @ApiProperty({
+    type: InvoiceResponse,
+    nullable: true,
+    description:
+      'For `INVOICE`: the first invoice. Its `invoiceUrl` also pays it, and Razorpay emails it',
+  })
+  invoice!: InvoiceResponse | null;
 
   @ApiProperty({
     type: CheckoutPrefillResponse,
@@ -556,42 +811,136 @@ export class CheckoutResponse {
   prefill!: CheckoutPrefillResponse;
 }
 
-export class InvoiceResponse {
+
+export class SeatChangeResponse {
+  @ApiProperty({ type: BillingSummaryResponse })
+  billing!: BillingSummaryResponse;
+
+  @ApiProperty({
+    type: InvoiceResponse,
+    nullable: true,
+    description:
+      'When seats were added: the invoice to pay, in Checkout with `order_id: providerOrderId`. Null for fewer seats',
+  })
+  invoice!: InvoiceResponse | null;
+}
+
+export class CreateCompanySubscriptionDto {
+  @ApiProperty({
+    format: 'email',
+    description:
+      'The company account. It must have the `COMPANY` account type, a phone number and billing details',
+  })
+  @IsEmail()
+  email!: string;
+
+  @ApiProperty({
+    format: 'uuid',
+    description: "A company tier's price, or a negotiated one for this account",
+  })
+  @IsUUID()
+  priceId!: string;
+
+  @ApiProperty({ type: 'integer', minimum: 1, maximum: SEATS_MAX })
+  @IsInt()
+  @Min(1)
+  @Max(SEATS_MAX)
+  seats!: number;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 0,
+    maximum: PAYMENT_TERMS_MAX,
+    description:
+      '0 (default): paid in advance, and the plan starts when the first invoice is paid. N: the plan starts now, and every invoice is due N days after it is issued',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(PAYMENT_TERMS_MAX)
+  paymentTermsDays?: number;
+}
+
+export class UpdateCompanySubscriptionDto {
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 1,
+    maximum: SEATS_MAX,
+    description: 'Same rules as `POST /dashboard/billing/seats`',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(1)
+  @Max(SEATS_MAX)
+  seats?: number;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    minimum: 0,
+    maximum: PAYMENT_TERMS_MAX,
+    description: 'Applies to invoices issued from now on',
+  })
+  @IsOptional()
+  @IsInt()
+  @Min(0)
+  @Max(PAYMENT_TERMS_MAX)
+  paymentTermsDays?: number;
+}
+
+export class CompanySubscriptionParams {
+  @IsUUID()
+  subscriptionId!: string;
+}
+
+export class CompanySubscriptionResponse {
   @ApiProperty({ format: 'uuid' })
   id!: string;
 
-  @ApiProperty({ format: 'uuid' })
-  subscriptionId!: string;
+  @ApiProperty()
+  userId!: string;
 
-  @ApiProperty({ type: 'integer', description: 'Paid, in paise' })
-  amountMinor!: number;
+  @ApiProperty({ type: String, nullable: true })
+  email!: string | null;
 
-  @ApiProperty({
-    type: 'integer',
-    nullable: true,
-    description: 'GST in it, in paise',
-  })
-  taxMinor!: number | null;
+  @ApiProperty({ type: String, nullable: true })
+  companyName!: string | null;
+
+  @ApiProperty({ enum: SubscriptionStatus })
+  status!: SubscriptionStatus;
+
+  @ApiProperty({ example: 'business' })
+  planCode!: string;
+
+  @ApiProperty({ enum: BillingPeriod })
+  period!: BillingPeriod;
+
+  @ApiProperty({ type: 'integer', description: 'Per seat, in paise' })
+  pricePerSeatMinor!: number;
 
   @ApiProperty({ example: 'INR' })
   currency!: string;
 
-  @ApiProperty({ example: 'paid' })
-  status!: string;
+  @ApiProperty({ type: 'integer' })
+  seats!: number;
+
+  @ApiProperty({ type: 'integer', nullable: true })
+  nextSeats!: number | null;
+
+  @ApiProperty({ type: 'integer' })
+  seatsUsed!: number;
+
+  @ApiProperty({ type: 'integer' })
+  paymentTermsDays!: number;
 
   @ApiProperty({ type: Date, nullable: true })
-  periodStart!: Date | null;
+  currentPeriodStart!: Date | null;
 
   @ApiProperty({ type: Date, nullable: true })
-  periodEnd!: Date | null;
+  currentPeriodEnd!: Date | null;
 
-  @ApiProperty({
-    type: String,
-    nullable: true,
-    description: "Razorpay's hosted invoice, to view or download",
-  })
-  invoiceUrl!: string | null;
+  @ApiProperty()
+  cancelAtPeriodEnd!: boolean;
 
-  @ApiProperty({ type: Date, nullable: true })
-  paidAt!: Date | null;
+  @ApiProperty({ type: [InvoiceResponse], description: 'Issued, not paid' })
+  unpaidInvoices!: InvoiceResponse[];
 }

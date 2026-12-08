@@ -9,10 +9,13 @@ const ROW = {
   status: 'ACTIVE',
   currentPeriodEnd: PERIOD_END,
   cancelAtPeriodEnd: false,
+  collection: 'AUTOPAY',
+  seats: 1,
   price: {
     plan: {
       code: 'pro',
       name: 'Pro',
+      accountType: 'INDIVIDUAL',
       maxProjects: 10,
       maxGroupsPerProject: 20,
       maxPeoplePerGroup: 50,
@@ -45,6 +48,21 @@ describe('paidPlanFor', () => {
       status: 'ACTIVE',
       currentPeriodEnd: PERIOD_END,
       cancelAtPeriodEnd: false,
+      collection: 'AUTOPAY',
+      seats: null,
+    });
+  });
+
+  it("gives a company tier's paid seats", async () => {
+    db.subscription.findFirst.mockResolvedValue({
+      ...ROW,
+      collection: 'INVOICE',
+      seats: 40,
+      price: { plan: { ...ROW.price.plan, accountType: 'COMPANY' } },
+    });
+    await expect(paidPlanFor('user-1', now)).resolves.toMatchObject({
+      collection: 'INVOICE',
+      seats: 40,
     });
   });
 

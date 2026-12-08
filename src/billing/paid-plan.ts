@@ -1,5 +1,8 @@
 import type { PlanLimit } from '../cipseq/plan-limits.js';
-import type { SubscriptionStatus } from '../generated/cipseq/enums.js';
+import type {
+  BillingCollection,
+  SubscriptionStatus,
+} from '../generated/cipseq/enums.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 
 // Which paid tier, if any, sets a user's limits. Read on every limit check, so
@@ -22,6 +25,10 @@ export interface PaidPlan {
   status: SubscriptionStatus;
   currentPeriodEnd: Date | null;
   cancelAtPeriodEnd: boolean;
+  collection: BillingCollection;
+  // A company tier's paid seats (src/billing/seats.ts); null for an
+  // individual tier, which has no seat limit.
+  seats: number | null;
 }
 
 export const PLAN_LIMIT_FIELDS = {
@@ -94,9 +101,18 @@ export async function paidPlanFor(
       status: true,
       currentPeriodEnd: true,
       cancelAtPeriodEnd: true,
+      collection: true,
+      seats: true,
       price: {
         select: {
-          plan: { select: { code: true, name: true, ...PLAN_LIMIT_FIELDS } },
+          plan: {
+            select: {
+              code: true,
+              name: true,
+              accountType: true,
+              ...PLAN_LIMIT_FIELDS,
+            },
+          },
         },
       },
     },
@@ -109,6 +125,8 @@ export async function paidPlanFor(
         status: row.status,
         currentPeriodEnd: row.currentPeriodEnd,
         cancelAtPeriodEnd: row.cancelAtPeriodEnd,
+        collection: row.collection,
+        seats: row.price.plan.accountType === 'COMPANY' ? row.seats : null,
       }
     : null;
   if (cache.size >= CACHE_MAX) {

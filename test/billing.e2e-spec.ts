@@ -223,7 +223,9 @@ describe('Billing (e2e)', () => {
     await cipseqPrisma.paymentEvent.deleteMany({
       where: {
         subscriptionId: {
-          in: subscriptionRows.map((row) => row.providerSubscriptionId),
+          in: subscriptionRows.flatMap((row) =>
+            row.providerSubscriptionId ? [row.providerSubscriptionId] : [],
+          ),
         },
       },
     });
