@@ -343,6 +343,53 @@ export function masterAccountEmail(
   });
 }
 
+export interface DebugModeDetails {
+  action: 'enabled' | 'disabled';
+  // When it turns itself off; only for enabled.
+  until: Date | null;
+  actorName: string;
+  actorEmail: string | null;
+  // Set when it was changed with an admin API key.
+  keyName: string | null;
+  at: Date;
+}
+
+// To every master account, each time debug mode is turned on or off. Names are
+// escaped in layout().
+export function debugModeEmail(
+  user: Recipient,
+  details: DebugModeDetails,
+): Email {
+  const who = details.actorEmail
+    ? `${details.actorName} (${details.actorEmail})`
+    : details.actorName;
+  const how = details.keyName
+    ? ` with the admin API key "${details.keyName}"`
+    : '';
+  const when = details.at.toUTCString();
+  if (details.action === 'enabled') {
+    return build(user, {
+      subject: 'Cipherion debug mode was turned on',
+      preview: 'Every request is printed on the gateway terminal.',
+      heading: 'Debug mode was turned on',
+      paragraphs: [
+        `${who} turned debug mode on${how} on ${when}. It turns itself off on ${details.until!.toUTCString()}.`,
+        'Until then, every request is printed on the gateway terminal: its method, path, status, time and the id of the user, device or admin key. Never a body, a header, a token or an email.',
+      ],
+      notes: [
+        "If you don't know about this, turn it off in the admin dashboard.",
+      ],
+    });
+  }
+  return build(user, {
+    subject: 'Cipherion debug mode was turned off',
+    preview: 'Requests are no longer printed.',
+    heading: 'Debug mode was turned off',
+    paragraphs: [`${who} turned debug mode off${how} on ${when}.`],
+    notes: ["If you didn't expect this, check with the other master accounts."],
+  });
+}
+
 export interface TermsPublishedDetails {
   version: string;
   contentSha256: string;

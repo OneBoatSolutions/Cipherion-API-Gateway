@@ -12,6 +12,7 @@ import { startConnectionEvents } from './lib/connection-events.js';
 import { mailer } from './lib/mailer.js';
 import { scheduleInvoiceRenewals } from './billing/company-billing.js';
 import { ensureFreePlan } from './billing/paid-plan.js';
+import { startDebugMode } from './master/debug-mode.js';
 import { startMasterAccounts } from './master/master-accounts.js';
 import { scheduleReconciliation } from './billing/reconcile.js';
 import { scheduleMasterMetricsRefresh } from './master/master-metrics-snapshot.js';
@@ -28,6 +29,8 @@ async function bootstrap() {
   // that both are managed from the admin dashboard.
   await startMasterAccounts();
   await ensureFreePlan();
+  // Off until a master account turns it on; never stops the gateway.
+  await startDebugMode();
 
   // Created first, because AppModule is what validates the environment.
   const app = await NestFactory.create<NestFastifyApplication>(

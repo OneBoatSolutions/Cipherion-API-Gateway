@@ -1,6 +1,6 @@
 # API changes for the admin dashboard
 
-These are the gateway's routes for the admin dashboard, merged into `dev` up to PR #55, plus master accounts, the free plan as a tier, and user profiles (sections 4, 8 and 9), which aren't merged yet. The customer-facing changes for the CipSeq frontend are in [api-changes-for-frontend.md](api-changes-for-frontend.md).
+These are the gateway's routes for the admin dashboard, merged into `dev` up to PR #56. Master accounts, the free plan as a tier and user profiles (sections 4, 8 and 9) came in #56. The customer-facing changes for the CipSeq frontend are in [api-changes-for-frontend.md](api-changes-for-frontend.md).
 
 - **Base path:** `/api/v1`
 - **Swagger:** every route is in the console port's `/docs`, under the `master` and `admin` tags, with its full schema.
@@ -14,12 +14,13 @@ These are the gateway's routes for the admin dashboard, merged into `dev` up to 
 | 2   | Admin API keys                    | `POST /master/admin-keys/list`, `POST /master/admin-keys`, `DELETE /master/admin-keys/:keyId`  | Master session plus password                | #49            |
 | 3   | Terms and Conditions              | `POST /admin/terms`, `GET /admin/terms`, `GET /admin/terms/:termsVersionId`                    | Admin key                                   | #52            |
 | 4   | Tiers and prices                  | `/admin/billing/plans…`, `/admin/billing/prices/:priceId`                                      | Admin key                                   | #53, #54       |
-| 4   | The free plan as a tier           | `/admin/billing/plans…` (the `free` tier)                                                      | Admin key                                   | Not merged yet |
+| 4   | The free plan as a tier           | `/admin/billing/plans…` (the `free` tier)                                                      | Admin key                                   | #56            |
 | 5   | Company plans                     | `/admin/billing/company-subscriptions…`                                                        | Admin key                                   | #54            |
 | 6   | Billing support: lookups, re-sync | `GET /admin/billing/customers`, `POST …/customers/:userId/resync`, `GET …/payments/:paymentId` | Admin key                                   | #55            |
 | 7   | Alerts and refunds                | `/admin/billing/alerts…`, `/admin/billing/refunds`                                             | Admin key (refunds: plus a master password) | #55            |
-| 8   | Master accounts                   | `GET /admin/masters`, `POST /admin/masters`, `DELETE /admin/masters/:email`                    | Admin key                                   | Not merged yet |
-| 9   | User profiles                     | `GET /admin/users/:userId`, `GET /master/users/:userId`                                        | Admin key, or master session                | Not merged yet |
+| 8   | Master accounts                   | `GET /admin/masters`, `POST /admin/masters`, `DELETE /admin/masters/:email`                    | Admin key                                   | #56            |
+| 9   | User profiles                     | `GET /admin/users/:userId`, `GET /master/users/:userId`                                        | Admin key, or master session                | #56            |
+| 10  | Debug mode                        | `GET`/`PUT /admin/debug`, `GET`/`PUT /master/debug`                                            | Admin key, or master session                | Not merged yet |
 
 ## Credentials
 
@@ -534,6 +535,47 @@ The phone number, keys, envelopes and passphrases are never in it.
 | `lastOperationAt`      | Their last encryption or decryption, or `null`                                      |
 | `operationsLast30Days` | Encryptions and decryptions in the last 30 days                                     |
 | `termsAccepted`        | `{ version, acceptedAt }`: the newest Terms and Conditions they accepted, or `null` |
+
+---
+
+## 10. Debug mode
+
+While debug mode is on, the gateway prints one line on its terminal for every request on both ports (console and engine), from anyone. It's for following what's being called while investigating a problem. It always turns itself off after the minutes asked for (at most 60), and every gateway instance sees the switch within 5 seconds.
+
+`GET /admin/debug` and `PUT /admin/debug` (admin key) do the same as `GET /master/debug` and `PUT /master/debug` (master session). The `/master` routes answer `404` to anyone who isn't a master.
+
+### `PUT /admin/debug` or `PUT /master/debug`
+
+| Field     | Type    | Rules                                                                                          |
+| --------- | ------- | ---------------------------------------------------------------------------------------------- |
+| `enabled` | boolean | Required                                                                                       |
+| `minutes` | integer | 1 to 60, default 15. How long it stays on, counted from now. Ignored when `enabled` is `false` |
+
+- Turning it on while it's on sets a new end time.
+- Turning it off while it's off changes nothing and records nothing.
+- Turning it on or off is audited as `debug.enabled` or `debug.disabled` (with an admin key, under the master account that created it) and emailed to every master account. Running out on its own isn't.
+- `400` for invalid fields, `503` if the gateway's Redis is unreachable (nothing changed).
+
+### Response (both routes)
+
+| Field              | Meaning                                                                                                        |
+| ------------------ | -------------------------------------------------------------------------------------------------------------- |
+| `enabled`          |                                                                                                                |
+| `until`            | When it turns itself off, or `null` while off                                                                  |
+| `enabledByUserId`  | The master account that turned it on (with an admin key, the master account that created it); `null` while off |
+| `enabledWithKeyId` | The admin key used, if one was; otherwise `null`                                                               |
+
+### What's printed
+
+One line per request, after the answer is sent:
+
+```
+[Debug] MAIN GET /api/v1/cipseq/projects/3f2a…/groups 200 14ms user=8c1e…
+[Debug] ENGINE POST /api/v1/cipseq/crypto/encrypt 403 6ms user=8c1e… device=51b0…
+[Debug] MAIN DELETE /api/v1/admin/masters/:email 204 9ms key=a71d…
+```
+
+The port (`MAIN` or `ENGINE`), the method, the path without its query string, the status, the time taken, and who called: `user=`, `device=`, `key=` (an admin key's id) or `anonymous`. Never a body, a header, a cookie, a token or an email: a path part that could hold one (an email, a token, anything that isn't a plain id) is printed as its name, like `:email` above, and a path that matches no route is printed as `(unmatched)`.
 
 ---
 

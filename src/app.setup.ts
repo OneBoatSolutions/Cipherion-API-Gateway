@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { trustedOrigins } from './config/env.js';
+import { debugRequestHook } from './lib/debug-requests.js';
 import { ipRateLimitHook } from './lib/ip-rate-limit.js';
 import { requestStatsHook } from './lib/request-stats.js';
 
@@ -30,6 +31,8 @@ export function configureApp(app: NestFastifyApplication): void {
   fastify.addHook('onRequest', ipRateLimitHook);
   // Counted for the platform statistics (src/lib/request-stats.ts).
   fastify.addHook('onResponse', requestStatsHook('MAIN'));
+  // Printed while a master account has debug mode on (src/lib/debug-requests.ts).
+  fastify.addHook('onResponse', debugRequestHook('MAIN'));
 }
 
 // Shared with the engine listener, which doesn't use the rest of configureApp().

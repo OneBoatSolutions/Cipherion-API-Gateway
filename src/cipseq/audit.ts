@@ -65,6 +65,11 @@ export type AuditAction =
   // audit row is written after the change commits.
   | 'master.added'
   | 'master.removed'
+  // Debug mode (src/master/debug-mode.ts), turned on or off by a master
+  // account or with an admin API key. Its switch lives in Redis; the audit row
+  // is written after it changes. Running out on its own isn't audited.
+  | 'debug.enabled'
+  | 'debug.disabled'
   // A version of the Terms and Conditions, published with an admin API key
   // (src/terms/terms.ts). The row's user is the master account that created
   // the key; keyId says which key it was.
@@ -143,6 +148,7 @@ type AuditMetadata =
   | { accountType: 'INDIVIDUAL' | 'COMPANY' }
   | { keyId: string; name: string }
   | { email: string; keyId: string; keyName: string }
+  | { until: string | null; keyId?: string; keyName?: string }
   | {
       termsVersionId: string;
       version: string;
