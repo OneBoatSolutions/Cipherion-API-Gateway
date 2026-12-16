@@ -176,6 +176,7 @@
 
 - [x] Health and readiness endpoints (PostgreSQL and Redis)
 - [x] Database startup check and connection-loss logging for both databases
+- [x] Keep the gateway's logs on after startup: the docs-only engine app no longer silences Nest's shared logger (debug mode, connection events and job errors printed nothing on local and dev)
 - [ ] Require SSL (`sslmode=require` or stricter) on `DATABASE_URL` and `CIPSEQ_DATABASE_URL` in production, like `rediss://` for Redis
 - [ ] Return `503` instead of `500` from Dashboard routes while a database is unreachable
 - [ ] Backups and point-in-time recovery for the CipSeq database, with a tested restore (it holds the only copy of the wrapped keys)

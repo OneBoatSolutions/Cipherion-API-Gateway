@@ -16,6 +16,7 @@ import { ADMIN_KEY_SCHEME } from './admin/admin-key-scheme.js';
 import { API_PREFIX } from './app.setup.js';
 import { auth } from './auth.js';
 import { apiDocsEnabled } from './config/env.js';
+import { withQuietNestApp } from './lib/quiet-nest-app.js';
 import {
   CERTIFICATE_SCHEME,
   ENGINE_TAG,
@@ -188,17 +189,20 @@ async function engineDocument(
   config: Omit<OpenAPIObject, 'paths'>,
 ): Promise<OpenAPIObject> {
   const { EngineModule } = await import('./engine/engine.module.js');
-  const engine = await NestFactory.create<NestFastifyApplication>(
-    EngineModule,
-    new FastifyAdapter(),
-    { logger: false, abortOnError: false },
-  );
-  engine.setGlobalPrefix(API_PREFIX);
-  try {
-    return SwaggerModule.createDocument(engine, config);
-  } finally {
-    await engine.close();
-  }
+  // Never `logger: false` here: Nest would apply it to the whole gateway.
+  return withQuietNestApp(async (logger) => {
+    const engine = await NestFactory.create<NestFastifyApplication>(
+      EngineModule,
+      new FastifyAdapter(),
+      { logger, abortOnError: false },
+    );
+    engine.setGlobalPrefix(API_PREFIX);
+    try {
+      return SwaggerModule.createDocument(engine, config);
+    } finally {
+      await engine.close();
+    }
+  });
 }
 
 // Adds the engine listener's routes, each pointed at the engine port. A route
