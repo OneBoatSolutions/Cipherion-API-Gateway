@@ -1,9 +1,10 @@
 # API changes for the frontend, since the write rate limits
 
-These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #54 (billing, sections 8 to 8.7), plus refunds (section 8.8), which aren't merged yet. The engine listener's routes, used by the desktop engine, aren't covered here.
+These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #55 (billing, sections 8 to 8.8). The engine listener's routes, used by the desktop engine, aren't covered here.
 
 - **Base path:** `/api/v1`
-- **Auth:** every route needs the session cookie, as before. Section 6 only works for master accounts.
+- **Auth:** every route needs the session cookie, as before.
+- **Admin dashboard:** the master and admin routes (platform statistics, admin API keys, Terms publishing, billing administration, refunds) are in [admin-dashboard-api.md](admin-dashboard-api.md). Section 6 here only points there.
 - **Release together:** `DELETE` on projects and groups changed in a breaking way (1.3). The frontend and the gateway must deploy together.
 
 ## Summary
@@ -20,11 +21,12 @@ These are the gateway's API changes merged into `dev` after `feature/write-rate-
 | 3   | New response fields                    | Projects, groups, devices, profile and `GET /workspace`                                       | Changed                              | #44, #46, #50  |
 | 4   | Refused access alerts                  | Three new notifications, three new routes                                                     | New                                  | #48            |
 | 5   | Item history                           | `POST /cipseq/projects/:projectId/groups/:groupId/item-history`                               | New                                  | #41, #43, #48  |
-| 6   | Platform statistics and admin API keys | `GET /master/metrics` (changed), `/master/admin-keys…` (new)                                  | Master accounts only                 | #44, #49       |
+| 6   | Platform statistics and admin API keys | Moved to `admin-dashboard-api.md`                                                             | Admin dashboard                      | #44, #49       |
 | 7   | Terms and Conditions                   | `GET /terms/current`, `POST /terms/accept`, a new notification and `403`                      | New, affects every route             | #52            |
 | 8   | Billing (paid tiers, Razorpay)         | `GET /billing/plans`, `/dashboard/billing…`, `plan` in `GET /workspace`                       | New                                  | #53            |
 | 8.7 | Company plans (per seat, by invoice)   | `/dashboard/billing/seats`, `/dashboard/billing/invoices/verify`, `seats` in `GET /workspace` | New                                  | #54            |
-| 8.8 | Refunds and a paid checkout's `409`    | `refundedMinor` on invoices, `paid_late`, `POST /dashboard/billing/subscriptions`             | Changed                              | Not merged yet |
+| 8.8 | Refunds and a paid checkout's `409`    | `refundedMinor` on invoices, `paid_late`, `POST /dashboard/billing/subscriptions`             | Changed                              | #55            |
+| 8.9 | The free plan in the plan list         | `GET /billing/plans`                                                                          | Changed                              | Not merged yet |
 
 ### Error bodies
 
@@ -432,56 +434,7 @@ Content-Type: application/json
 
 ## 6. Platform statistics and admin API keys (master accounts)
 
-Everything here is only for master accounts; anyone else gets `404`.
-
-### 6.1 `GET /master/metrics`: new fields
-
-**New totals in every period:** `projectsArchived` and `groupsArchived`. `projectsDeleted` and `groupsDeleted` now count permanent deletes only.
-
-**New sections in every period** (`today`, `week`, `month`, `year`). Each period keeps its `totals` and `series`, and gains these, for the whole period:
-
-| Field                                        | Show as                                                                                                                                                      |
-| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `apiCalls`                                   | A number, and a breakdown by `byArea` (`cipseq`, `dashboard`, `auth`, `master`, `other`). `unmatched` is requests for no route: show it apart, or not at all |
-| `engineCalls`                                | A number, and a breakdown by `byCall` (`register`, `enrol`, `renew`, `encrypt`, `decrypt`, `result`, `other`)                                                |
-| `successRate.encrypt`, `successRate.decrypt` | A percentage (`rate` is 0 to 1, or `null` with no results: show "–"), with `succeeded`, `failed` and `unknown`                                               |
-| `errors.engine.items`                        | A table: operation, code, count. `distinct` is the number of rows                                                                                            |
-| `errors.gateway.items`                       | A table: port (`MAIN` or `ENGINE`), method, route, status, count                                                                                             |
-| `latencyByOs`                                | A bar chart per OS, encrypt and decrypt: `avgMs` (`null`: "–")                                                                                               |
-| `bytesByOs`                                  | A bar chart per OS, encrypt and decrypt: `bytes` (format as KB, MB or GB)                                                                                    |
-| `leaderboard`                                | A table: name, email, plan, operations, success rate, bytes encrypted and decrypted, average encrypt and decrypt time, projects, last operation              |
-| `topEndpoints`                               | A table: method, route, count, average ms                                                                                                                    |
-| `users`, `projects`                          | Active, inactive and never used, for example as a donut                                                                                                      |
-
-API and engine call counts start on the day this is deployed, so older periods show `0` for them. Say so under those numbers.
-
-### 6.2 Custom date range
-
-`GET /master/metrics?from=2026-01-01T00:00:00Z&to=2026-02-01T00:00:00Z` answers `{ generatedAt, range }`, where `range` has the same fields as one period above. It's computed live:
-
-- at most 366 days, and `to` not in the future; otherwise `400` with a message to show;
-- buckets in `range.series` are hours up to 2 days, days up to 92 days, then months;
-- at most 5 a minute (`429`), and `503` if it takes over 30 seconds: suggest a shorter range.
-
-**Suggested UI:** a date range picker beside the period tabs. Show a spinner, since it can take a few seconds.
-
-### 6.3 Admin API keys page
-
-For management dashboards that read `/admin/metrics` with a key instead of an account. Every route needs the master account's password, so the page asks for it each time: when it opens (to list) and in the create and revoke dialogs. Don't keep the password.
-
-| Method and path                    | Body                                                | Answer                                                                                                                                     |
-| ---------------------------------- | --------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST /master/admin-keys/list`     | `{ "password" }`                                    | `200` with the keys, newest first: `id`, `name`, `keyPrefix`, `createdByUserId`, `createdAt`, `lastUsedAt`, `revokedAt`, `revokedByUserId` |
-| `POST /master/admin-keys`          | `{ "name", "password" }` (name 1 to 100 characters) | `201` with the same fields plus `key`. `409` with 10 keys active                                                                           |
-| `DELETE /master/admin-keys/:keyId` | `{ "password" }`                                    | `204`, also if already revoked. `404` for an unknown id                                                                                    |
-
-All three answer `403` for a wrong password, or for an account with no password (Google or GitHub only: tell the user to set one), and `429` after 5 wrong passwords in 15 minutes.
-
-**After creating a key:** show `key` once, with a copy button and the warning "Copy this key now. You won't see it again." Never store it in the browser. Then show it in the list by `name` and `keyPrefix`.
-
-**The list:** name, `keyPrefix…`, created, last used ("never" when `null`), and a revoked badge or a revoke button.
-
-`GET /admin/metrics` itself is called by management's backend with the key, never from a browser, so the frontend doesn't call it.
+Moved to [admin-dashboard-api.md](admin-dashboard-api.md), sections 1 and 2, with the other master and admin routes.
 
 ---
 
@@ -690,16 +643,16 @@ Merged in #53; company plans (8.7) are on `feature/company-seats`, not merged ye
 
 **Errors from the subscribe route**
 
-| Status | `code`                                          | When                                                                |
-| ------ | ----------------------------------------------- | ------------------------------------------------------------------- |
-| `404`  | –                                               | The price isn't on offer any more. Reload `GET /billing/plans`      |
-| `409`  | `ACCOUNT_TYPE_REQUIRED`                         | Step 1                                                              |
-| `409`  | `PHONE_REQUIRED`                                | Step 1b (also from `PUT /dashboard/billing/details`)                |
-| `409`  | `BILLING_DETAILS_REQUIRED`                      | Step 2                                                              |
-| `409`  | `SUBSCRIPTION_EXISTS`                           | A paid subscription exists. It must end first (no plan changes yet) |
-| `409`  | `MASTER_ACCOUNT`                                | Master accounts have no limits. Hide the pricing for them           |
-| `502`  | `BILLING_PROVIDER_ERROR`                        | Razorpay refused. Show "Try again later"                            |
-| `503`  | `BILLING_UNAVAILABLE`, `BILLING_PROVIDER_ERROR` | Billing off, or Razorpay unreachable                                |
+| Status | `code`                                          | When                                                                                                                                          |
+| ------ | ----------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `404`  | –                                               | The price isn't on offer any more. Reload `GET /billing/plans`                                                                                |
+| `409`  | `ACCOUNT_TYPE_REQUIRED`                         | Step 1                                                                                                                                        |
+| `409`  | `PHONE_REQUIRED`                                | Step 1b (also from `PUT /dashboard/billing/details`)                                                                                          |
+| `409`  | `BILLING_DETAILS_REQUIRED`                      | Step 2                                                                                                                                        |
+| `409`  | `SUBSCRIPTION_EXISTS`                           | A paid subscription exists. It must end first (no plan changes yet). Also when an earlier checkout turns out to be paid (8.8): reload billing |
+| `409`  | `MASTER_ACCOUNT`                                | Master accounts have no limits. Hide the pricing for them                                                                                     |
+| `502`  | `BILLING_PROVIDER_ERROR`                        | Razorpay refused. Show "Try again later"                                                                                                      |
+| `503`  | `BILLING_UNAVAILABLE`, `BILLING_PROVIDER_ERROR` | Billing off, or Razorpay unreachable                                                                                                          |
 
 ### 8.4 `GET /dashboard/billing`
 
@@ -823,9 +776,13 @@ A `COMPANY` account buys **seats**, at a price per seat (₹99 a month, say), an
 
 **Cancel** works as before: no further invoice, and the plan ends with its period.
 
+### 8.9 The free plan in the plan list (not merged yet)
+
+`GET /billing/plans` now lists the free plan first: `code: "free"`, its `name`, `description` and `limits`, and `prices: []`. Its limits are set from the admin dashboard and can change, so read them here instead of hard-coding them. A limit refusal still says "The free plan allows …".
+
 ### 8.8 Refunds, and a payment that went through in another tab
 
-Small changes for customers. The refund work itself (alerts, lookups, refunds) is in the admin API (README "Billing support and refunds"), for the admin dashboard.
+Small changes for customers. The refund work itself (alerts, lookups, refunds) is in the admin API: [admin-dashboard-api.md](admin-dashboard-api.md), sections 6 and 7.
 
 - **Invoices have `refundedMinor`:** in `GET /dashboard/billing/invoices` (and every invoice object), the paise refunded or on their way back; `0` when nothing was refunded. Show "Refunded ₹X" on the invoice when it's above `0`. The refund goes back to the card or account that paid, in 5–7 working days, and the customer is emailed.
 - **A new invoice `status`, `paid_late`:** an invoice paid after Cipherion had cancelled it (a race with a cancel). Nothing was started with it, and it is refunded by hand. Show it as "Paid, being refunded".
@@ -863,12 +820,6 @@ Small changes for customers. The refund work itself (alerts, lookups, refunds) i
 - [ ] A "Refused attempts" tab on the group page, for the project admin and acting admin.
 - [ ] An "Item history" lookup on the group page, for the same admins, showing `operations` and `refusals`.
 
-**Master accounts**
-
-- [ ] Metrics page: `projectsArchived`, `groupsArchived`, and the new sections for each period.
-- [ ] Metrics page: a custom date range, with `400`, `429` and `503` handled.
-- [ ] Admin API keys page: password prompt, list, create (show the key once), revoke.
-
 **Terms and Conditions**
 
 - [ ] An accept screen: render `GET /terms/current` (Markdown), then `POST /terms/accept` with its `id`; on `409`, reload and show the newer version.
@@ -892,9 +843,12 @@ Small changes for customers. The refund work itself (alerts, lookups, refunds) i
 - [ ] Seats on the billing page: `seats.used` of `seats.max`, `nextSeats` if set, and **Change seats** (prorated amount shown before paying more; fewer from the next period).
 - [ ] Handle `403` with `limit: "seats"` on invitations: offer **Add seats**.
 
+**The free plan (8.9)**
+
+- [ ] On the pricing page, show the free plan from `GET /billing/plans` (the entry with `code: "free"` and no prices) instead of hard-coded limits.
+
 **Refunds (8.8)**
 
 - [ ] On invoices, show "Refunded ₹X" when `refundedMinor > 0`, and "Paid, being refunded" for `status: "paid_late"`.
 - [ ] On `409 SUBSCRIPTION_EXISTS` while switching plans, show its `message` and reload the billing page.
-- [ ] Admin dashboard (admin API key): a billing support page with customer lookup, payment lookup, **Re-sync**, the open alerts, and a refund form (master email and password, reason, amount defaulting to everything left).
 - [ ] Invoices: **Pay now** on `issued` ones, with their due date; `PENDING` on an invoice plan means "invoice overdue".

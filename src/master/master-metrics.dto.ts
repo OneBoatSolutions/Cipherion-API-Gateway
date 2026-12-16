@@ -246,10 +246,11 @@ class LeaderboardRowDto {
   @ApiProperty({ type: String, nullable: true })
   email!: string | null;
   @ApiProperty({
-    enum: ['FREE', 'MASTER'],
-    description: 'Only the free plan exists so far',
+    example: 'FREE',
+    description:
+      "The user's plan when the figures were taken, upper-case: `MASTER`, `FREE`, or a paid tier's code (such as `PRO`). `userId` opens their profile: `GET /master/users/{userId}` or `GET /admin/users/{userId}`",
   })
-  plan!: 'FREE' | 'MASTER';
+  plan!: string;
   @ApiProperty({ description: 'Encrypts and decrypts in the period' })
   operations!: number;
   @ApiProperty({ type: Number, nullable: true })

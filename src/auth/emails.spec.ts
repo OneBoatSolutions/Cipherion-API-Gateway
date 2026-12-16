@@ -7,6 +7,7 @@ import {
   passwordResetCodeEmail,
   billingAlertEmail,
   billingChangeEmail,
+  masterAccountEmail,
   refundEmail,
   refundNoticeEmail,
   subscriptionEmail,
@@ -148,6 +149,27 @@ describe('auth emails', () => {
       expect(email.subject).toBe('A Cipherion admin API key was revoked');
       expect(email.text).toContain('no longer works');
     });
+  });
+
+  it('tells the master accounts of a master added or removed, escaping the key name', () => {
+    const details = {
+      email: 'new@cipherion.test',
+      keyName: 'Dashboard <img src=x>',
+      at: new Date('2026-12-16T10:00:00Z'),
+    };
+    const added = masterAccountEmail(user, { ...details, action: 'added' });
+    expect(added.subject).toBe('A Cipherion master account was added');
+    expect(added.text).toContain(
+      'new@cipherion.test was made a master account',
+    );
+    expect(added.html).toContain('Dashboard &lt;img src=x&gt;');
+    expect(added.html).not.toContain('<img src=x>');
+
+    const removed = masterAccountEmail(user, { ...details, action: 'removed' });
+    expect(removed.subject).toBe('A Cipherion master account was removed');
+    expect(removed.text).toContain(
+      'new@cipherion.test is no longer a master account',
+    );
   });
 
   it('tells the master accounts of new terms, escaping the labels', () => {

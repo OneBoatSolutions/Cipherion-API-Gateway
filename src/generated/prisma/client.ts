@@ -62,6 +62,11 @@ export type AccountProfile = Prisma.AccountProfileModel
  */
 export type UserContact = Prisma.UserContactModel
 /**
+ * Model MasterAccount
+ * 
+ */
+export type MasterAccount = Prisma.MasterAccountModel
+/**
  * Model TermsVersion
  * 
  */

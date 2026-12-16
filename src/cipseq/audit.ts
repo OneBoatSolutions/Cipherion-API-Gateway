@@ -60,6 +60,11 @@ export type AuditAction =
   // (src/master/admin-keys.ts). Never the key itself.
   | 'admin_key.created'
   | 'admin_key.revoked'
+  // Master accounts, added and removed with an admin API key
+  // (src/master/master-accounts.ts). They live in the auth database; the
+  // audit row is written after the change commits.
+  | 'master.added'
+  | 'master.removed'
   // A version of the Terms and Conditions, published with an admin API key
   // (src/terms/terms.ts). The row's user is the master account that created
   // the key; keyId says which key it was.
@@ -137,6 +142,7 @@ type AuditMetadata =
   | { noticeId: string }
   | { accountType: 'INDIVIDUAL' | 'COMPANY' }
   | { keyId: string; name: string }
+  | { email: string; keyId: string; keyName: string }
   | {
       termsVersionId: string;
       version: string;

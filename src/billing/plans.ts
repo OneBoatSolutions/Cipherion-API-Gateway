@@ -18,18 +18,27 @@ import type {
   PublicPlanResponse,
   UpdatePlanDto,
 } from './billing.dto.js';
+import { conflict } from './billing-common.js';
 import {
   clearPaidPlanCache,
+  FREE_PLAN_CODE,
   PLAN_LIMIT_FIELDS,
   toLimits,
 } from './paid-plan.js';
 import { billingProvider } from './razorpay.js';
 
-// Paid tiers and their prices, managed from the admin dashboard with an admin
-// API key. Every change is audited under the key's creator and emailed to every
+// Tiers and their prices, managed from the admin dashboard with an admin API
+// key. Every change is audited under the key's creator and emailed to every
 // master account, like the Terms and Conditions. A price is never edited.
+// The free plan is a tier too (code `free`): its name, description, limits and
+// order are edited like any other, but it's everyone without a subscription,
+// so it's never sold and never deactivated.
 
 export const CURRENCY = 'INR';
+export const FREE_PLAN_FIXED = 'FREE_PLAN_FIXED';
+
+const freePlanFixed = (what: string) =>
+  conflict(FREE_PLAN_FIXED, `The free plan ${what}`);
 const LIVE_FOR_COUNT = ['AUTHENTICATED', 'ACTIVE', 'PENDING'] as const;
 
 const logger = new Logger('BillingPlans');
@@ -152,12 +161,17 @@ export async function listPlansForAdmin(): Promise<AdminPlanResponse[]> {
   return rows.map((row) => toAdminPlan(row, counts.get(row.id) ?? 0));
 }
 
-// For the pricing page: active tiers with at least one active price.
-// Negotiated prices (for one account) are never listed.
+// For the pricing page: the free plan first, then active tiers with at least
+// one active price. Negotiated prices (for one account) are never listed.
 export async function listPublicPlans(): Promise<PublicPlanResponse[]> {
   const listed = { active: true, forUserId: null };
   const rows = await cipseqPrisma.billingPlan.findMany({
-    where: { active: true, prices: { some: listed } },
+    where: {
+      OR: [
+        { code: FREE_PLAN_CODE },
+        { active: true, prices: { some: listed } },
+      ],
+    },
     orderBy: PLAN_ORDER,
     select: {
       id: true,
@@ -179,18 +193,24 @@ export async function listPublicPlans(): Promise<PublicPlanResponse[]> {
       },
     },
   });
-  return rows.map((row) => ({
-    id: row.id,
-    code: row.code,
-    name: row.name,
-    description: row.description,
-    accountType: row.accountType,
-    limits: toLimits(row),
-    prices: row.prices.map((price) => ({
-      ...price,
-      amountMinor: Number(price.amountMinor),
-    })),
-  }));
+  const free = rows.filter(({ code }) => code === FREE_PLAN_CODE);
+  return [...free, ...rows.filter(({ code }) => code !== FREE_PLAN_CODE)].map(
+    (row) => ({
+      id: row.id,
+      code: row.code,
+      name: row.name,
+      description: row.description,
+      accountType: row.accountType,
+      limits: toLimits(row),
+      prices:
+        row.code === FREE_PLAN_CODE
+          ? []
+          : row.prices.map((price) => ({
+              ...price,
+              amountMinor: Number(price.amountMinor),
+            })),
+    }),
+  );
 }
 
 export async function keyOwner(keyId: string) {
@@ -284,6 +304,17 @@ export async function updatePlan(
   if (changed.length === 0) {
     return adminPlan(planId);
   }
+  if (dto.active === false) {
+    const target = await cipseqPrisma.billingPlan.findUnique({
+      where: { id: planId },
+      select: { code: true },
+    });
+    if (target?.code === FREE_PLAN_CODE) {
+      throw freePlanFixed(
+        "can't be deactivated: it's the plan of everyone without a subscription",
+      );
+    }
+  }
   const plan = await cipseqPrisma.$transaction(async (tx) => {
     const row = await tx.billingPlan
       .update({
@@ -346,6 +377,9 @@ export async function createPrice(
   });
   if (!plan) {
     throw new NotFoundException('No such plan');
+  }
+  if (plan.code === FREE_PLAN_CODE) {
+    throw freePlanFixed("is free: it can't have a price");
   }
   const byInvoice = plan.accountType === 'COMPANY';
   let forUserId: string | null = null;

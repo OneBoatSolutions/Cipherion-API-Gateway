@@ -302,6 +302,47 @@ export function adminKeyEmail(
   });
 }
 
+export interface MasterAccountDetails {
+  action: 'added' | 'removed';
+  // The master account's email that was added or removed.
+  email: string;
+  keyName: string;
+  at: Date;
+}
+
+// To every master account, and to the one removed, for every master account
+// added or removed with an admin API key. Escaped in layout().
+export function masterAccountEmail(
+  user: Recipient,
+  details: MasterAccountDetails,
+): Email {
+  const when = details.at.toUTCString();
+  if (details.action === 'added') {
+    return build(user, {
+      subject: 'A Cipherion master account was added',
+      preview: 'It has no plan limits and can manage admin API keys.',
+      heading: 'A master account was added',
+      paragraphs: [
+        `${details.email} was made a master account with the admin API key "${details.keyName}" on ${when}.`,
+        'Once its email is verified, it has no plan limits, sees the platform statistics, and can create admin API keys and approve refunds.',
+      ],
+      notes: [
+        "If you don't know about this change, remove it in the admin dashboard and revoke that admin API key.",
+      ],
+    });
+  }
+  return build(user, {
+    subject: 'A Cipherion master account was removed',
+    preview: 'It is now an ordinary account.',
+    heading: 'A master account was removed',
+    paragraphs: [
+      `${details.email} is no longer a master account. It was removed with the admin API key "${details.keyName}" on ${when}.`,
+      'It now has the limits of its plan, and can no longer manage admin API keys or approve refunds. Admin API keys it created keep working until revoked.',
+    ],
+    notes: ["If you didn't expect this, check with the other master accounts."],
+  });
+}
+
 export interface TermsPublishedDetails {
   version: string;
   contentSha256: string;

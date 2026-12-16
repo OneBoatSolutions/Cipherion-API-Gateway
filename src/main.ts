@@ -11,6 +11,8 @@ import { engineTlsOptions } from './engine/engine-tls.js';
 import { startConnectionEvents } from './lib/connection-events.js';
 import { mailer } from './lib/mailer.js';
 import { scheduleInvoiceRenewals } from './billing/company-billing.js';
+import { ensureFreePlan } from './billing/paid-plan.js';
+import { startMasterAccounts } from './master/master-accounts.js';
 import { scheduleReconciliation } from './billing/reconcile.js';
 import { scheduleMasterMetricsRefresh } from './master/master-metrics-snapshot.js';
 import { checkDependenciesOnStartup } from './lib/startup-checks.js';
@@ -22,6 +24,10 @@ async function bootstrap() {
   // From here on, an outage is logged once each way and recorded.
   startConnectionEvents();
   mailer.startWatch();
+  // Filled from MASTER_EMAILS and FREE_PLAN_MAX_* the first time only; after
+  // that both are managed from the admin dashboard.
+  await startMasterAccounts();
+  await ensureFreePlan();
 
   // Created first, because AppModule is what validates the environment.
   const app = await NestFactory.create<NestFastifyApplication>(

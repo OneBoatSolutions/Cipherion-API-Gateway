@@ -1,7 +1,128 @@
-import { clearPaidPlanCache, paidPlanFor } from './paid-plan.js';
+import {
+  clearPaidPlanCache,
+  ensureFreePlan,
+  FREE_PLAN_OVERRIDE,
+  freePlan,
+  paidPlanFor,
+} from './paid-plan.js';
+import { FREE_PLAN_DEFAULTS } from '../config/free-plan.js';
 
-const db = vi.hoisted(() => ({ subscription: { findFirst: vi.fn() } }));
+const db = vi.hoisted(() => ({
+  subscription: { findFirst: vi.fn() },
+  billingPlan: { findUnique: vi.fn(), upsert: vi.fn() },
+}));
 vi.mock('../lib/cipseq-prisma.js', () => ({ cipseqPrisma: db }));
+
+const FREE_ROW = {
+  name: 'Free',
+  maxProjects: 2,
+  maxGroupsPerProject: 3,
+  maxPeoplePerGroup: 4,
+  maxDevices: null,
+  maxEncryptionsPerMonth: 1000,
+  maxDecryptionsPerMonth: 1000,
+};
+
+describe('the free plan', () => {
+  const now = new Date('2027-01-10T12:00:00.000Z');
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+    clearPaidPlanCache();
+    // The defaults, whatever the local environment sets.
+    for (const name of Object.keys(FREE_PLAN_DEFAULTS)) {
+      vi.stubEnv(name, '');
+    }
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    FREE_PLAN_OVERRIDE.limits = null;
+  });
+
+  it("reads the free plan row's name and limits", async () => {
+    db.billingPlan.findUnique.mockResolvedValue(FREE_ROW);
+    await expect(freePlan(now)).resolves.toEqual({
+      name: 'Free',
+      limits: {
+        projects: 2,
+        groupsPerProject: 3,
+        peoplePerGroup: 4,
+        devices: null,
+        encryptionsPerMonth: 1000,
+        decryptionsPerMonth: 1000,
+      },
+    });
+    expect(db.billingPlan.findUnique).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { code: 'free' } }),
+    );
+  });
+
+  it('keeps it for 30 seconds, until a tier changes', async () => {
+    db.billingPlan.findUnique.mockResolvedValue(FREE_ROW);
+    await freePlan(now);
+    await freePlan(new Date(now.getTime() + 29_000));
+    expect(db.billingPlan.findUnique).toHaveBeenCalledTimes(1);
+
+    clearPaidPlanCache('user-1');
+    await freePlan(new Date(now.getTime() + 29_500));
+    expect(db.billingPlan.findUnique).toHaveBeenCalledTimes(1);
+
+    clearPaidPlanCache();
+    await freePlan(new Date(now.getTime() + 29_600));
+    expect(db.billingPlan.findUnique).toHaveBeenCalledTimes(2);
+  });
+
+  it('falls back to the seed limits while there is no row', async () => {
+    db.billingPlan.findUnique.mockResolvedValue(null);
+    vi.stubEnv('FREE_PLAN_MAX_DEVICES', '3');
+    await expect(freePlan(now)).resolves.toEqual({
+      name: 'Free',
+      limits: {
+        projects: 1,
+        groupsPerProject: 2,
+        peoplePerGroup: 3,
+        devices: 3,
+        encryptionsPerMonth: 500,
+        decryptionsPerMonth: 500,
+      },
+    });
+  });
+
+  it('uses the e2e override without reading the database', async () => {
+    const limits = {
+      projects: 9,
+      groupsPerProject: 9,
+      peoplePerGroup: 9,
+      devices: 9,
+      encryptionsPerMonth: 9,
+      decryptionsPerMonth: 9,
+    };
+    FREE_PLAN_OVERRIDE.limits = limits;
+    await expect(freePlan(now)).resolves.toEqual({ name: 'Free', limits });
+    expect(db.billingPlan.findUnique).not.toHaveBeenCalled();
+  });
+
+  it('creates the row once, from the environment, and never overwrites it', async () => {
+    vi.stubEnv('FREE_PLAN_MAX_PROJECTS', '5');
+    await ensureFreePlan();
+    expect(db.billingPlan.upsert).toHaveBeenCalledWith({
+      where: { code: 'free' },
+      create: {
+        code: 'free',
+        name: 'Free',
+        sortOrder: 0,
+        maxProjects: 5,
+        maxGroupsPerProject: 2,
+        maxPeoplePerGroup: 3,
+        maxDevices: 1,
+        maxEncryptionsPerMonth: 500,
+        maxDecryptionsPerMonth: 500,
+      },
+      update: {},
+    });
+  });
+});
 
 const now = new Date('2027-01-10T12:00:00.000Z');
 const PERIOD_END = new Date('2027-02-01T00:00:00.000Z');

@@ -9,6 +9,7 @@ import { configureApp } from './../src/app.setup.js';
 import { clearPaidPlanCache } from './../src/billing/paid-plan.js';
 import { cipseqPrisma } from './../src/lib/cipseq-prisma.js';
 import { hashAdminKey } from './../src/master/admin-keys.js';
+import { useMasterEmailsForTests } from './../src/master/master-accounts.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import {
   type SignedInUser,
@@ -261,7 +262,7 @@ describe('Billing reconciliation and refunds (e2e)', () => {
 
     master = await signUp('master');
     company = await signUp('company');
-    vi.stubEnv('MASTER_EMAILS', master.email);
+    useMasterEmailsForTests([master.email]);
     ({ id: keyId } = await cipseqPrisma.adminApiKey.create({
       data: {
         name: `e2e reconciliation ${stamp}`,
@@ -348,6 +349,7 @@ describe('Billing reconciliation and refunds (e2e)', () => {
       await deleteTestUser(email);
     }
     clearPaidPlanCache();
+    useMasterEmailsForTests([]);
     vi.restoreAllMocks();
     vi.unstubAllEnvs();
     await app.close();
