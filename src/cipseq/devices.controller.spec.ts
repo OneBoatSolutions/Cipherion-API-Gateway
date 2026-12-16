@@ -328,7 +328,9 @@ describe('DevicesController', () => {
         where: { id: deviceId, status: 'ACTIVE' },
         data: { status: 'REVOKED', revokedAt: expect.any(Date) },
       });
-      expect(mocks.$executeRaw).toHaveBeenCalledTimes(1);
+      // The device lock, then the rotation recommendation for its groups.
+      expect(mocks.$executeRaw).toHaveBeenCalledTimes(2);
+      expect(mocks.$executeRaw.mock.calls[1]).toContain('DEVICE_REVOKED');
       expect(mocks.deviceCertificate.updateMany).toHaveBeenCalledWith({
         where: { deviceId, revokedAt: null },
         data: { revokedAt: expect.any(Date) },

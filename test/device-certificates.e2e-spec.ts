@@ -1153,6 +1153,51 @@ describe('Device certificates (e2e)', () => {
 
       expect((await encrypt(groupId, session)).status).toBe(404);
       expect((await probe(deviceId, credentials)).status).toBe(400);
+
+      // It had the group's key, so the project admin is asked to rotate it.
+      const rotation = async () =>
+        (await consoleCall(owner, 'GET', '/workspace'))
+          .json<{
+            notifications: { type: string; deviceId?: string }[];
+          }>()
+          .notifications.find(
+            (item) =>
+              item.type === 'KEY_ROTATION_RECOMMENDED' &&
+              item.deviceId === deviceId,
+          );
+      expect(await rotation()).toMatchObject({
+        groupId,
+        keyVersion: 1,
+        rotationReason: 'DEVICE_REVOKED',
+      });
+      // A newer key version clears it on its own.
+      await cipseqPrisma.groupKeys.update({
+        where: { groupId },
+        data: { currentGdekVersion: 2 },
+      });
+      expect(await rotation()).toBeUndefined();
+      await cipseqPrisma.groupKeys.update({
+        where: { groupId },
+        data: { currentGdekVersion: 1 },
+      });
+      // Dismissed, it stays gone, and dismissing again is fine.
+      const dismiss = () =>
+        consoleCall(
+          owner,
+          'POST',
+          `/cipseq/projects/${projectId}/groups/${groupId}/rotation-recommendations/${deviceId}/dismiss`,
+        );
+      expect((await dismiss()).statusCode).toBe(204);
+      expect(await rotation()).toBeUndefined();
+      expect((await dismiss()).statusCode).toBe(204);
+      expect(
+        await cipseqPrisma.auditEvent.count({
+          where: {
+            action: 'group.rotation_recommendation_dismissed',
+            projectId,
+          },
+        }),
+      ).toBe(1);
     });
 
     it('stops delivering while a group or its project is archived, and resumes after', async () => {

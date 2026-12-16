@@ -1,6 +1,6 @@
 # API changes for the frontend, since the write rate limits
 
-These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #56 (billing, sections 8 to 8.9). The engine listener's routes, used by the desktop engine, aren't covered here.
+These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #57 (billing, sections 8 to 8.9; debug mode, section 11). The engine listener's routes, used by the desktop engine, aren't covered here.
 
 - **Base path:** `/api/v1`
 - **Auth:** every route needs the session cookie, as before.
@@ -9,24 +9,26 @@ These are the gateway's API changes merged into `dev` after `feature/write-rate-
 
 ## Summary
 
-| #   | Change                                 | Method and path                                                                               | Type                                 | PR            |
-| --- | -------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------ | ------------- |
-| 1.1 | Archive or un-archive a project        | `POST /cipseq/projects/:id/archive`, `/unarchive`                                             | New                                  | #44           |
-| 1.2 | Archive or un-archive a group          | `POST /cipseq/projects/:projectId/groups/:groupId/archive`, `/unarchive`                      | New                                  | #44           |
-| 1.3 | Delete a project or group permanently  | `DELETE /cipseq/projects/:id`, `DELETE /cipseq/projects/:projectId/groups/:groupId`           | **Breaking**                         | #44           |
-| 1.4 | Delete a device                        | `DELETE /cipseq/devices/:deviceId`                                                            | New (#44), optional body added (#48) | #44, #48      |
-| 2.1 | Leave a group                          | `POST /cipseq/projects/:projectId/groups/:groupId/leave`                                      | New                                  | #46           |
-| 2.2 | Device operating system                | `POST /cipseq/devices` (optional `os`)                                                        | Changed                              | #46           |
-| 2.3 | Profile image link                     | `PATCH /dashboard/profile`, `POST /auth/update-user` (`image`)                                | Changed                              | #46           |
-| 3   | New response fields                    | Projects, groups, devices, profile and `GET /workspace`                                       | Changed                              | #44, #46, #50 |
-| 4   | Refused access alerts                  | Three new notifications, three new routes                                                     | New                                  | #48           |
-| 5   | Item history                           | `POST /cipseq/projects/:projectId/groups/:groupId/item-history`                               | New                                  | #41, #43, #48 |
-| 6   | Platform statistics and admin API keys | Moved to `admin-dashboard-api.md`                                                             | Admin dashboard                      | #44, #49      |
-| 7   | Terms and Conditions                   | `GET /terms/current`, `POST /terms/accept`, a new notification and `403`                      | New, affects every route             | #52           |
-| 8   | Billing (paid tiers, Razorpay)         | `GET /billing/plans`, `/dashboard/billing…`, `plan` in `GET /workspace`                       | New                                  | #53           |
-| 8.7 | Company plans (per seat, by invoice)   | `/dashboard/billing/seats`, `/dashboard/billing/invoices/verify`, `seats` in `GET /workspace` | New                                  | #54           |
-| 8.8 | Refunds and a paid checkout's `409`    | `refundedMinor` on invoices, `paid_late`, `POST /dashboard/billing/subscriptions`             | Changed                              | #55           |
-| 8.9 | The free plan in the plan list         | `GET /billing/plans`                                                                          | Changed                              | #56           |
+| #   | Change                                  | Method and path                                                                               | Type                                 | PR             |
+| --- | --------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------ | -------------- |
+| 1.1 | Archive or un-archive a project         | `POST /cipseq/projects/:id/archive`, `/unarchive`                                             | New                                  | #44            |
+| 1.2 | Archive or un-archive a group           | `POST /cipseq/projects/:projectId/groups/:groupId/archive`, `/unarchive`                      | New                                  | #44            |
+| 1.3 | Delete a project or group permanently   | `DELETE /cipseq/projects/:id`, `DELETE /cipseq/projects/:projectId/groups/:groupId`           | **Breaking**                         | #44            |
+| 1.4 | Delete a device                         | `DELETE /cipseq/devices/:deviceId`                                                            | New (#44), optional body added (#48) | #44, #48       |
+| 2.1 | Leave a group                           | `POST /cipseq/projects/:projectId/groups/:groupId/leave`                                      | New                                  | #46            |
+| 2.2 | Device operating system                 | `POST /cipseq/devices` (optional `os`)                                                        | Changed                              | #46            |
+| 2.3 | Profile image link                      | `PATCH /dashboard/profile`, `POST /auth/update-user` (`image`)                                | Changed                              | #46            |
+| 3   | New response fields                     | Projects, groups, devices, profile and `GET /workspace`                                       | Changed                              | #44, #46, #50  |
+| 4   | Refused access alerts                   | Three new notifications, three new routes                                                     | New                                  | #48            |
+| 5   | Item history                            | `POST /cipseq/projects/:projectId/groups/:groupId/item-history`                               | New                                  | #41, #43, #48  |
+| 6   | Platform statistics and admin API keys  | Moved to `admin-dashboard-api.md`                                                             | Admin dashboard                      | #44, #49       |
+| 7   | Terms and Conditions                    | `GET /terms/current`, `POST /terms/accept`, a new notification and `403`                      | New, affects every route             | #52            |
+| 8   | Billing (paid tiers, Razorpay)          | `GET /billing/plans`, `/dashboard/billing…`, `plan` in `GET /workspace`                       | New                                  | #53            |
+| 8.7 | Company plans (per seat, by invoice)    | `/dashboard/billing/seats`, `/dashboard/billing/invoices/verify`, `seats` in `GET /workspace` | New                                  | #54            |
+| 8.8 | Refunds and a paid checkout's `409`     | `refundedMinor` on invoices, `paid_late`, `POST /dashboard/billing/subscriptions`             | Changed                              | #55            |
+| 8.9 | The free plan in the plan list          | `GET /billing/plans`                                                                          | Changed                              | #56            |
+| 11  | Debug mode (master accounts only)       | `GET /master/debug`, `PUT /master/debug`                                                      | New                                  | #57            |
+| 12  | Rotation recommended after a revocation | `KEY_ROTATION_RECOMMENDED` in `GET /workspace` (new `rotationReason`)                         | Changed                              | Not merged yet |
 
 ### Error bodies
 
@@ -323,7 +325,7 @@ Three new `type`s in `notifications[]`:
 | -------------------------- | ------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------- |
 | `ACCESS_REFUSED`           | The project admin and the group's acting admin. For a removed device, also its owner | `refusalReason`, `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`, `attemptCount`, `lastAttemptAt`, `createdAt`, and `projectId`, `projectName`, `groupId`, `groupName` (left out on the owner's alert about their own device) | The user dismisses it (4.2)                                                                                      |
 | `DEVICE_LOST`              | The project admin and acting admin of each group a device deleted as lost was in     | `refusalReason: "DEVICE_LOST"`, `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`, the group's fields, `createdAt`                                                                                                              | Dismissed. If the device is used later, the same notification turns into `ACCESS_REFUSED` with an `attemptCount` |
-| `KEY_ROTATION_RECOMMENDED` | The project admin                                                                    | `projectId`, `projectName`, `groupId`, `groupName`, `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`, `keyVersion`, `createdAt` (when it was reported lost)                                                                    | The group's key is rotated past `keyVersion`, or the admin dismisses it (4.2)                                    |
+| `KEY_ROTATION_RECOMMENDED` | The project admin                                                                    | `projectId`, `projectName`, `groupId`, `groupName`, `deviceId`, `deviceName`, `deviceOs`, `deviceUserName`, `keyVersion`, `rotationReason` (section 12), `createdAt` (when it happened)                                              | The group's key is rotated past `keyVersion`, or the admin dismisses it (4.2)                                    |
 
 **`refusalReason` values:**
 
@@ -852,3 +854,75 @@ Small changes for customers. The refund work itself (alerts, lookups, refunds) i
 - [ ] On invoices, show "Refunded ₹X" when `refundedMinor > 0`, and "Paid, being refunded" for `status: "paid_late"`.
 - [ ] On `409 SUBSCRIPTION_EXISTS` while switching plans, show its `message` and reload the billing page.
 - [ ] Invoices: **Pay now** on `issued` ones, with their due date; `PENDING` on an invoice plan means "invoice overdue".
+
+**Rotation after a revocation (12)**
+
+- [ ] Show `KEY_ROTATION_RECOMMENDED` with its `rotationReason`, after revocations as well as lost devices.
+
+**Debug mode (11)**
+
+- [ ] For master accounts (`account.limits.master`), a debug mode switch from `GET`/`PUT /master/debug`, showing `until` while it's on.
+
+---
+
+## 11. Debug mode (master accounts only)
+
+A master account can make the gateway print every request on its terminal for a while, to follow what's being called while investigating a problem. The routes take the session cookie, so a master signed in to the CipSeq dashboard can use them. The admin dashboard has the same switch with an admin API key (`/admin/debug`, [admin-dashboard-api.md](admin-dashboard-api.md) section 10); both change the same setting.
+
+**Who is a master:** `account.limits.master` is `true` in `GET /workspace`. For anyone else, both routes answer `404`.
+
+### 11.1 `GET /master/debug`
+
+The current state:
+
+| Field              | Type             | Meaning                                                                  |
+| ------------------ | ---------------- | ------------------------------------------------------------------------ |
+| `enabled`          | boolean          | Whether requests are being printed now                                   |
+| `until`            | date-time / null | When it turns itself off; `null` while off                               |
+| `enabledByUserId`  | string / null    | The master account that turned it on; `null` while off                   |
+| `enabledWithKeyId` | string / null    | Set when it was turned on from the admin dashboard with an admin API key |
+
+The state can change without this user doing anything: it turns itself off at `until`, and another master or the admin dashboard can change it. Every gateway instance sees a change within 5 seconds.
+
+### 11.2 `PUT /master/debug`
+
+| Field     | Type    | Rules                                                                                   |
+| --------- | ------- | --------------------------------------------------------------------------------------- |
+| `enabled` | boolean | Required                                                                                |
+| `minutes` | integer | Optional, 1 to 60, default 15. How long it stays on, counted from now. Ignored when off |
+
+Answers `200` with the state (11.1).
+
+- Turning it on while it's on sets a new end time from now.
+- Turning it off while it's off answers `200` and changes nothing.
+- Every change is emailed to every master account and audited.
+- `400`: invalid fields (such as `minutes` over 60). `429`: over the write rate limit, like other writes. `503`: the gateway's Redis is unreachable; nothing changed.
+
+The printed lines hold the method, path (without query string), status, time and the user, device or admin key id; never bodies, tokens or emails. They appear only on the gateway's terminal and aren't returned to the frontend.
+
+---
+
+## 12. Rotation recommended after a revocation
+
+Revoking never rotates the group's key, so a device that saved the key could still open data encrypted under it until the project admin rotates. Until now only a lost device asked the project admin to rotate. Now every revocation of a device that had the group's key does too, with the same `KEY_ROTATION_RECOMMENDED` notification (section 4.1):
+
+- a member removed from a group or from the project (every group they were in);
+- a member leaving a group;
+- a device revoked from a group, from the project, or everywhere by its owner;
+- a device deleted by its owner.
+
+Who gets it, how it goes away and how it's dismissed are unchanged: only the project admin, until the group's key is rotated past `keyVersion` or the admin dismisses it with `POST /cipseq/projects/:projectId/groups/:groupId/rotation-recommendations/:deviceId/dismiss` (`204`, also when already dismissed). A device that never received the group's key (still waiting for approval) raises nothing. A later revocation of the same device in the same group raises it again, even after a dismissal.
+
+There is one notification per group and device. Removing a member with three devices that had the key gives three, one per device.
+
+### New field: `rotationReason`
+
+| Value            | Meaning                                                              |
+| ---------------- | -------------------------------------------------------------------- |
+| `DEVICE_LOST`    | Its owner deleted it as lost or stolen (as before)                   |
+| `DEVICE_REVOKED` | Revoked from the group, from the project, or everywhere by its owner |
+| `DEVICE_DELETED` | Its owner deleted it (not as lost)                                   |
+| `MEMBER_REMOVED` | Its user was removed from the group or the project                   |
+| `MEMBER_LEFT`    | Its user left the group                                              |
+
+`createdAt` is when it happened (for `DEVICE_LOST`, when it was reported lost). When a lost device was also revoked, the notification shows `DEVICE_LOST`.

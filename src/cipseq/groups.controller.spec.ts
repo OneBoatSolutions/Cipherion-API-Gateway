@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   releasePassphraseAttempt: vi.fn(),
   clearPassphraseAttempts: vi.fn(),
   $transaction: vi.fn(),
+  $executeRaw: vi.fn(),
   project: { findFirst: vi.fn() },
   projectKeys: { findUniqueOrThrow: vi.fn() },
   group: {
@@ -43,6 +44,7 @@ const mocks = vi.hoisted(() => ({
   deviceEnvelope: { updateMany: vi.fn(), deleteMany: vi.fn() },
   accessRefusalNotice: { deleteMany: vi.fn() },
   deviceFormerGroup: { deleteMany: vi.fn() },
+  keyRotationRecommendation: { deleteMany: vi.fn() },
   envelopeJob: { findUnique: vi.fn(), deleteMany: vi.fn() },
   auditEvent: { create: vi.fn() },
   countMissingEnvelopes: vi.fn(),
@@ -524,6 +526,7 @@ describe('GroupsController', () => {
         // The alerts about the group go; the refusals themselves stay.
         mocks.accessRefusalNotice,
         mocks.deviceFormerGroup,
+        mocks.keyRotationRecommendation,
         mocks.deviceEnvelope,
         mocks.groupDevice,
         mocks.groupInvitation,
@@ -763,6 +766,8 @@ describe('GroupsController', () => {
           data: { deletedAt: expect.any(Date) },
         });
         expect(mocks.kmsCall).not.toHaveBeenCalled();
+        // The project admin is asked to rotate the key.
+        expect(mocks.$executeRaw.mock.calls[0]).toContain('MEMBER_LEFT');
         expect(mocks.auditEvent.create).toHaveBeenCalledWith({
           data: {
             userId: member.id,
@@ -829,6 +834,7 @@ describe('GroupsController', () => {
         where: { device: { userId: target }, groupId, deletedAt: null },
         data: { deletedAt: expect.any(Date) },
       });
+      expect(mocks.$executeRaw.mock.calls[0]).toContain('MEMBER_REMOVED');
       expect(mocks.auditEvent.create).toHaveBeenCalledWith({
         data: {
           userId: admin.id,

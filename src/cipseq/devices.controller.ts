@@ -297,7 +297,7 @@ export class DevicesController {
       cipseqPrisma.$transaction(async (tx) => {
         const revoke =
           device.status === 'ACTIVE'
-            ? deviceEverywhereWrites(user.id, deviceId, tx)
+            ? deviceEverywhereWrites(user.id, deviceId, tx, 'DEVICE_DELETED')
             : [lockDevice(tx, deviceId)];
         for (const write of revoke) {
           await write;

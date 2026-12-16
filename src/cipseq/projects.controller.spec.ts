@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   releasePassphraseAttempt: vi.fn(),
   clearPassphraseAttempts: vi.fn(),
   $transaction: vi.fn(),
+  $executeRaw: vi.fn(),
   project: {
     create: vi.fn(),
     findFirst: vi.fn(),
@@ -39,6 +40,7 @@ const mocks = vi.hoisted(() => ({
   deviceEnvelope: { deleteMany: vi.fn() },
   accessRefusalNotice: { deleteMany: vi.fn() },
   deviceFormerGroup: { deleteMany: vi.fn() },
+  keyRotationRecommendation: { deleteMany: vi.fn() },
   envelopeJob: { findMany: vi.fn(), deleteMany: vi.fn() },
   auditEvent: { create: vi.fn() },
 }));
@@ -781,6 +783,7 @@ describe('ProjectsController', () => {
         // The alerts about its groups go; the refusals themselves stay.
         mocks.accessRefusalNotice,
         mocks.deviceFormerGroup,
+        mocks.keyRotationRecommendation,
         mocks.deviceEnvelope,
         mocks.groupDevice,
         mocks.groupInvitation,

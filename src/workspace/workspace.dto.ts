@@ -204,12 +204,24 @@ export const NOTIFICATION_TYPES = [
   'ACCESS_REFUSED',
   // A device in one of the user's groups was reported lost, before any attempt.
   'DEVICE_LOST',
-  // Project admin only: a lost device had this group's key.
+  // Project admin only: a device that had this group's key was lost, revoked or
+  // deleted, or its user removed or left.
   'KEY_ROTATION_RECOMMENDED',
   // The current Terms and Conditions aren't accepted yet (src/terms/terms.ts).
   'TERMS_ACCEPTANCE_REQUIRED',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+// Why KEY_ROTATION_RECOMMENDED was raised. DEVICE_LOST comes from the device's
+// owner reporting it lost; the rest from src/cipseq/revocations.ts.
+export const ROTATION_REASONS = [
+  'DEVICE_LOST',
+  'DEVICE_REVOKED',
+  'DEVICE_DELETED',
+  'MEMBER_REMOVED',
+  'MEMBER_LEFT',
+] as const;
+export type RotationReasonValue = (typeof ROTATION_REASONS)[number];
 
 const NULL_IF_GONE = 'Null if the account no longer exists';
 
@@ -366,9 +378,16 @@ export class WorkspaceNotification {
   @ApiPropertyOptional({
     type: 'integer',
     description:
-      "KEY_ROTATION_RECOMMENDED only: the newest key version the lost device had. Rotating the group's key past it clears the recommendation",
+      "KEY_ROTATION_RECOMMENDED only: the newest key version the device had. Rotating the group's key past it clears the recommendation",
   })
   keyVersion?: number;
+
+  @ApiPropertyOptional({
+    enum: ROTATION_REASONS,
+    description:
+      'KEY_ROTATION_RECOMMENDED only: why. DEVICE_LOST: its owner reported it lost. DEVICE_REVOKED: revoked from the group, the project or everywhere. DEVICE_DELETED: its owner deleted it. MEMBER_REMOVED: its user was removed from the group or the project. MEMBER_LEFT: its user left the group. `createdAt` is when it happened',
+  })
+  rotationReason?: RotationReasonValue;
 
   @ApiPropertyOptional({
     example: '2026-12',

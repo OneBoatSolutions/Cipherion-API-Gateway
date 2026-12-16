@@ -123,9 +123,13 @@ export class AccessRefusalsController {
     };
   }
 
-  // The recommendation also goes away on its own once the key is rotated.
+  // The recommendation also goes away on its own once the key is rotated. One
+  // notification can stand for both a lost device and its revocation, so this
+  // dismisses both.
   @ApiOperation({
-    summary: 'Dismiss the key rotation recommended after a device was lost',
+    summary: 'Dismiss a key rotation recommendation',
+    description:
+      'For KEY_ROTATION_RECOMMENDED in GET /workspace, raised after a device that had the key was lost, revoked or deleted, or its user removed or left. Dismissing it again answers 204. A later revocation of the same device raises it again.',
   })
   @ApiNoContentResponse({ description: 'Dismissed' })
   @ApiBadRequestResponse({ description: 'Invalid id' })
@@ -148,18 +152,26 @@ export class AccessRefusalsController {
     @Param('deviceId') deviceId: string,
   ): Promise<void> {
     await findGroupForAdmin(projectId, groupId, user.id);
-    const where = {
+    const lost = {
       deviceId,
       groupId,
       keyVersion: { not: null },
       device: { lostAt: { not: null } },
     };
+    const revoked = { deviceId, groupId };
+    const now = new Date();
     await cipseqPrisma.$transaction(async (tx) => {
-      const { count } = await tx.deviceFormerGroup.updateMany({
-        where: { ...where, rotationDismissedAt: null },
-        data: { rotationDismissedAt: new Date() },
-      });
-      if (count > 0) {
+      const [lostRows, revokedRows] = await Promise.all([
+        tx.deviceFormerGroup.updateMany({
+          where: { ...lost, rotationDismissedAt: null },
+          data: { rotationDismissedAt: now },
+        }),
+        tx.keyRotationRecommendation.updateMany({
+          where: { ...revoked, dismissedAt: null },
+          data: { dismissedAt: now },
+        }),
+      ]);
+      if (lostRows.count + revokedRows.count > 0) {
         await auditEvent(
           user.id,
           'group.rotation_recommendation_dismissed',
@@ -169,12 +181,17 @@ export class AccessRefusalsController {
         );
         return;
       }
-      if (
-        !(await tx.deviceFormerGroup.findFirst({
-          where,
+      const [lostRow, revokedRow] = await Promise.all([
+        tx.deviceFormerGroup.findFirst({
+          where: lost,
           select: { deviceId: true },
-        }))
-      ) {
+        }),
+        tx.keyRotationRecommendation.findFirst({
+          where: revoked,
+          select: { deviceId: true },
+        }),
+      ]);
+      if (!lostRow && !revokedRow) {
         throw new NotFoundException();
       }
     });
