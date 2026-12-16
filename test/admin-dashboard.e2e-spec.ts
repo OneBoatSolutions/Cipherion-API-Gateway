@@ -1,4 +1,5 @@
 import { randomBytes } from 'node:crypto';
+import { Logger } from '@nestjs/common';
 import { Test, TestingModule } from '@nestjs/testing';
 import {
   FastifyAdapter,
@@ -13,8 +14,11 @@ import {
   FREE_PLAN_OVERRIDE,
 } from './../src/billing/paid-plan.js';
 import { cipseqPrisma } from './../src/lib/cipseq-prisma.js';
+import { setDebugWindow } from './../src/lib/debug-requests.js';
 import { prisma } from './../src/lib/prisma.js';
+import { redis } from './../src/lib/redis.js';
 import { hashAdminKey } from './../src/master/admin-keys.js';
+import { DEBUG_KEY } from './../src/master/debug-mode.js';
 import { useMasterEmailsForTests } from './../src/master/master-accounts.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { type SignedInUser, signUpVerified } from './helpers/users.js';
@@ -47,7 +51,7 @@ describe('Admin dashboard: master accounts, the free plan, profiles (e2e)', () =
   };
 
   const admin = (
-    method: 'GET' | 'POST' | 'PATCH' | 'DELETE',
+    method: 'GET' | 'POST' | 'PATCH' | 'PUT' | 'DELETE',
     path: string,
     payload?: object,
   ) =>
@@ -60,7 +64,7 @@ describe('Admin dashboard: master accounts, the free plan, profiles (e2e)', () =
 
   const asUser = (
     user: SignedInUser,
-    method: 'GET' | 'POST',
+    method: 'GET' | 'POST' | 'PUT',
     path: string,
     payload?: object,
   ) =>
@@ -114,6 +118,9 @@ describe('Admin dashboard: master accounts, the free plan, profiles (e2e)', () =
   });
 
   afterAll(async () => {
+    // Debug mode lives in the shared Redis: never left on.
+    await redis.del(DEBUG_KEY);
+    setDebugWindow(null);
     FREE_PLAN_OVERRIDE.limits = lifted;
     await cipseqPrisma.billingPlan.update({
       where: { id: freePlanId },
@@ -294,6 +301,79 @@ describe('Admin dashboard: master accounts, the free plan, profiles (e2e)', () =
         (await asUser(free, 'GET', `/master/users/${master.id}`)).statusCode,
       ).toBe(404);
       useMasterEmailsForTests([]);
+    });
+  });
+
+  describe('debug mode', () => {
+    it('prints every request while a master or an admin key has it on, then stops', async () => {
+      const log = vi.spyOn(Logger.prototype, 'log');
+      const printed = () =>
+        log.mock.calls
+          .map(([line]) => String(line))
+          .filter((line) => line.startsWith('MAIN '));
+      try {
+        // Only a master session or an admin key can see or change it.
+        expect((await asUser(free, 'GET', '/master/debug')).statusCode).toBe(
+          404,
+        );
+        useMasterEmailsForTests([master.email]);
+        const on = await asUser(master, 'PUT', '/master/debug', {
+          enabled: true,
+          minutes: 1,
+        });
+        expect(on.statusCode, on.body).toBe(200);
+        expect(on.json()).toMatchObject({
+          enabled: true,
+          enabledByUserId: master.id,
+          enabledWithKeyId: null,
+        });
+
+        log.mockClear();
+        await admin('GET', `/users/${free.id}`);
+        await admin('DELETE', `/masters/${encodeURIComponent(free.email)}`);
+        expect(printed()).toEqual([
+          expect.stringMatching(
+            new RegExp(
+              `^MAIN GET /api/v1/admin/users/${free.id} 200 [0-9]+ms key=${keyId}$`,
+            ),
+          ),
+          expect.stringMatching(
+            new RegExp(
+              `^MAIN DELETE /api/v1/admin/masters/:email 404 [0-9]+ms key=${keyId}$`,
+            ),
+          ),
+        ]);
+        expect(printed().join()).not.toContain(free.email);
+
+        const state = await admin('GET', '/debug');
+        expect(state.json()).toMatchObject({ enabled: true });
+        expect(
+          (await admin('PUT', '/debug', { enabled: true, minutes: 61 }))
+            .statusCode,
+        ).toBe(400);
+
+        const off = await admin('PUT', '/debug', { enabled: false });
+        expect(off.statusCode, off.body).toBe(200);
+        expect(off.json()).toMatchObject({ enabled: false, until: null });
+        expect(await redis.get(DEBUG_KEY)).toBeNull();
+
+        log.mockClear();
+        await admin('GET', '/debug');
+        expect(printed()).toEqual([]);
+
+        const actions = await cipseqPrisma.auditEvent.findMany({
+          where: { userId: master.id, action: { startsWith: 'debug.' } },
+          orderBy: { createdAt: 'asc' },
+          select: { action: true, metadata: true },
+        });
+        expect(actions).toMatchObject([
+          { action: 'debug.enabled' },
+          { action: 'debug.disabled', metadata: { keyId } },
+        ]);
+      } finally {
+        log.mockRestore();
+        useMasterEmailsForTests([]);
+      }
     });
   });
 });

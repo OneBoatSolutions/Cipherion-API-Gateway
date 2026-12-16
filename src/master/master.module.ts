@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AdminKeysController } from './admin-keys.controller.js';
+import { MasterDebugController } from './master-debug.controller.js';
 import { MasterMetricsController } from './master-metrics.controller.js';
 import { MasterUsersController } from './master-users.controller.js';
 
@@ -10,6 +11,7 @@ import { MasterUsersController } from './master-users.controller.js';
     MasterMetricsController,
     AdminKeysController,
     MasterUsersController,
+    MasterDebugController,
   ],
 })
 export class MasterModule {}

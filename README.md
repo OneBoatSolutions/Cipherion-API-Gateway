@@ -1101,6 +1101,21 @@ curl -H "Authorization: Bearer cip_admin_…" https://<gateway>/api/v1/admin/met
 - **Records:** creating and revoking are audited as `admin_key.created` and `admin_key.revoked`, and every master account is emailed each time.
 - **From a server only:** call `/admin/metrics` from the dashboard's backend. A key in browser code can be copied by anyone who opens the page, and the route isn't open to other sites' browsers (CORS).
 
+### Debug mode
+
+A master account (or an admin API key) can make the gateway print every request on its terminal for a while, to follow what's being called:
+
+| Method | Path                   | Who              | Description                                                                                          |
+| ------ | ---------------------- | ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/master/debug` | Master accounts  | `{ enabled, until, enabledByUserId, enabledWithKeyId }`                                              |
+| `PUT`  | `/api/v1/master/debug` | Master accounts  | `{ "enabled": true, "minutes": 15 }` (1–60, default 15) or `{ "enabled": false }`; returns the state |
+| `GET`  | `/api/v1/admin/debug`  | An admin API key | The same as `/master/debug`                                                                          |
+| `PUT`  | `/api/v1/admin/debug`  | An admin API key | The same as `/master/debug`                                                                          |
+
+- **What's printed:** one `[Debug]` line per request on both ports, after the answer is sent: the port, method, path without its query string, status, time taken, and the `user=`, `device=` or `key=` id (or `anonymous`), like `MAIN GET /api/v1/cipseq/projects/<id> 200 14ms user=<id>`. Never a body, header, cookie, token or email: a path parameter named `email`, `token` or `code`, or one that isn't a plain id, is printed as its `:name`, and a path that matches no route as `(unmatched)` (`src/lib/debug-requests.ts`).
+- **Always ends:** the switch is a Redis key with a TTL (`gateway:debug-mode`), read by every instance every 5 seconds; each instance also stops at the end time on its own, even while Redis is down. Changing it while Redis is down answers `503`. It's off after a restart only if its time has run out.
+- **Records:** turning it on or off is audited as `debug.enabled` or `debug.disabled` and emailed to every master account; running out isn't. The terminal says when printing starts and stops.
+
 ## Terms and Conditions
 
 Admin API keys publish versions of the Terms and Conditions; the newest one is current, and every user must accept it (`src/terms/`). The text and the acceptances are in the auth database (`termsVersion`, `termsAcceptance`).

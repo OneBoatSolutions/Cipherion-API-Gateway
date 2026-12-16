@@ -1,5 +1,6 @@
 import { Module } from '@nestjs/common';
 import { AdminBillingController } from './admin-billing.controller.js';
+import { AdminDebugController } from './admin-debug.controller.js';
 import { AdminMastersController } from './admin-masters.controller.js';
 import { AdminMetricsController } from './admin-metrics.controller.js';
 import { AdminTermsController } from './admin-terms.controller.js';
@@ -14,6 +15,7 @@ import { AdminUsersController } from './admin-users.controller.js';
     AdminBillingController,
     AdminMastersController,
     AdminUsersController,
+    AdminDebugController,
   ],
 })
 export class AdminModule {}
