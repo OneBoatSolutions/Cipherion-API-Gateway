@@ -19,6 +19,7 @@ const mocks = vi.hoisted(() => ({
   startEnvelopeJob: vi.fn(),
   wrapEnvelope: vi.fn(),
   $transaction: vi.fn(),
+  $executeRaw: vi.fn(),
   project: { findFirst: vi.fn() },
   group: { findFirst: vi.fn() },
   groupMember: { findFirst: vi.fn() },
@@ -43,6 +44,7 @@ vi.mock('./device-envelopes.js', () => ({
 vi.mock('../lib/cipseq-prisma.js', () => ({
   cipseqPrisma: {
     $transaction: mocks.$transaction,
+    $executeRaw: mocks.$executeRaw,
     project: mocks.project,
     group: mocks.group,
     groupMember: mocks.groupMember,

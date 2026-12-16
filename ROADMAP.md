@@ -107,6 +107,8 @@
 - [x] Add device requests to `/workspace` notifications
 - [x] Device registration and approval, with envelopes created by a background job that holds the passphrase in memory only
 - [x] Device and member revocation (soft delete all versions of the envelopes, with no rotation)
+- [x] Ask the project admin to rotate after every revocation of a device that had the group's key (member removed or left, device revoked or deleted): `KEY_ROTATION_RECOMMENDED` with `rotationReason`, until the key is rotated past the device's version or dismissed
+- [ ] Live notifications for the dashboard (server-sent events), then Web Push for installed web apps, including iPhone
 - [x] Show envelope jobs as in progress, stopped or completed, and resume a stopped one with the passphrase
 - [x] Certificate branch: port 3443, device certificates, enrol and renew, `POST /cipseq/crypto/encrypt` and `/decrypt`, Better Auth bearer plugin and fixed 1-day sessions. This is what delivers envelopes to devices, and proves a device is genuine
 - [x] TLS pin tooling (now `make pin-setup` and `make local-gateway` in the KMS repository) and docs for generating, delivering and rotating pins

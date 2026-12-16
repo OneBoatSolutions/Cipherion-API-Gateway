@@ -71,6 +71,7 @@ export const ModelName = {
   AccessRefusal: 'AccessRefusal',
   AccessRefusalNotice: 'AccessRefusalNotice',
   DeviceFormerGroup: 'DeviceFormerGroup',
+  KeyRotationRecommendation: 'KeyRotationRecommendation',
   MasterMetricsSnapshot: 'MasterMetricsSnapshot',
   AdminApiKey: 'AdminApiKey',
   ApiRequestStat: 'ApiRequestStat',
@@ -395,6 +396,20 @@ export const DeviceFormerGroupScalarFieldEnum = {
 } as const
 
 export type DeviceFormerGroupScalarFieldEnum = (typeof DeviceFormerGroupScalarFieldEnum)[keyof typeof DeviceFormerGroupScalarFieldEnum]
+
+
+export const KeyRotationRecommendationScalarFieldEnum = {
+  groupId: 'groupId',
+  deviceId: 'deviceId',
+  projectId: 'projectId',
+  reason: 'reason',
+  keyVersion: 'keyVersion',
+  revokedByUserId: 'revokedByUserId',
+  createdAt: 'createdAt',
+  dismissedAt: 'dismissedAt'
+} as const
+
+export type KeyRotationRecommendationScalarFieldEnum = (typeof KeyRotationRecommendationScalarFieldEnum)[keyof typeof KeyRotationRecommendationScalarFieldEnum]
 
 
 export const MasterMetricsSnapshotScalarFieldEnum = {

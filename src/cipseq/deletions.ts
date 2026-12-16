@@ -19,6 +19,8 @@ function groupContentWrites(scope: GroupScope) {
   return [
     cipseqPrisma.accessRefusalNotice.deleteMany({ where: scope }),
     cipseqPrisma.deviceFormerGroup.deleteMany({ where: scope }),
+    // There's no key left to rotate.
+    cipseqPrisma.keyRotationRecommendation.deleteMany({ where: scope }),
     cipseqPrisma.deviceEnvelope.deleteMany({ where: scope }),
     cipseqPrisma.groupDevice.deleteMany({ where: scope }),
     cipseqPrisma.groupInvitation.deleteMany({ where: scope }),

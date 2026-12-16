@@ -142,6 +142,11 @@ export type AccessRefusalNotice = Prisma.AccessRefusalNoticeModel
  */
 export type DeviceFormerGroup = Prisma.DeviceFormerGroupModel
 /**
+ * Model KeyRotationRecommendation
+ * 
+ */
+export type KeyRotationRecommendation = Prisma.KeyRotationRecommendationModel
+/**
  * Model MasterMetricsSnapshot
  * 
  */

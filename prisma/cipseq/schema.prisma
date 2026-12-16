@@ -100,18 +100,19 @@ model Group {
   // refer to it.
   deletedAt   DateTime?
 
-  project        Project               @relation(fields: [projectId], references: [id])
-  keys           GroupKeys?
-  keyVersions    GroupKeyVersion[]
-  members        GroupMember[]
-  invitations    GroupInvitation[]
-  devices        GroupDevice[]
-  envelopes      DeviceEnvelope[]
-  envelopeJob    EnvelopeJob?
-  deliveries     EnvelopeDelivery[]
-  accessRefusals AccessRefusal[]
-  refusalNotices AccessRefusalNotice[]
-  formerDevices  DeviceFormerGroup[]
+  project                 Project                     @relation(fields: [projectId], references: [id])
+  keys                    GroupKeys?
+  keyVersions             GroupKeyVersion[]
+  members                 GroupMember[]
+  invitations             GroupInvitation[]
+  devices                 GroupDevice[]
+  envelopes               DeviceEnvelope[]
+  envelopeJob             EnvelopeJob?
+  deliveries              EnvelopeDelivery[]
+  accessRefusals          AccessRefusal[]
+  refusalNotices          AccessRefusalNotice[]
+  formerDevices           DeviceFormerGroup[]
+  rotationRecommendations KeyRotationRecommendation[]
 
   @@index([projectId])
   @@index([archivedAt])
@@ -239,14 +240,15 @@ model Device {
   // fetch). Written only when it changes. Null until a new engine reports one.
   engineVersion String?
 
-  groups              GroupDevice[]
-  envelopes           DeviceEnvelope[]
-  certificates        DeviceCertificate[]
-  certificateAttempts DeviceCertificateAttempt[]
-  deliveries          EnvelopeDelivery[]
-  accessRefusals      AccessRefusal[]
-  refusalNotices      AccessRefusalNotice[]
-  formerGroups        DeviceFormerGroup[]
+  groups                  GroupDevice[]
+  envelopes               DeviceEnvelope[]
+  certificates            DeviceCertificate[]
+  certificateAttempts     DeviceCertificateAttempt[]
+  deliveries              EnvelopeDelivery[]
+  accessRefusals          AccessRefusal[]
+  refusalNotices          AccessRefusalNotice[]
+  formerGroups            DeviceFormerGroup[]
+  rotationRecommendations KeyRotationRecommendation[]
 
   @@index([userId])
   @@map("device")
@@ -615,6 +617,42 @@ model DeviceFormerGroup {
   @@map("deviceFormerGroup")
 }
 
+// Why a group's key should be rotated: a device that had it lost its access
+// (src/cipseq/revocations.ts). A lost device's recommendation comes from
+// DeviceFormerGroup instead.
+enum RotationReason {
+  MEMBER_REMOVED
+  MEMBER_LEFT
+  DEVICE_REVOKED
+  DEVICE_DELETED
+}
+
+// The project admin is asked to rotate a group's key after a device that had
+// an envelope for it lost its access. Shown in GET /workspace until the key is
+// rotated past keyVersion, or dismissed. One row per group and device: a new
+// revocation of the same device raises it again. Removed with the group
+// (deletions.ts). The cascades only matter to test cleanup: groups and
+// devices are never really deleted, their rows stay.
+model KeyRotationRecommendation {
+  groupId         String         @db.Uuid
+  deviceId        String
+  projectId       String         @db.Uuid
+  reason          RotationReason
+  // The newest key version the device had an envelope for.
+  keyVersion      Int
+  revokedByUserId String
+  createdAt       DateTime       @default(now())
+  dismissedAt     DateTime?
+
+  group  Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, deviceId])
+  @@index([projectId, dismissedAt])
+  @@index([deviceId])
+  @@map("keyRotationRecommendation")
+}
+
 // The latest GET /master/metrics response, computed in the background at
 // 00:00, 06:00, 12:00 and 18:00 UTC (src/master/master-metrics-snapshot.ts).
 // One row, id "master", overwritten each time. Counts only, no user data.
@@ -903,9 +941,9 @@ model SeatChange {
 // Each webhook event, stored once, so a resent event changes nothing twice.
 // Never the payload: it carries contact details and card hints.
 model PaymentEvent {
-  provider       BillingProvider
-  eventId        String
-  type           String
+  provider          BillingProvider
+  eventId           String
+  type              String
   // The subscription it was about, when there is one.
   subscriptionId    String?
   // The payment it was about (Razorpay: pay_…), so support can find a failed

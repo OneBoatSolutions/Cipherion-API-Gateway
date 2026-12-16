@@ -417,6 +417,7 @@ export const ModelName = {
   AccessRefusal: 'AccessRefusal',
   AccessRefusalNotice: 'AccessRefusalNotice',
   DeviceFormerGroup: 'DeviceFormerGroup',
+  KeyRotationRecommendation: 'KeyRotationRecommendation',
   MasterMetricsSnapshot: 'MasterMetricsSnapshot',
   AdminApiKey: 'AdminApiKey',
   ApiRequestStat: 'ApiRequestStat',
@@ -445,7 +446,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "project" | "projectKeys" | "projectKeyVersion" | "group" | "groupKeys" | "groupKeyVersion" | "groupMember" | "groupInvitation" | "device" | "deviceCertificate" | "deviceCertificateAttempt" | "deviceCertificateNotice" | "groupDevice" | "deviceEnvelope" | "envelopeJob" | "auditEvent" | "envelopeDelivery" | "accessRefusal" | "accessRefusalNotice" | "deviceFormerGroup" | "masterMetricsSnapshot" | "adminApiKey" | "apiRequestStat" | "billingPlan" | "billingPrice" | "billingCustomer" | "subscription" | "billingInvoice" | "seatChange" | "paymentEvent" | "billingRefund" | "billingAlert" | "billingDispute"
+    modelProps: "project" | "projectKeys" | "projectKeyVersion" | "group" | "groupKeys" | "groupKeyVersion" | "groupMember" | "groupInvitation" | "device" | "deviceCertificate" | "deviceCertificateAttempt" | "deviceCertificateNotice" | "groupDevice" | "deviceEnvelope" | "envelopeJob" | "auditEvent" | "envelopeDelivery" | "accessRefusal" | "accessRefusalNotice" | "deviceFormerGroup" | "keyRotationRecommendation" | "masterMetricsSnapshot" | "adminApiKey" | "apiRequestStat" | "billingPlan" | "billingPrice" | "billingCustomer" | "subscription" | "billingInvoice" | "seatChange" | "paymentEvent" | "billingRefund" | "billingAlert" | "billingDispute"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -1929,6 +1930,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         }
       }
     }
+    KeyRotationRecommendation: {
+      payload: Prisma.$KeyRotationRecommendationPayload<ExtArgs>
+      fields: Prisma.KeyRotationRecommendationFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.KeyRotationRecommendationFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KeyRotationRecommendationPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.KeyRotationRecommendationFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KeyRotationRecommendationPayload>
+        }
+        findFirst: {
+          args: Prisma.KeyRotationRecommendationFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KeyRotationRecommendationPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.KeyRotationRecommendationFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KeyRotationRecommendationPayload>
+        }
+        findMany: {
+          args: Prisma.KeyRotationRecommendationFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KeyRotationRecommendationPayload>[]
+        }
+        create: {
+          args: Prisma.KeyRotationRecommendationCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KeyRotationRecommendationPayload>
+        }
+        createMany: {
+          args: Prisma.KeyRotationRecommendationCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.KeyRotationRecommendationCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KeyRotationRecommendationPayload>[]
+        }
+        delete: {
+          args: Prisma.KeyRotationRecommendationDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KeyRotationRecommendationPayload>
+        }
+        update: {
+          args: Prisma.KeyRotationRecommendationUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KeyRotationRecommendationPayload>
+        }
+        deleteMany: {
+          args: Prisma.KeyRotationRecommendationDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.KeyRotationRecommendationUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.KeyRotationRecommendationUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KeyRotationRecommendationPayload>[]
+        }
+        upsert: {
+          args: Prisma.KeyRotationRecommendationUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$KeyRotationRecommendationPayload>
+        }
+        aggregate: {
+          args: Prisma.KeyRotationRecommendationAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateKeyRotationRecommendation>
+        }
+        groupBy: {
+          args: Prisma.KeyRotationRecommendationGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.KeyRotationRecommendationGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.KeyRotationRecommendationCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.KeyRotationRecommendationCountAggregateOutputType> | number
+        }
+      }
+    }
     MasterMetricsSnapshot: {
       payload: Prisma.$MasterMetricsSnapshotPayload<ExtArgs>
       fields: Prisma.MasterMetricsSnapshotFieldRefs
@@ -3225,6 +3300,20 @@ export const DeviceFormerGroupScalarFieldEnum = {
 export type DeviceFormerGroupScalarFieldEnum = (typeof DeviceFormerGroupScalarFieldEnum)[keyof typeof DeviceFormerGroupScalarFieldEnum]
 
 
+export const KeyRotationRecommendationScalarFieldEnum = {
+  groupId: 'groupId',
+  deviceId: 'deviceId',
+  projectId: 'projectId',
+  reason: 'reason',
+  keyVersion: 'keyVersion',
+  revokedByUserId: 'revokedByUserId',
+  createdAt: 'createdAt',
+  dismissedAt: 'dismissedAt'
+} as const
+
+export type KeyRotationRecommendationScalarFieldEnum = (typeof KeyRotationRecommendationScalarFieldEnum)[keyof typeof KeyRotationRecommendationScalarFieldEnum]
+
+
 export const MasterMetricsSnapshotScalarFieldEnum = {
   id: 'id',
   generatedAt: 'generatedAt',
@@ -3776,6 +3865,20 @@ export type ListEnumAccessRefusalReasonFieldRefInput<$PrismaModel> = FieldRefInp
 
 
 /**
+ * Reference to a field of type 'RotationReason'
+ */
+export type EnumRotationReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RotationReason'>
+    
+
+
+/**
+ * Reference to a field of type 'RotationReason[]'
+ */
+export type ListEnumRotationReasonFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RotationReason[]'>
+    
+
+
+/**
  * Reference to a field of type 'RequestListener'
  */
 export type EnumRequestListenerFieldRefInput<$PrismaModel> = FieldRefInputType<$PrismaModel, 'RequestListener'>
@@ -4134,6 +4237,7 @@ export type GlobalOmitConfig = {
   accessRefusal?: Prisma.AccessRefusalOmit
   accessRefusalNotice?: Prisma.AccessRefusalNoticeOmit
   deviceFormerGroup?: Prisma.DeviceFormerGroupOmit
+  keyRotationRecommendation?: Prisma.KeyRotationRecommendationOmit
   masterMetricsSnapshot?: Prisma.MasterMetricsSnapshotOmit
   adminApiKey?: Prisma.AdminApiKeyOmit
   apiRequestStat?: Prisma.ApiRequestStatOmit

@@ -138,6 +138,16 @@ export const AccessRefusalReason = {
 export type AccessRefusalReason = (typeof AccessRefusalReason)[keyof typeof AccessRefusalReason]
 
 
+export const RotationReason = {
+  MEMBER_REMOVED: 'MEMBER_REMOVED',
+  MEMBER_LEFT: 'MEMBER_LEFT',
+  DEVICE_REVOKED: 'DEVICE_REVOKED',
+  DEVICE_DELETED: 'DEVICE_DELETED'
+} as const
+
+export type RotationReason = (typeof RotationReason)[keyof typeof RotationReason]
+
+
 export const RequestListener = {
   MAIN: 'MAIN',
   ENGINE: 'ENGINE'

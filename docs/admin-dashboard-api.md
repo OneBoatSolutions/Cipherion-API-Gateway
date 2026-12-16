@@ -1,6 +1,6 @@
 # API changes for the admin dashboard
 
-These are the gateway's routes for the admin dashboard, merged into `dev` up to PR #56. Master accounts, the free plan as a tier and user profiles (sections 4, 8 and 9) came in #56. The customer-facing changes for the CipSeq frontend are in [api-changes-for-frontend.md](api-changes-for-frontend.md).
+These are the gateway's routes for the admin dashboard, merged into `dev` up to PR #57. Master accounts, the free plan as a tier and user profiles (sections 4, 8 and 9) came in #56; debug mode (section 10) in #57. The customer-facing changes for the CipSeq frontend are in [api-changes-for-frontend.md](api-changes-for-frontend.md).
 
 - **Base path:** `/api/v1`
 - **Swagger:** every route is in the console port's `/docs`, under the `master` and `admin` tags, with its full schema.
@@ -8,19 +8,19 @@ These are the gateway's routes for the admin dashboard, merged into `dev` up to 
 
 ## Summary
 
-| #   | Change                            | Routes                                                                                         | Credential                                  | PR             |
-| --- | --------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- | -------------- |
-| 1   | Platform statistics               | `GET /master/metrics`, `GET /admin/metrics`                                                    | Master session, or admin key                | #44, #49       |
-| 2   | Admin API keys                    | `POST /master/admin-keys/list`, `POST /master/admin-keys`, `DELETE /master/admin-keys/:keyId`  | Master session plus password                | #49            |
-| 3   | Terms and Conditions              | `POST /admin/terms`, `GET /admin/terms`, `GET /admin/terms/:termsVersionId`                    | Admin key                                   | #52            |
-| 4   | Tiers and prices                  | `/admin/billing/plans…`, `/admin/billing/prices/:priceId`                                      | Admin key                                   | #53, #54       |
-| 4   | The free plan as a tier           | `/admin/billing/plans…` (the `free` tier)                                                      | Admin key                                   | #56            |
-| 5   | Company plans                     | `/admin/billing/company-subscriptions…`                                                        | Admin key                                   | #54            |
-| 6   | Billing support: lookups, re-sync | `GET /admin/billing/customers`, `POST …/customers/:userId/resync`, `GET …/payments/:paymentId` | Admin key                                   | #55            |
-| 7   | Alerts and refunds                | `/admin/billing/alerts…`, `/admin/billing/refunds`                                             | Admin key (refunds: plus a master password) | #55            |
-| 8   | Master accounts                   | `GET /admin/masters`, `POST /admin/masters`, `DELETE /admin/masters/:email`                    | Admin key                                   | #56            |
-| 9   | User profiles                     | `GET /admin/users/:userId`, `GET /master/users/:userId`                                        | Admin key, or master session                | #56            |
-| 10  | Debug mode                        | `GET`/`PUT /admin/debug`, `GET`/`PUT /master/debug`                                            | Admin key, or master session                | Not merged yet |
+| #   | Change                            | Routes                                                                                         | Credential                                  | PR       |
+| --- | --------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- | -------- |
+| 1   | Platform statistics               | `GET /master/metrics`, `GET /admin/metrics`                                                    | Master session, or admin key                | #44, #49 |
+| 2   | Admin API keys                    | `POST /master/admin-keys/list`, `POST /master/admin-keys`, `DELETE /master/admin-keys/:keyId`  | Master session plus password                | #49      |
+| 3   | Terms and Conditions              | `POST /admin/terms`, `GET /admin/terms`, `GET /admin/terms/:termsVersionId`                    | Admin key                                   | #52      |
+| 4   | Tiers and prices                  | `/admin/billing/plans…`, `/admin/billing/prices/:priceId`                                      | Admin key                                   | #53, #54 |
+| 4   | The free plan as a tier           | `/admin/billing/plans…` (the `free` tier)                                                      | Admin key                                   | #56      |
+| 5   | Company plans                     | `/admin/billing/company-subscriptions…`                                                        | Admin key                                   | #54      |
+| 6   | Billing support: lookups, re-sync | `GET /admin/billing/customers`, `POST …/customers/:userId/resync`, `GET …/payments/:paymentId` | Admin key                                   | #55      |
+| 7   | Alerts and refunds                | `/admin/billing/alerts…`, `/admin/billing/refunds`                                             | Admin key (refunds: plus a master password) | #55      |
+| 8   | Master accounts                   | `GET /admin/masters`, `POST /admin/masters`, `DELETE /admin/masters/:email`                    | Admin key                                   | #56      |
+| 9   | User profiles                     | `GET /admin/users/:userId`, `GET /master/users/:userId`                                        | Admin key, or master session                | #56      |
+| 10  | Debug mode                        | `GET`/`PUT /admin/debug`, `GET`/`PUT /master/debug`                                            | Admin key, or master session                | #57      |
 
 ## Credentials
 

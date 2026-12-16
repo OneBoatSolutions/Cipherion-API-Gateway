@@ -576,6 +576,23 @@ export type EnumCryptoOperationNullableWithAggregatesFilter<$PrismaModel = never
   _max?: Prisma.NestedEnumCryptoOperationNullableFilter<$PrismaModel>
 }
 
+export type EnumRotationReasonFilter<$PrismaModel = never> = {
+  equals?: $Enums.RotationReason | Prisma.EnumRotationReasonFieldRefInput<$PrismaModel>
+  in?: $Enums.RotationReason[] | Prisma.ListEnumRotationReasonFieldRefInput<$PrismaModel>
+  notIn?: $Enums.RotationReason[] | Prisma.ListEnumRotationReasonFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumRotationReasonFilter<$PrismaModel> | $Enums.RotationReason
+}
+
+export type EnumRotationReasonWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.RotationReason | Prisma.EnumRotationReasonFieldRefInput<$PrismaModel>
+  in?: $Enums.RotationReason[] | Prisma.ListEnumRotationReasonFieldRefInput<$PrismaModel>
+  notIn?: $Enums.RotationReason[] | Prisma.ListEnumRotationReasonFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumRotationReasonWithAggregatesFilter<$PrismaModel> | $Enums.RotationReason
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumRotationReasonFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumRotationReasonFilter<$PrismaModel>
+}
+
 export type JsonFilter<$PrismaModel = never> =
 | Prisma.PatchUndefined<
     Prisma.Either<Required<JsonFilterBase<$PrismaModel>>, Exclude<keyof Required<JsonFilterBase<$PrismaModel>>, 'path'>>,
@@ -1413,6 +1430,23 @@ export type NestedEnumCryptoOperationNullableWithAggregatesFilter<$PrismaModel =
   _count?: Prisma.NestedIntNullableFilter<$PrismaModel>
   _min?: Prisma.NestedEnumCryptoOperationNullableFilter<$PrismaModel>
   _max?: Prisma.NestedEnumCryptoOperationNullableFilter<$PrismaModel>
+}
+
+export type NestedEnumRotationReasonFilter<$PrismaModel = never> = {
+  equals?: $Enums.RotationReason | Prisma.EnumRotationReasonFieldRefInput<$PrismaModel>
+  in?: $Enums.RotationReason[] | Prisma.ListEnumRotationReasonFieldRefInput<$PrismaModel>
+  notIn?: $Enums.RotationReason[] | Prisma.ListEnumRotationReasonFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumRotationReasonFilter<$PrismaModel> | $Enums.RotationReason
+}
+
+export type NestedEnumRotationReasonWithAggregatesFilter<$PrismaModel = never> = {
+  equals?: $Enums.RotationReason | Prisma.EnumRotationReasonFieldRefInput<$PrismaModel>
+  in?: $Enums.RotationReason[] | Prisma.ListEnumRotationReasonFieldRefInput<$PrismaModel>
+  notIn?: $Enums.RotationReason[] | Prisma.ListEnumRotationReasonFieldRefInput<$PrismaModel>
+  not?: Prisma.NestedEnumRotationReasonWithAggregatesFilter<$PrismaModel> | $Enums.RotationReason
+  _count?: Prisma.NestedIntFilter<$PrismaModel>
+  _min?: Prisma.NestedEnumRotationReasonFilter<$PrismaModel>
+  _max?: Prisma.NestedEnumRotationReasonFilter<$PrismaModel>
 }
 
 export type NestedJsonFilter<$PrismaModel = never> =

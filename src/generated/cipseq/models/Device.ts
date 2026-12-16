@@ -238,6 +238,7 @@ export type DeviceWhereInput = {
   accessRefusals?: Prisma.AccessRefusalListRelationFilter
   refusalNotices?: Prisma.AccessRefusalNoticeListRelationFilter
   formerGroups?: Prisma.DeviceFormerGroupListRelationFilter
+  rotationRecommendations?: Prisma.KeyRotationRecommendationListRelationFilter
 }
 
 export type DeviceOrderByWithRelationInput = {
@@ -260,6 +261,7 @@ export type DeviceOrderByWithRelationInput = {
   accessRefusals?: Prisma.AccessRefusalOrderByRelationAggregateInput
   refusalNotices?: Prisma.AccessRefusalNoticeOrderByRelationAggregateInput
   formerGroups?: Prisma.DeviceFormerGroupOrderByRelationAggregateInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationOrderByRelationAggregateInput
 }
 
 export type DeviceWhereUniqueInput = Prisma.AtLeast<{
@@ -285,6 +287,7 @@ export type DeviceWhereUniqueInput = Prisma.AtLeast<{
   accessRefusals?: Prisma.AccessRefusalListRelationFilter
   refusalNotices?: Prisma.AccessRefusalNoticeListRelationFilter
   formerGroups?: Prisma.DeviceFormerGroupListRelationFilter
+  rotationRecommendations?: Prisma.KeyRotationRecommendationListRelationFilter
 }, "id">
 
 export type DeviceOrderByWithAggregationInput = {
@@ -341,6 +344,7 @@ export type DeviceCreateInput = {
   accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceUncheckedCreateInput = {
@@ -363,6 +367,7 @@ export type DeviceUncheckedCreateInput = {
   accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceUpdateInput = {
@@ -385,6 +390,7 @@ export type DeviceUpdateInput = {
   accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceUncheckedUpdateInput = {
@@ -407,6 +413,7 @@ export type DeviceUncheckedUpdateInput = {
   accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceCreateManyInput = {
@@ -618,6 +625,20 @@ export type DeviceUpdateOneRequiredWithoutFormerGroupsNestedInput = {
   update?: Prisma.XOR<Prisma.XOR<Prisma.DeviceUpdateToOneWithWhereWithoutFormerGroupsInput, Prisma.DeviceUpdateWithoutFormerGroupsInput>, Prisma.DeviceUncheckedUpdateWithoutFormerGroupsInput>
 }
 
+export type DeviceCreateNestedOneWithoutRotationRecommendationsInput = {
+  create?: Prisma.XOR<Prisma.DeviceCreateWithoutRotationRecommendationsInput, Prisma.DeviceUncheckedCreateWithoutRotationRecommendationsInput>
+  connectOrCreate?: Prisma.DeviceCreateOrConnectWithoutRotationRecommendationsInput
+  connect?: Prisma.DeviceWhereUniqueInput
+}
+
+export type DeviceUpdateOneRequiredWithoutRotationRecommendationsNestedInput = {
+  create?: Prisma.XOR<Prisma.DeviceCreateWithoutRotationRecommendationsInput, Prisma.DeviceUncheckedCreateWithoutRotationRecommendationsInput>
+  connectOrCreate?: Prisma.DeviceCreateOrConnectWithoutRotationRecommendationsInput
+  upsert?: Prisma.DeviceUpsertWithoutRotationRecommendationsInput
+  connect?: Prisma.DeviceWhereUniqueInput
+  update?: Prisma.XOR<Prisma.XOR<Prisma.DeviceUpdateToOneWithWhereWithoutRotationRecommendationsInput, Prisma.DeviceUpdateWithoutRotationRecommendationsInput>, Prisma.DeviceUncheckedUpdateWithoutRotationRecommendationsInput>
+}
+
 export type DeviceCreateWithoutCertificatesInput = {
   id: string
   userId: string
@@ -637,6 +658,7 @@ export type DeviceCreateWithoutCertificatesInput = {
   accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceUncheckedCreateWithoutCertificatesInput = {
@@ -658,6 +680,7 @@ export type DeviceUncheckedCreateWithoutCertificatesInput = {
   accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceCreateOrConnectWithoutCertificatesInput = {
@@ -695,6 +718,7 @@ export type DeviceUpdateWithoutCertificatesInput = {
   accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceUncheckedUpdateWithoutCertificatesInput = {
@@ -716,6 +740,7 @@ export type DeviceUncheckedUpdateWithoutCertificatesInput = {
   accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceCreateWithoutCertificateAttemptsInput = {
@@ -737,6 +762,7 @@ export type DeviceCreateWithoutCertificateAttemptsInput = {
   accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceUncheckedCreateWithoutCertificateAttemptsInput = {
@@ -758,6 +784,7 @@ export type DeviceUncheckedCreateWithoutCertificateAttemptsInput = {
   accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceCreateOrConnectWithoutCertificateAttemptsInput = {
@@ -795,6 +822,7 @@ export type DeviceUpdateWithoutCertificateAttemptsInput = {
   accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceUncheckedUpdateWithoutCertificateAttemptsInput = {
@@ -816,6 +844,7 @@ export type DeviceUncheckedUpdateWithoutCertificateAttemptsInput = {
   accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceCreateWithoutGroupsInput = {
@@ -837,6 +866,7 @@ export type DeviceCreateWithoutGroupsInput = {
   accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceUncheckedCreateWithoutGroupsInput = {
@@ -858,6 +888,7 @@ export type DeviceUncheckedCreateWithoutGroupsInput = {
   accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceCreateOrConnectWithoutGroupsInput = {
@@ -895,6 +926,7 @@ export type DeviceUpdateWithoutGroupsInput = {
   accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceUncheckedUpdateWithoutGroupsInput = {
@@ -916,6 +948,7 @@ export type DeviceUncheckedUpdateWithoutGroupsInput = {
   accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceCreateWithoutEnvelopesInput = {
@@ -937,6 +970,7 @@ export type DeviceCreateWithoutEnvelopesInput = {
   accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceUncheckedCreateWithoutEnvelopesInput = {
@@ -958,6 +992,7 @@ export type DeviceUncheckedCreateWithoutEnvelopesInput = {
   accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceCreateOrConnectWithoutEnvelopesInput = {
@@ -995,6 +1030,7 @@ export type DeviceUpdateWithoutEnvelopesInput = {
   accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceUncheckedUpdateWithoutEnvelopesInput = {
@@ -1016,6 +1052,7 @@ export type DeviceUncheckedUpdateWithoutEnvelopesInput = {
   accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceCreateWithoutDeliveriesInput = {
@@ -1037,6 +1074,7 @@ export type DeviceCreateWithoutDeliveriesInput = {
   accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceUncheckedCreateWithoutDeliveriesInput = {
@@ -1058,6 +1096,7 @@ export type DeviceUncheckedCreateWithoutDeliveriesInput = {
   accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceCreateOrConnectWithoutDeliveriesInput = {
@@ -1095,6 +1134,7 @@ export type DeviceUpdateWithoutDeliveriesInput = {
   accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceUncheckedUpdateWithoutDeliveriesInput = {
@@ -1116,6 +1156,7 @@ export type DeviceUncheckedUpdateWithoutDeliveriesInput = {
   accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceCreateWithoutAccessRefusalsInput = {
@@ -1137,6 +1178,7 @@ export type DeviceCreateWithoutAccessRefusalsInput = {
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceUncheckedCreateWithoutAccessRefusalsInput = {
@@ -1158,6 +1200,7 @@ export type DeviceUncheckedCreateWithoutAccessRefusalsInput = {
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceCreateOrConnectWithoutAccessRefusalsInput = {
@@ -1195,6 +1238,7 @@ export type DeviceUpdateWithoutAccessRefusalsInput = {
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceUncheckedUpdateWithoutAccessRefusalsInput = {
@@ -1216,6 +1260,7 @@ export type DeviceUncheckedUpdateWithoutAccessRefusalsInput = {
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceCreateWithoutRefusalNoticesInput = {
@@ -1237,6 +1282,7 @@ export type DeviceCreateWithoutRefusalNoticesInput = {
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutDeviceInput
   accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceUncheckedCreateWithoutRefusalNoticesInput = {
@@ -1258,6 +1304,7 @@ export type DeviceUncheckedCreateWithoutRefusalNoticesInput = {
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutDeviceInput
   accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutDeviceInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceCreateOrConnectWithoutRefusalNoticesInput = {
@@ -1295,6 +1342,7 @@ export type DeviceUpdateWithoutRefusalNoticesInput = {
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutDeviceNestedInput
   accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceUncheckedUpdateWithoutRefusalNoticesInput = {
@@ -1316,6 +1364,7 @@ export type DeviceUncheckedUpdateWithoutRefusalNoticesInput = {
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutDeviceNestedInput
   accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutDeviceNestedInput
   formerGroups?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceCreateWithoutFormerGroupsInput = {
@@ -1337,6 +1386,7 @@ export type DeviceCreateWithoutFormerGroupsInput = {
   deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutDeviceInput
   accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceUncheckedCreateWithoutFormerGroupsInput = {
@@ -1358,6 +1408,7 @@ export type DeviceUncheckedCreateWithoutFormerGroupsInput = {
   deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutDeviceInput
   accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutDeviceInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutDeviceInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedCreateNestedManyWithoutDeviceInput
 }
 
 export type DeviceCreateOrConnectWithoutFormerGroupsInput = {
@@ -1395,6 +1446,7 @@ export type DeviceUpdateWithoutFormerGroupsInput = {
   deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutDeviceNestedInput
   accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUpdateManyWithoutDeviceNestedInput
 }
 
 export type DeviceUncheckedUpdateWithoutFormerGroupsInput = {
@@ -1416,6 +1468,111 @@ export type DeviceUncheckedUpdateWithoutFormerGroupsInput = {
   deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutDeviceNestedInput
   accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutDeviceNestedInput
   refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutDeviceNestedInput
+  rotationRecommendations?: Prisma.KeyRotationRecommendationUncheckedUpdateManyWithoutDeviceNestedInput
+}
+
+export type DeviceCreateWithoutRotationRecommendationsInput = {
+  id: string
+  userId: string
+  name?: string | null
+  publicKey: string
+  status?: $Enums.DeviceStatus
+  revokedAt?: Date | string | null
+  deletedAt?: Date | string | null
+  os?: $Enums.DeviceOs | null
+  lostAt?: Date | string | null
+  createdAt?: Date | string
+  engineVersion?: string | null
+  groups?: Prisma.GroupDeviceCreateNestedManyWithoutDeviceInput
+  envelopes?: Prisma.DeviceEnvelopeCreateNestedManyWithoutDeviceInput
+  certificates?: Prisma.DeviceCertificateCreateNestedManyWithoutDeviceInput
+  certificateAttempts?: Prisma.DeviceCertificateAttemptCreateNestedManyWithoutDeviceInput
+  deliveries?: Prisma.EnvelopeDeliveryCreateNestedManyWithoutDeviceInput
+  accessRefusals?: Prisma.AccessRefusalCreateNestedManyWithoutDeviceInput
+  refusalNotices?: Prisma.AccessRefusalNoticeCreateNestedManyWithoutDeviceInput
+  formerGroups?: Prisma.DeviceFormerGroupCreateNestedManyWithoutDeviceInput
+}
+
+export type DeviceUncheckedCreateWithoutRotationRecommendationsInput = {
+  id: string
+  userId: string
+  name?: string | null
+  publicKey: string
+  status?: $Enums.DeviceStatus
+  revokedAt?: Date | string | null
+  deletedAt?: Date | string | null
+  os?: $Enums.DeviceOs | null
+  lostAt?: Date | string | null
+  createdAt?: Date | string
+  engineVersion?: string | null
+  groups?: Prisma.GroupDeviceUncheckedCreateNestedManyWithoutDeviceInput
+  envelopes?: Prisma.DeviceEnvelopeUncheckedCreateNestedManyWithoutDeviceInput
+  certificates?: Prisma.DeviceCertificateUncheckedCreateNestedManyWithoutDeviceInput
+  certificateAttempts?: Prisma.DeviceCertificateAttemptUncheckedCreateNestedManyWithoutDeviceInput
+  deliveries?: Prisma.EnvelopeDeliveryUncheckedCreateNestedManyWithoutDeviceInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedCreateNestedManyWithoutDeviceInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedCreateNestedManyWithoutDeviceInput
+  formerGroups?: Prisma.DeviceFormerGroupUncheckedCreateNestedManyWithoutDeviceInput
+}
+
+export type DeviceCreateOrConnectWithoutRotationRecommendationsInput = {
+  where: Prisma.DeviceWhereUniqueInput
+  create: Prisma.XOR<Prisma.DeviceCreateWithoutRotationRecommendationsInput, Prisma.DeviceUncheckedCreateWithoutRotationRecommendationsInput>
+}
+
+export type DeviceUpsertWithoutRotationRecommendationsInput = {
+  update: Prisma.XOR<Prisma.DeviceUpdateWithoutRotationRecommendationsInput, Prisma.DeviceUncheckedUpdateWithoutRotationRecommendationsInput>
+  create: Prisma.XOR<Prisma.DeviceCreateWithoutRotationRecommendationsInput, Prisma.DeviceUncheckedCreateWithoutRotationRecommendationsInput>
+  where?: Prisma.DeviceWhereInput
+}
+
+export type DeviceUpdateToOneWithWhereWithoutRotationRecommendationsInput = {
+  where?: Prisma.DeviceWhereInput
+  data: Prisma.XOR<Prisma.DeviceUpdateWithoutRotationRecommendationsInput, Prisma.DeviceUncheckedUpdateWithoutRotationRecommendationsInput>
+}
+
+export type DeviceUpdateWithoutRotationRecommendationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  publicKey?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
+  revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  os?: Prisma.NullableEnumDeviceOsFieldUpdateOperationsInput | $Enums.DeviceOs | null
+  lostAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  groups?: Prisma.GroupDeviceUpdateManyWithoutDeviceNestedInput
+  envelopes?: Prisma.DeviceEnvelopeUpdateManyWithoutDeviceNestedInput
+  certificates?: Prisma.DeviceCertificateUpdateManyWithoutDeviceNestedInput
+  certificateAttempts?: Prisma.DeviceCertificateAttemptUpdateManyWithoutDeviceNestedInput
+  deliveries?: Prisma.EnvelopeDeliveryUpdateManyWithoutDeviceNestedInput
+  accessRefusals?: Prisma.AccessRefusalUpdateManyWithoutDeviceNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUpdateManyWithoutDeviceNestedInput
+  formerGroups?: Prisma.DeviceFormerGroupUpdateManyWithoutDeviceNestedInput
+}
+
+export type DeviceUncheckedUpdateWithoutRotationRecommendationsInput = {
+  id?: Prisma.StringFieldUpdateOperationsInput | string
+  userId?: Prisma.StringFieldUpdateOperationsInput | string
+  name?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  publicKey?: Prisma.StringFieldUpdateOperationsInput | string
+  status?: Prisma.EnumDeviceStatusFieldUpdateOperationsInput | $Enums.DeviceStatus
+  revokedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  deletedAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  os?: Prisma.NullableEnumDeviceOsFieldUpdateOperationsInput | $Enums.DeviceOs | null
+  lostAt?: Prisma.NullableDateTimeFieldUpdateOperationsInput | Date | string | null
+  createdAt?: Prisma.DateTimeFieldUpdateOperationsInput | Date | string
+  engineVersion?: Prisma.NullableStringFieldUpdateOperationsInput | string | null
+  groups?: Prisma.GroupDeviceUncheckedUpdateManyWithoutDeviceNestedInput
+  envelopes?: Prisma.DeviceEnvelopeUncheckedUpdateManyWithoutDeviceNestedInput
+  certificates?: Prisma.DeviceCertificateUncheckedUpdateManyWithoutDeviceNestedInput
+  certificateAttempts?: Prisma.DeviceCertificateAttemptUncheckedUpdateManyWithoutDeviceNestedInput
+  deliveries?: Prisma.EnvelopeDeliveryUncheckedUpdateManyWithoutDeviceNestedInput
+  accessRefusals?: Prisma.AccessRefusalUncheckedUpdateManyWithoutDeviceNestedInput
+  refusalNotices?: Prisma.AccessRefusalNoticeUncheckedUpdateManyWithoutDeviceNestedInput
+  formerGroups?: Prisma.DeviceFormerGroupUncheckedUpdateManyWithoutDeviceNestedInput
 }
 
 
@@ -1432,6 +1589,7 @@ export type DeviceCountOutputType = {
   accessRefusals: number
   refusalNotices: number
   formerGroups: number
+  rotationRecommendations: number
 }
 
 export type DeviceCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
@@ -1443,6 +1601,7 @@ export type DeviceCountOutputTypeSelect<ExtArgs extends runtime.Types.Extensions
   accessRefusals?: boolean | DeviceCountOutputTypeCountAccessRefusalsArgs
   refusalNotices?: boolean | DeviceCountOutputTypeCountRefusalNoticesArgs
   formerGroups?: boolean | DeviceCountOutputTypeCountFormerGroupsArgs
+  rotationRecommendations?: boolean | DeviceCountOutputTypeCountRotationRecommendationsArgs
 }
 
 /**
@@ -1511,6 +1670,13 @@ export type DeviceCountOutputTypeCountFormerGroupsArgs<ExtArgs extends runtime.T
   where?: Prisma.DeviceFormerGroupWhereInput
 }
 
+/**
+ * DeviceCountOutputType without action
+ */
+export type DeviceCountOutputTypeCountRotationRecommendationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  where?: Prisma.KeyRotationRecommendationWhereInput
+}
+
 
 export type DeviceSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = runtime.Types.Extensions.GetSelect<{
   id?: boolean
@@ -1532,6 +1698,7 @@ export type DeviceSelect<ExtArgs extends runtime.Types.Extensions.InternalArgs =
   accessRefusals?: boolean | Prisma.Device$accessRefusalsArgs<ExtArgs>
   refusalNotices?: boolean | Prisma.Device$refusalNoticesArgs<ExtArgs>
   formerGroups?: boolean | Prisma.Device$formerGroupsArgs<ExtArgs>
+  rotationRecommendations?: boolean | Prisma.Device$rotationRecommendationsArgs<ExtArgs>
   _count?: boolean | Prisma.DeviceCountOutputTypeDefaultArgs<ExtArgs>
 }, ExtArgs["result"]["device"]>
 
@@ -1587,6 +1754,7 @@ export type DeviceInclude<ExtArgs extends runtime.Types.Extensions.InternalArgs 
   accessRefusals?: boolean | Prisma.Device$accessRefusalsArgs<ExtArgs>
   refusalNotices?: boolean | Prisma.Device$refusalNoticesArgs<ExtArgs>
   formerGroups?: boolean | Prisma.Device$formerGroupsArgs<ExtArgs>
+  rotationRecommendations?: boolean | Prisma.Device$rotationRecommendationsArgs<ExtArgs>
   _count?: boolean | Prisma.DeviceCountOutputTypeDefaultArgs<ExtArgs>
 }
 export type DeviceIncludeCreateManyAndReturn<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {}
@@ -1603,6 +1771,7 @@ export type $DevicePayload<ExtArgs extends runtime.Types.Extensions.InternalArgs
     accessRefusals: Prisma.$AccessRefusalPayload<ExtArgs>[]
     refusalNotices: Prisma.$AccessRefusalNoticePayload<ExtArgs>[]
     formerGroups: Prisma.$DeviceFormerGroupPayload<ExtArgs>[]
+    rotationRecommendations: Prisma.$KeyRotationRecommendationPayload<ExtArgs>[]
   }
   scalars: runtime.Types.Extensions.GetPayloadResult<{
     id: string
@@ -2018,6 +2187,7 @@ export interface Prisma__DeviceClient<T, Null = never, ExtArgs extends runtime.T
   accessRefusals<T extends Prisma.Device$accessRefusalsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Device$accessRefusalsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AccessRefusalPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   refusalNotices<T extends Prisma.Device$refusalNoticesArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Device$refusalNoticesArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$AccessRefusalNoticePayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   formerGroups<T extends Prisma.Device$formerGroupsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Device$formerGroupsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$DeviceFormerGroupPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
+  rotationRecommendations<T extends Prisma.Device$rotationRecommendationsArgs<ExtArgs> = {}>(args?: Prisma.Subset<T, Prisma.Device$rotationRecommendationsArgs<ExtArgs>>): Prisma.PrismaPromise<runtime.Types.Result.GetResult<Prisma.$KeyRotationRecommendationPayload<ExtArgs>, T, "findMany", GlobalOmitOptions> | Null>
   /**
    * Attaches callbacks for the resolution and/or rejection of the Promise.
    * @param onfulfilled The callback to execute when the Promise is resolved.
@@ -2640,6 +2810,30 @@ export type Device$formerGroupsArgs<ExtArgs extends runtime.Types.Extensions.Int
   take?: number
   skip?: number
   distinct?: Prisma.DeviceFormerGroupScalarFieldEnum | Prisma.DeviceFormerGroupScalarFieldEnum[]
+}
+
+/**
+ * Device.rotationRecommendations
+ */
+export type Device$rotationRecommendationsArgs<ExtArgs extends runtime.Types.Extensions.InternalArgs = runtime.Types.Extensions.DefaultArgs> = {
+  /**
+   * Select specific fields to fetch from the KeyRotationRecommendation
+   */
+  select?: Prisma.KeyRotationRecommendationSelect<ExtArgs> | null
+  /**
+   * Omit specific fields from the KeyRotationRecommendation
+   */
+  omit?: Prisma.KeyRotationRecommendationOmit<ExtArgs> | null
+  /**
+   * Choose, which related nodes to fetch as well
+   */
+  include?: Prisma.KeyRotationRecommendationInclude<ExtArgs> | null
+  where?: Prisma.KeyRotationRecommendationWhereInput
+  orderBy?: Prisma.KeyRotationRecommendationOrderByWithRelationInput | Prisma.KeyRotationRecommendationOrderByWithRelationInput[]
+  cursor?: Prisma.KeyRotationRecommendationWhereUniqueInput
+  take?: number
+  skip?: number
+  distinct?: Prisma.KeyRotationRecommendationScalarFieldEnum | Prisma.KeyRotationRecommendationScalarFieldEnum[]
 }
 
 /**

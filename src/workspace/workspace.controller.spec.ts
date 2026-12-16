@@ -12,6 +12,7 @@ const mocks = vi.hoisted(() => ({
   deviceCertificateNotice: { findMany: vi.fn() },
   accessRefusalNotice: { findMany: vi.fn() },
   deviceFormerGroup: { findMany: vi.fn() },
+  keyRotationRecommendation: { findMany: vi.fn() },
   userSettings: { findUnique: vi.fn() },
   accountProfile: { findUnique: vi.fn() },
   user: { findMany: vi.fn() },
@@ -27,6 +28,7 @@ vi.mock('../lib/cipseq-prisma.js', () => ({
     deviceCertificateNotice: mocks.deviceCertificateNotice,
     accessRefusalNotice: mocks.accessRefusalNotice,
     deviceFormerGroup: mocks.deviceFormerGroup,
+    keyRotationRecommendation: mocks.keyRotationRecommendation,
     device: mocks.device,
   },
 }));
@@ -108,6 +110,7 @@ describe('WorkspaceController', () => {
     mocks.deviceCertificateNotice.findMany.mockResolvedValue([]);
     mocks.accessRefusalNotice.findMany.mockResolvedValue([]);
     mocks.deviceFormerGroup.findMany.mockResolvedValue([]);
+    mocks.keyRotationRecommendation.findMany.mockResolvedValue([]);
     mocks.device.findMany.mockResolvedValue([]);
     mocks.user.findMany.mockResolvedValue([]);
   });
@@ -759,7 +762,90 @@ describe('WorkspaceController', () => {
           deviceOs: 'WINDOWS',
           deviceUserName: 'Grace',
           keyVersion: 3,
+          rotationReason: 'DEVICE_LOST',
           createdAt: later,
+        },
+      ]);
+    });
+
+    it('recommends a rotation after a revocation, one per group and device, the lost one winning', async () => {
+      mocks.project.findMany.mockResolvedValue([
+        projectRow('project-1', user.id),
+      ]);
+      mocks.group.findMany.mockResolvedValue([
+        groupRow('group-1', 'project-1', []),
+      ]);
+      const revokedAt = new Date('2026-12-16T09:00:00Z');
+      const lostAt = new Date('2026-12-16T10:00:00Z');
+      const group = (current: number) => ({
+        name: 'Finance',
+        projectId: 'project-1',
+        keys: { currentGdekVersion: current },
+      });
+      const revoked = (
+        deviceId: string,
+        reason: string,
+        keyVersion: number,
+        current: number,
+      ) => ({
+        deviceId,
+        groupId: 'group-1',
+        keyVersion,
+        reason,
+        createdAt: revokedAt,
+        device: { name: deviceId, os: 'MACOS', userId: 'user-2' },
+        group: group(current),
+      });
+      mocks.keyRotationRecommendation.findMany.mockResolvedValue([
+        revoked('dvc_a', 'MEMBER_REMOVED', 2, 2),
+        // Rotated since.
+        revoked('dvc_b', 'DEVICE_REVOKED', 1, 2),
+        // Also reported lost: one notification, as lost.
+        revoked('dvc_c', 'DEVICE_DELETED', 2, 2),
+      ]);
+      mocks.deviceFormerGroup.findMany.mockResolvedValue([
+        {
+          deviceId: 'dvc_c',
+          groupId: 'group-1',
+          keyVersion: 2,
+          device: { name: 'dvc_c', os: 'MACOS', userId: 'user-2', lostAt },
+          group: group(2),
+        },
+      ]);
+
+      const { notifications } = await controller.get(user);
+
+      expect(mocks.keyRotationRecommendation.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: {
+            projectId: { in: ['project-1'] },
+            dismissedAt: null,
+            group: { archivedAt: null, project: { archivedAt: null } },
+          },
+        }),
+      );
+      expect(
+        notifications
+          .filter(({ type }) => type === 'KEY_ROTATION_RECOMMENDED')
+          .map(({ deviceId, rotationReason, keyVersion, createdAt }) => ({
+            deviceId,
+            rotationReason,
+            keyVersion,
+            createdAt,
+          })),
+      ).toEqual([
+        // Newest first, like every notification.
+        {
+          deviceId: 'dvc_c',
+          rotationReason: 'DEVICE_LOST',
+          keyVersion: 2,
+          createdAt: lostAt,
+        },
+        {
+          deviceId: 'dvc_a',
+          rotationReason: 'MEMBER_REMOVED',
+          keyVersion: 2,
+          createdAt: revokedAt,
         },
       ]);
     });
@@ -768,6 +854,7 @@ describe('WorkspaceController', () => {
       await controller.get(user);
 
       expect(mocks.deviceFormerGroup.findMany).not.toHaveBeenCalled();
+      expect(mocks.keyRotationRecommendation.findMany).not.toHaveBeenCalled();
     });
   });
 

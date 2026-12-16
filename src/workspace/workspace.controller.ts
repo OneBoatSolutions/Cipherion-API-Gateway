@@ -48,11 +48,26 @@ import { TermsExempt } from '../terms/terms-exempt.decorator.js';
 import { pendingTerms, type TermsStatus } from '../terms/terms.js';
 import {
   type DeviceCertificateState,
+  type RotationReasonValue,
   WorkspaceNotification,
   WorkspaceResponse,
 } from './workspace.dto.js';
 
 const logger = new Logger('Workspace');
+
+interface RotationRecommendation {
+  deviceId: string;
+  groupId: string;
+  keyVersion: number;
+  reason: RotationReasonValue;
+  createdAt: Date;
+  device: {
+    name: string | null;
+    os: WorkspaceNotification['deviceOs'];
+    userId: string;
+  };
+  group: { name: string; projectId: string };
+}
 
 function certificateState(certificate: {
   notAfter: Date;
@@ -154,6 +169,7 @@ async function loadCipSeq(
     certificateNotices,
     refusalNotices,
     rotationCandidates,
+    revocationCandidates,
   ] = await Promise.all([
     managedGroupIds.length === 0
       ? []
@@ -315,14 +331,63 @@ async function loadCipSeq(
             },
           },
         }),
+    // A device that had the key lost its access (src/cipseq/revocations.ts).
+    // Narrowed below like the lost devices.
+    adminProjectIds.length === 0
+      ? []
+      : cipseqPrisma.keyRotationRecommendation.findMany({
+          where: {
+            projectId: { in: adminProjectIds },
+            dismissedAt: null,
+            group: { archivedAt: null, project: { archivedAt: null } },
+          },
+          select: {
+            deviceId: true,
+            groupId: true,
+            keyVersion: true,
+            reason: true,
+            createdAt: true,
+            device: { select: { name: true, os: true, userId: true } },
+            group: {
+              select: {
+                name: true,
+                projectId: true,
+                keys: { select: { currentGdekVersion: true } },
+              },
+            },
+          },
+        }),
   ]);
 
-  const rotations = rotationCandidates.filter(
-    ({ keyVersion, group }) =>
-      keyVersion !== null &&
-      group.keys !== null &&
-      group.keys.currentGdekVersion <= keyVersion,
-  );
+  // One per group and device, while the group's key is still one the device
+  // had. A lost device's own recommendation wins over its revocation's.
+  const stillCurrent = (
+    keyVersion: number | null,
+    keys: { currentGdekVersion: number } | null,
+  ): keyVersion is number =>
+    keyVersion !== null &&
+    keys !== null &&
+    keys.currentGdekVersion <= keyVersion;
+  const rotationsByKey = new Map<string, RotationRecommendation>();
+  for (const row of revocationCandidates) {
+    if (stillCurrent(row.keyVersion, row.group.keys)) {
+      rotationsByKey.set(`${row.groupId}:${row.deviceId}`, {
+        ...row,
+        keyVersion: row.keyVersion,
+      });
+    }
+  }
+  for (const row of rotationCandidates) {
+    if (stillCurrent(row.keyVersion, row.group.keys) && row.device.lostAt) {
+      rotationsByKey.set(`${row.groupId}:${row.deviceId}`, {
+        ...row,
+        keyVersion: row.keyVersion,
+        reason: 'DEVICE_LOST',
+        createdAt: row.device.lostAt,
+      });
+    }
+  }
+  const rotations = [...rotationsByKey.values()];
 
   const latestByDevice = new Map(
     latestEnvelopes.map((envelope) => [
@@ -556,7 +621,7 @@ async function loadCipSeq(
 
   for (const rotation of rotations) {
     const project = projectsById.get(rotation.group.projectId);
-    if (!project || !rotation.device.lostAt || rotation.keyVersion === null) {
+    if (!project) {
       continue;
     }
     notifications.push({
@@ -571,7 +636,8 @@ async function loadCipSeq(
       deviceOs: rotation.device.os,
       deviceUserName: nameOf(rotation.device.userId),
       keyVersion: rotation.keyVersion,
-      createdAt: rotation.device.lostAt,
+      rotationReason: rotation.reason,
+      createdAt: rotation.createdAt,
     });
   }
 
