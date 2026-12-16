@@ -275,6 +275,76 @@ describe('Admin dashboard: master accounts, the free plan, profiles (e2e)', () =
     });
   });
 
+  describe('user list', () => {
+    interface Page {
+      users: {
+        id: string;
+        email: string;
+        master: boolean;
+        plan: { code: string };
+      }[];
+      nextCursor: string | null;
+      total: number | null;
+    }
+    const list = async (params: Record<string, string>) => {
+      const response = await admin(
+        'GET',
+        `/users?${new URLSearchParams({ q: String(stamp), ...params })}`,
+      );
+      expect(response.statusCode, response.body).toBe(200);
+      return response.json<Page>();
+    };
+
+    it('pages through users with a cursor, searches and filters, for an admin key only', async () => {
+      // Only this file's users have the stamp in their email.
+      const first = await list({ limit: '1', sort: 'email', order: 'asc' });
+      expect(first.total).toBe(2);
+      expect(first.users.map(({ email }) => email)).toEqual([free.email]);
+      expect(first.nextCursor).not.toBeNull();
+      const second = await list({
+        limit: '1',
+        sort: 'email',
+        order: 'asc',
+        cursor: first.nextCursor!,
+      });
+      expect(second.total).toBeNull();
+      expect(second.users.map(({ email }) => email)).toEqual([master.email]);
+      expect(second.nextCursor).toBeNull();
+
+      // A cursor only continues the sort it came from.
+      expect(
+        (
+          await admin(
+            'GET',
+            `/users?${new URLSearchParams({ sort: 'name', cursor: first.nextCursor! })}`,
+          )
+        ).statusCode,
+      ).toBe(400);
+
+      useMasterEmailsForTests([master.email]);
+      const masters = await list({ plan: 'master' });
+      expect(masters.users).toMatchObject([
+        { id: master.id, master: true, plan: { code: 'master' } },
+      ]);
+      const frees = await list({ plan: 'free', verified: 'true' });
+      expect(frees.users).toMatchObject([
+        { id: free.id, master: false, plan: { code: 'free' } },
+      ]);
+      useMasterEmailsForTests([]);
+
+      expect((await list({ accountType: 'COMPANY' })).users).toEqual([]);
+      expect((await list({ q: free.id })).users).toMatchObject([
+        { id: free.id },
+      ]);
+      expect((await list({ q: '%' })).total).toBe(0);
+      expect((await admin('GET', '/users?limit=101')).statusCode).toBe(400);
+      // A master session can't list users.
+      expect((await asUser(master, 'GET', '/master/users')).statusCode).toBe(
+        404,
+      );
+    });
+  });
+
   describe('user profiles', () => {
     it("opens a user's profile with an admin key or a master session", async () => {
       const byKey = await admin('GET', `/users/${free.id}`);

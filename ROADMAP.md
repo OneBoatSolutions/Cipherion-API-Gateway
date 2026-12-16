@@ -80,7 +80,8 @@
 - [x] A user's profile for the admin dashboard, opened from the usage leaderboard (`GET /admin/users/:userId`, `GET /master/users/:userId`), and the leaderboard's real plan per user
 - [x] Debug mode for master accounts and the admin dashboard (`/master/debug`, `/admin/debug`): every request printed on the gateway terminal for 1 to 60 minutes, then off on its own; audited and emailed to every master account
 - [ ] Optionally leave the `/health` and `/ready` probes out of debug mode's lines, if container health checks make them too noisy
-- [ ] Search users by email or name in the admin dashboard, to open a profile without the leaderboard
+- [x] Search users by email or name in the admin dashboard, to open a profile without the leaderboard: `GET /admin/users` (admin key only), infinite scroll with a cursor, filters by plan, account type and verified, sort by sign-up date, name or email
+- [ ] A trigram index for the user search, if the user count grows large enough for `contains` to be slow
 - [ ] Show where a master account came from (`MASTER_EMAILS` or the dashboard) and warn before removing the last one
 - [ ] A support or admin tool to change an account type (today it's changed by hand in the database)
 - [x] Terms and Conditions: versions published with an admin API key (audited, every master account emailed), accepted by users within 30 days or before first use for new users, then required on every signed-in route but the workspace and the terms routes

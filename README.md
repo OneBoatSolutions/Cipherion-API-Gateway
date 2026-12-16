@@ -1102,6 +1102,10 @@ curl -H "Authorization: Bearer cip_admin_…" https://<gateway>/api/v1/admin/met
 - **Records:** creating and revoking are audited as `admin_key.created` and `admin_key.revoked`, and every master account is emailed each time.
 - **From a server only:** call `/admin/metrics` from the dashboard's backend. A key in browser code can be copied by anyone who opens the page, and the route isn't open to other sites' browsers (CORS).
 
+### User list
+
+`GET /api/v1/admin/users` (admin API key only) lists every account for the admin dashboard, for infinite scroll: `q` (part of the name or email, or an exact id), `plan` (`free`, `master` or a tier code), `accountType` (`INDIVIDUAL`, `COMPANY`, `NONE`), `verified`, `sort` (`createdAt`, `name`, `email`), `order`, `limit` (1–100, default 25) and `cursor`. It answers `{ users, nextCursor, total }`; `total` is on the first page only. Pages are keyset pages over the auth database's `user` table, ordered by the sort column then the id, so none repeats or skips a row (`src/admin/user-list.ts`). Each row has the account, `master`, `plan`, `lastSignInAt`, `projectsAdministered` and `devices`, read for the whole page at once; never the phone number. The `plan` filter reads the paying users from CipSeq first (`paidTiers()`, the same rule as `paidPlanFor()`).
+
 ### Debug mode
 
 A master account (or an admin API key) can make the gateway print every request on its terminal for a while, to follow what's being called:
