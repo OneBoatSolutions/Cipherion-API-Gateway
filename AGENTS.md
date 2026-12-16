@@ -57,6 +57,7 @@ Always pass `--config` to Prisma commands: `prisma7.config.ts` for the auth data
 
 - Add every new environment variable to the Joi schema in `src/config/env.schema.ts`, to `.env.example` and to the variables table in `README.md`.
 - Never commit `.env`, `.env.dev`, `.env.prod` or secrets.
+- Never pass a `logger` option to a second `NestFactory.create` (such as the docs-only engine app in `src/openapi.ts`): Nest applies it to the shared `Logger`, so `logger: false` silences the whole gateway. Build such an app inside `withQuietNestApp()` (`src/lib/quiet-nest-app.ts`); `test/startup-logging.e2e-spec.ts` checks it.
 - Run `npm run lint` and `npm run test` before calling a change finished.
 
 ---
