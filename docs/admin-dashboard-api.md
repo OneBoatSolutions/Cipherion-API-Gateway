@@ -8,19 +8,20 @@ These are the gateway's routes for the admin dashboard, merged into `dev` up to 
 
 ## Summary
 
-| #   | Change                            | Routes                                                                                         | Credential                                  | PR       |
-| --- | --------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- | -------- |
-| 1   | Platform statistics               | `GET /master/metrics`, `GET /admin/metrics`                                                    | Master session, or admin key                | #44, #49 |
-| 2   | Admin API keys                    | `POST /master/admin-keys/list`, `POST /master/admin-keys`, `DELETE /master/admin-keys/:keyId`  | Master session plus password                | #49      |
-| 3   | Terms and Conditions              | `POST /admin/terms`, `GET /admin/terms`, `GET /admin/terms/:termsVersionId`                    | Admin key                                   | #52      |
-| 4   | Tiers and prices                  | `/admin/billing/plans…`, `/admin/billing/prices/:priceId`                                      | Admin key                                   | #53, #54 |
-| 4   | The free plan as a tier           | `/admin/billing/plans…` (the `free` tier)                                                      | Admin key                                   | #56      |
-| 5   | Company plans                     | `/admin/billing/company-subscriptions…`                                                        | Admin key                                   | #54      |
-| 6   | Billing support: lookups, re-sync | `GET /admin/billing/customers`, `POST …/customers/:userId/resync`, `GET …/payments/:paymentId` | Admin key                                   | #55      |
-| 7   | Alerts and refunds                | `/admin/billing/alerts…`, `/admin/billing/refunds`                                             | Admin key (refunds: plus a master password) | #55      |
-| 8   | Master accounts                   | `GET /admin/masters`, `POST /admin/masters`, `DELETE /admin/masters/:email`                    | Admin key                                   | #56      |
-| 9   | User profiles                     | `GET /admin/users/:userId`, `GET /master/users/:userId`                                        | Admin key, or master session                | #56      |
-| 10  | Debug mode                        | `GET`/`PUT /admin/debug`, `GET`/`PUT /master/debug`                                            | Admin key, or master session                | #57      |
+| #   | Change                            | Routes                                                                                         | Credential                                  | PR             |
+| --- | --------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- | -------------- |
+| 1   | Platform statistics               | `GET /master/metrics`, `GET /admin/metrics`                                                    | Master session, or admin key                | #44, #49       |
+| 2   | Admin API keys                    | `POST /master/admin-keys/list`, `POST /master/admin-keys`, `DELETE /master/admin-keys/:keyId`  | Master session plus password                | #49            |
+| 3   | Terms and Conditions              | `POST /admin/terms`, `GET /admin/terms`, `GET /admin/terms/:termsVersionId`                    | Admin key                                   | #52            |
+| 4   | Tiers and prices                  | `/admin/billing/plans…`, `/admin/billing/prices/:priceId`                                      | Admin key                                   | #53, #54       |
+| 4   | The free plan as a tier           | `/admin/billing/plans…` (the `free` tier)                                                      | Admin key                                   | #56            |
+| 5   | Company plans                     | `/admin/billing/company-subscriptions…`                                                        | Admin key                                   | #54            |
+| 6   | Billing support: lookups, re-sync | `GET /admin/billing/customers`, `POST …/customers/:userId/resync`, `GET …/payments/:paymentId` | Admin key                                   | #55            |
+| 7   | Alerts and refunds                | `/admin/billing/alerts…`, `/admin/billing/refunds`                                             | Admin key (refunds: plus a master password) | #55            |
+| 8   | Master accounts                   | `GET /admin/masters`, `POST /admin/masters`, `DELETE /admin/masters/:email`                    | Admin key                                   | #56            |
+| 9   | User profiles                     | `GET /admin/users/:userId`, `GET /master/users/:userId`                                        | Admin key, or master session                | #56            |
+| 10  | Debug mode                        | `GET`/`PUT /admin/debug`, `GET`/`PUT /master/debug`                                            | Admin key, or master session                | #57            |
+| 11  | User list                         | `GET /admin/users`                                                                             | Admin key                                   | Not merged yet |
 
 ## Credentials
 
@@ -576,6 +577,57 @@ One line per request, after the answer is sent:
 ```
 
 The port (`MAIN` or `ENGINE`), the method, the path without its query string, the status, the time taken, and who called: `user=`, `device=`, `key=` (an admin key's id) or `anonymous`. Never a body, a header, a cookie, a token or an email: a path part that could hold one (an email, a token, anything that isn't a plain id) is printed as its name, like `:email` above, and a path that matches no route is printed as `(unmatched)`.
+
+---
+
+## 11. User list (admin key)
+
+`GET /admin/users` lists every account, for an infinite-scroll table with search and filters. Only an admin key can use it; a master session can't. Clicking a row opens the profile in section 9 with the row's `id`.
+
+### Query parameters
+
+All optional.
+
+| Parameter     | Values                                 | Meaning                                                                                                                                         |
+| ------------- | -------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `q`           | Up to 100 characters                   | Part of the name or email, any case (`%` and `_` are matched as typed). An exact user id matches too                                            |
+| `plan`        | `free`, `master` or a tier code        | The plan whose limits apply now, as in the profile. A tier code comes from `GET /admin/billing/plans`; an unknown one matches nobody            |
+| `accountType` | `INDIVIDUAL`, `COMPANY`, `NONE`        | `NONE`: not chosen yet                                                                                                                          |
+| `verified`    | `true`, `false`                        | Whether the email is verified                                                                                                                   |
+| `sort`        | `createdAt` (default), `name`, `email` |                                                                                                                                                 |
+| `order`       | `asc`, `desc`                          | Default `desc` (newest first) for `createdAt`, `asc` otherwise                                                                                  |
+| `limit`       | 1 to 100, default 25                   | Rows per page                                                                                                                                   |
+| `cursor`      | The previous page's `nextCursor`       | Leave it out for the first page. It only continues the same `sort` and `order` (`400` otherwise); the other parameters should stay the same too |
+
+### Response
+
+| Field        | Meaning                                                                           |
+| ------------ | --------------------------------------------------------------------------------- |
+| `users`      | The rows (below), in order                                                        |
+| `nextCursor` | Send it as `cursor` to load the next page; `null` on the last page                |
+| `total`      | How many users match, on the first page only (no `cursor`); `null` on later pages |
+
+Each row:
+
+| Field                  | Meaning                                           |
+| ---------------------- | ------------------------------------------------- |
+| `id`, `name`, `email`  | The account                                       |
+| `emailVerified`        |                                                   |
+| `createdAt`            | When they signed up                               |
+| `accountType`          | `INDIVIDUAL`, `COMPANY` or `null`                 |
+| `companyName`          | For `COMPANY`, otherwise `null`                   |
+| `master`               | Whether they're a master account                  |
+| `plan`                 | `{ code, name }`: `master`, `free` or a tier's    |
+| `lastSignInAt`         | When their newest stored session began, or `null` |
+| `projectsAdministered` | Projects they administer, archived ones included  |
+| `devices`              | Active devices (not revoked or deleted)           |
+
+The phone number is never in it. Rows are ordered by the sort column, then by id, so a page never repeats or skips a row while new users sign up. Each request counts toward the key's 30 a minute.
+
+```
+GET /api/v1/admin/users?q=acme&plan=free&limit=25
+GET /api/v1/admin/users?q=acme&plan=free&limit=25&cursor=<nextCursor>
+```
 
 ---
 

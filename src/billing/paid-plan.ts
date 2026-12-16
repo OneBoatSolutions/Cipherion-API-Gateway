@@ -124,6 +124,62 @@ export async function freePlan(now = new Date()): Promise<FreePlan> {
   return value;
 }
 
+// The subscriptions that give their tier now (see paidPlanFor()). Shared with
+// paidTiers(), so a list of users shows the plan their limits follow.
+export function liveSubscriptionWhere(now: Date) {
+  const graceStart = new Date(now.getTime() - RENEWAL_GRACE_DAYS * DAY_MS);
+  return {
+    OR: [
+      {
+        status: { in: ['ACTIVE', 'PENDING'] as SubscriptionStatus[] },
+        cancelAtPeriodEnd: false,
+        currentPeriodEnd: { gt: graceStart },
+      },
+      {
+        status: {
+          in: [
+            'ACTIVE',
+            'PENDING',
+            'CANCELLED',
+            'COMPLETED',
+          ] as SubscriptionStatus[],
+        },
+        currentPeriodEnd: { gt: now },
+      },
+    ],
+  };
+}
+
+// Each paying user's tier now, for many users at once: the given ones, or
+// every paying user. Like paidPlanFor(), the subscription ending last wins.
+// Not cached: for admin lists, not limit checks.
+export async function paidTiers(
+  now = new Date(),
+  userIds?: string[],
+): Promise<Map<string, { code: string; name: string }>> {
+  if (userIds?.length === 0) {
+    return new Map();
+  }
+  const rows = await cipseqPrisma.subscription.findMany({
+    where: {
+      ...(userIds && { userId: { in: userIds } }),
+      ...liveSubscriptionWhere(now),
+    },
+    orderBy: { currentPeriodEnd: 'desc' },
+    select: {
+      userId: true,
+      price: { select: { plan: { select: { code: true, name: true } } } },
+    },
+  });
+  const tiers = new Map<string, { code: string; name: string }>();
+  for (const row of rows) {
+    if (!tiers.has(row.userId)) {
+      tiers.set(row.userId, row.price.plan);
+    }
+  }
+  return tiers;
+}
+
 // The tier holds while the subscription is live and its paid period (plus
 // the grace for a renewal being retried) hasn't ended. A cancelled one keeps
 // its tier to the end of what was paid, with no grace. Checking the period
@@ -136,22 +192,8 @@ export async function paidPlanFor(
   if (hit && hit.until > now.getTime()) {
     return hit.value;
   }
-  const graceStart = new Date(now.getTime() - RENEWAL_GRACE_DAYS * DAY_MS);
   const row = await cipseqPrisma.subscription.findFirst({
-    where: {
-      userId,
-      OR: [
-        {
-          status: { in: ['ACTIVE', 'PENDING'] },
-          cancelAtPeriodEnd: false,
-          currentPeriodEnd: { gt: graceStart },
-        },
-        {
-          status: { in: ['ACTIVE', 'PENDING', 'CANCELLED', 'COMPLETED'] },
-          currentPeriodEnd: { gt: now },
-        },
-      ],
-    },
+    where: { userId, ...liveSubscriptionWhere(now) },
     orderBy: { currentPeriodEnd: 'desc' },
     select: {
       status: true,
