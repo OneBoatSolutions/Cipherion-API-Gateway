@@ -87,6 +87,21 @@ model UserContact {
   @@map("userContact")
 }
 
+// The master accounts: no plan limits, and the only ones who manage admin API
+// keys and see the platform metrics. Added and removed with an admin API key
+// (src/master/master-accounts.ts); MASTER_EMAILS only fills the table the first
+// time it starts empty. By email, not user id, so a master can be added before
+// they sign up; only a verified address counts.
+model MasterAccount {
+  // Lower-case.
+  email         String   @id
+  addedAt       DateTime @default(now())
+  // The master account that created the admin API key used; null for the seed.
+  addedByUserId String?
+
+  @@map("masterAccount")
+}
+
 // The Terms and Conditions, one row per published version, never changed after
 // publishing (src/terms/terms.ts). The newest is the one users must accept.
 // Published with an admin API key (POST /admin/terms).

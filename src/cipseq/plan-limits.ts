@@ -1,10 +1,11 @@
 import { ForbiddenException } from '@nestjs/common';
-import { type PaidPlan, paidPlanFor } from '../billing/paid-plan.js';
-import { countSeatsUsed, seatHolders } from '../billing/seats.js';
 import {
-  FREE_PLAN_DEFAULTS,
-  type FreePlanVariable,
-} from '../config/free-plan.js';
+  FREE_PLAN_CODE,
+  freePlan,
+  type PaidPlan,
+  paidPlanFor,
+} from '../billing/paid-plan.js';
+import { countSeatsUsed, seatHolders } from '../billing/seats.js';
 import type { CryptoOperation } from '../generated/cipseq/enums.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 import { prisma } from '../lib/prisma.js';
@@ -23,15 +24,6 @@ export type PlanLimit =
   | 'encryptionsPerMonth'
   | 'decryptionsPerMonth';
 
-const VARIABLES: Record<PlanLimit, FreePlanVariable> = {
-  projects: 'FREE_PLAN_MAX_PROJECTS',
-  groupsPerProject: 'FREE_PLAN_MAX_GROUPS_PER_PROJECT',
-  peoplePerGroup: 'FREE_PLAN_MAX_PEOPLE_PER_GROUP',
-  devices: 'FREE_PLAN_MAX_DEVICES',
-  encryptionsPerMonth: 'FREE_PLAN_MAX_ENCRYPTIONS_PER_MONTH',
-  decryptionsPerMonth: 'FREE_PLAN_MAX_DECRYPTIONS_PER_MONTH',
-};
-
 const NOUNS: Record<PlanLimit, [string, string]> = {
   projects: ['project', 'projects'],
   groupsPerProject: ['group per project', 'groups per project'],
@@ -44,20 +36,11 @@ const NOUNS: Record<PlanLimit, [string, string]> = {
   decryptionsPerMonth: ['decryption a month', 'decryptions a month'],
 };
 
-// Read on each call (ConfigModule doesn't write Joi's defaults back to
-// process.env). Joi has already rejected anything that isn't a whole number.
-export function freePlanMax(limit: PlanLimit): number {
-  const variable = VARIABLES[limit];
-  const value = process.env[variable];
-  return value === undefined || value === ''
-    ? FREE_PLAN_DEFAULTS[variable]
-    : Number(value);
-}
-
 export const PLAN_LIMIT_REACHED = 'PLAN_LIMIT_REACHED';
 
 // The limits a user has: a paid tier's while its subscription is live
-// (src/billing/paid-plan.ts), otherwise the free plan's. Null means unlimited.
+// (src/billing/paid-plan.ts), otherwise the free plan's, which is a tier too,
+// edited from the admin dashboard. Null means unlimited.
 export interface EffectivePlan {
   code: string;
   name: string;
@@ -67,41 +50,43 @@ export interface EffectivePlan {
   paid: PaidPlan | null;
 }
 
-export const FREE_PLAN_CODE = 'free';
+export { FREE_PLAN_CODE };
 export const MASTER_PLAN_CODE = 'master';
-
-const FREE_PLAN: EffectivePlan = {
-  code: FREE_PLAN_CODE,
-  name: 'Free',
-  max: freePlanMax,
-  seats: null,
-  paid: null,
-};
 
 export async function effectivePlan(
   userId: string,
   now = new Date(),
 ): Promise<EffectivePlan> {
   const paid = await paidPlanFor(userId, now);
-  return paid
-    ? {
-        code: paid.code,
-        name: paid.name,
-        max: (limit) => paid.limits[limit],
-        seats: paid.seats ?? null,
-        paid,
-      }
-    : FREE_PLAN;
+  if (paid) {
+    return {
+      code: paid.code,
+      name: paid.name,
+      max: (limit) => paid.limits[limit],
+      seats: paid.seats ?? null,
+      paid,
+    };
+  }
+  const free = await freePlan(now);
+  return {
+    code: FREE_PLAN_CODE,
+    name: free.name,
+    max: (limit) => free.limits[limit],
+    seats: null,
+    paid: null,
+  };
 }
 
 export function planLimitReached(
   limit: PlanLimit,
-  extra: Record<string, unknown> = {},
-  plan: EffectivePlan = FREE_PLAN,
+  extra: Record<string, unknown>,
+  plan: EffectivePlan,
 ): ForbiddenException {
   const max = plan.max(limit) ?? 0;
   const [one, many] = NOUNS[limit];
-  const label = plan === FREE_PLAN ? 'free' : plan.name;
+  // "The free plan allows…", as before the free plan could be renamed.
+  const label =
+    plan.code === FREE_PLAN_CODE ? plan.name.toLowerCase() : plan.name;
   return new ForbiddenException({
     statusCode: 403,
     error: 'Forbidden',
@@ -138,14 +123,25 @@ function assertBelow(
   }
 }
 
-// MASTER_EMAILS: a comma-separated list, matched case-insensitively.
-export function masterEmails(): Set<string> {
-  return new Set(
-    (process.env.MASTER_EMAILS ?? '')
-      .split(',')
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean),
+// The master accounts' emails, lower-case: the masterAccount table, loaded
+// into memory and refreshed by src/master/master-accounts.ts, so the check
+// stays synchronous. Empty until loaded.
+let masters: ReadonlySet<string> = new Set();
+
+export function masterEmails(): ReadonlySet<string> {
+  return masters;
+}
+
+export function setMasterEmails(emails: Iterable<string>): void {
+  const next = new Set(
+    [...emails].map((email) => email.trim().toLowerCase()).filter(Boolean),
   );
+  const same =
+    next.size === masters.size &&
+    [...next].every((email) => masters.has(email));
+  if (!same) {
+    masters = next;
+  }
 }
 
 // Only a verified address counts, so signing up with a master's email before
@@ -157,18 +153,19 @@ export function isMaster(user: {
   return user.emailVerified && masterEmails().has(user.email.toLowerCase());
 }
 
-// Ids found to be masters, for the list they were found under. Email changes
-// are off, so a master's id can't move to another address. Anyone else is
-// looked up again next time, in case they're added or verify later.
-let cachedMasters: { list: string; ids: Set<string> } | null = null;
+// Ids found to be masters, for the set they were found under (a new set
+// starts over, so a removed master stops counting). Email changes are off, so
+// a master's id can't move to another address. Anyone else is looked up again
+// next time, in case they're added or verify later.
+let cachedMasters: { set: ReadonlySet<string>; ids: Set<string> } | null = null;
 
 export async function isMasterUserId(userId: string): Promise<boolean> {
-  const list = process.env.MASTER_EMAILS ?? '';
-  if (masterEmails().size === 0) {
+  const set = masterEmails();
+  if (set.size === 0) {
     return false;
   }
-  if (cachedMasters?.list !== list) {
-    cachedMasters = { list, ids: new Set() };
+  if (cachedMasters?.set !== set) {
+    cachedMasters = { set, ids: new Set() };
   }
   if (cachedMasters.ids.has(userId)) {
     return true;

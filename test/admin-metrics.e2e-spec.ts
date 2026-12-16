@@ -6,7 +6,7 @@ import {
 } from '@nestjs/platform-fastify';
 import { AppModule } from './../src/app.module.js';
 import { configureApp } from './../src/app.setup.js';
-import { resetMasterCache } from './../src/cipseq/plan-limits.js';
+import { useMasterEmailsForTests } from './../src/master/master-accounts.js';
 import { cipseqPrisma } from './../src/lib/cipseq-prisma.js';
 import { mailer } from './../src/lib/mailer.js';
 import { flushRequestStats } from './../src/lib/request-stats.js';
@@ -117,8 +117,7 @@ describe('Admin API keys and platform statistics (e2e)', () => {
 
     master = await signUp('master');
     other = await signUp('other');
-    vi.stubEnv('MASTER_EMAILS', master.email);
-    resetMasterCache();
+    useMasterEmailsForTests([master.email]);
 
     // One project with one group and a Windows device, and two operations by
     // the master: an encrypt that succeeded and a decrypt that failed.
@@ -179,8 +178,7 @@ describe('Admin API keys and platform statistics (e2e)', () => {
   });
 
   afterAll(async () => {
-    vi.unstubAllEnvs();
-    resetMasterCache();
+    useMasterEmailsForTests([]);
     await cipseqPrisma.envelopeDelivery.deleteMany({ where: { projectId } });
     await cipseqPrisma.auditEvent.deleteMany({
       where: {

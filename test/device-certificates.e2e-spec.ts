@@ -9,6 +9,7 @@ import {
 } from '@nestjs/platform-fastify';
 import { AppModule } from './../src/app.module.js';
 import { configureApp } from './../src/app.setup.js';
+import { FREE_PLAN_OVERRIDE } from './../src/billing/paid-plan.js';
 import { lockDevice } from './../src/cipseq/device-lock.js';
 import { closeEngine, createEngineApp } from './../src/engine/engine-app.js';
 import { engineTlsOptions } from './../src/engine/engine-tls.js';
@@ -1038,14 +1039,12 @@ describe('Device certificates (e2e)', () => {
             createdAt: { gte: monthStart },
           },
         });
-      vi.stubEnv(
-        'FREE_PLAN_MAX_ENCRYPTIONS_PER_MONTH',
-        String((await used('ENCRYPT')) + 1),
-      );
-      vi.stubEnv(
-        'FREE_PLAN_MAX_DECRYPTIONS_PER_MONTH',
-        String((await used('DECRYPT')) + 1),
-      );
+      const lifted = FREE_PLAN_OVERRIDE.limits!;
+      FREE_PLAN_OVERRIDE.limits = {
+        ...lifted,
+        encryptionsPerMonth: (await used('ENCRYPT')) + 1,
+        decryptionsPerMonth: (await used('DECRYPT')) + 1,
+      };
 
       try {
         expect((await encrypt(groupId, options)).status).toBe(200);
@@ -1069,7 +1068,7 @@ describe('Device certificates (e2e)', () => {
         });
         expect(decrypted.status, decrypted.text).toBe(200);
       } finally {
-        vi.unstubAllEnvs();
+        FREE_PLAN_OVERRIDE.limits = lifted;
       }
     });
 

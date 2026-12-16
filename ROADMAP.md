@@ -68,7 +68,7 @@
 - [ ] End the plan when a payment is refunded in full (a refund moves money only today)
 - [ ] Automatic refunds for clear cases, such as a duplicate payment for the same period
 - [ ] Answer disputes from the gateway (evidence upload, accept), instead of only alerting on them
-- [ ] The free tier as a `billingPlan` row instead of the `FREE_PLAN_MAX_*` variables
+- [x] The free tier as a `billingPlan` row (code `free`), with its limits changed from the admin dashboard; the `FREE_PLAN_MAX_*` variables only create it
 - [ ] Upgrade and downgrade between tiers, with proration
 - [ ] A payment provider for customers outside India, in their currencies
 - [x] A daily check of subscriptions against Razorpay, in case a webhook is lost (plus an hourly check of open invoices and unpaid checkouts, and a per-customer re-sync)
@@ -76,7 +76,10 @@
 - [ ] Verify phone numbers with a code
 - [x] Master metrics served from a snapshot refreshed every 6 hours (00:00, 06:00, 12:00, 18:00 UTC), so the endpoint answers at once
 - [ ] An "all time" period for the master metrics, and daily totals so each 6-hour refresh stays fast as the data grows
-- [ ] A way to change the master list without a restart, if it changes often
+- [x] Add and remove master accounts from the admin dashboard (`/admin/masters`), without a restart; `MASTER_EMAILS` only fills an empty list
+- [x] A user's profile for the admin dashboard, opened from the usage leaderboard (`GET /admin/users/:userId`, `GET /master/users/:userId`), and the leaderboard's real plan per user
+- [ ] Search users by email or name in the admin dashboard, to open a profile without the leaderboard
+- [ ] Show where a master account came from (`MASTER_EMAILS` or the dashboard) and warn before removing the last one
 - [ ] A support or admin tool to change an account type (today it's changed by hand in the database)
 - [x] Terms and Conditions: versions published with an admin API key (audited, every master account emailed), accepted by users within 30 days or before first use for new users, then required on every signed-in route but the workspace and the terms routes
 - [ ] Email users when new Terms and Conditions are published, and again before their deadline

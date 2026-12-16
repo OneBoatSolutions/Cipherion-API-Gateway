@@ -1,4 +1,4 @@
-import { isMaster } from '../cipseq/plan-limits.js';
+import { effectivePlan, isMaster } from '../cipseq/plan-limits.js';
 import { RESULT_TIMEOUT_MS } from '../cipseq/operation-audit.js';
 import { Prisma } from '../generated/cipseq/client.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
@@ -68,7 +68,8 @@ export interface LeaderboardRow {
   userId: string;
   name: string | null;
   email: string | null;
-  plan: 'FREE' | 'MASTER';
+  // MASTER, FREE, or a paid tier's code in upper case.
+  plan: string;
   operations: number;
   successRate: number | null;
   bytesEncrypted: number;
@@ -407,14 +408,22 @@ async function leaderboard(
     projectCounts(userIds),
   ]);
   const usersById = new Map(users.map((user) => [user.id, user]));
-  return rows.map((row) => {
+  // The plan code now, upper-case: MASTER, FREE or a paid tier's.
+  const plans = await Promise.all(
+    rows.map(async ({ userId }) => {
+      const user = usersById.get(userId);
+      return user && isMaster(user)
+        ? 'MASTER'
+        : (await effectivePlan(userId)).code.toUpperCase();
+    }),
+  );
+  return rows.map((row, index) => {
     const user = usersById.get(row.userId);
     return {
       userId: row.userId,
       name: user?.name ?? null,
       email: user?.email ?? null,
-      // Only the free plan exists so far.
-      plan: user && isMaster(user) ? 'MASTER' : 'FREE',
+      plan: plans[index],
       operations: row.operations,
       successRate: outcomeCounts(row).rate,
       bytesEncrypted: Number(row.bytesEncrypted),

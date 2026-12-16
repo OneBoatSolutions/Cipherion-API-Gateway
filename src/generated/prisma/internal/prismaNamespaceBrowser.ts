@@ -55,6 +55,7 @@ export const ModelName = {
   UserSettings: 'UserSettings',
   AccountProfile: 'AccountProfile',
   UserContact: 'UserContact',
+  MasterAccount: 'MasterAccount',
   TermsVersion: 'TermsVersion',
   TermsAcceptance: 'TermsAcceptance',
   Session: 'Session',
@@ -123,6 +124,15 @@ export const UserContactScalarFieldEnum = {
 } as const
 
 export type UserContactScalarFieldEnum = (typeof UserContactScalarFieldEnum)[keyof typeof UserContactScalarFieldEnum]
+
+
+export const MasterAccountScalarFieldEnum = {
+  email: 'email',
+  addedAt: 'addedAt',
+  addedByUserId: 'addedByUserId'
+} as const
+
+export type MasterAccountScalarFieldEnum = (typeof MasterAccountScalarFieldEnum)[keyof typeof MasterAccountScalarFieldEnum]
 
 
 export const TermsVersionScalarFieldEnum = {

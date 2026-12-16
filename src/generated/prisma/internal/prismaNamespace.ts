@@ -401,6 +401,7 @@ export const ModelName = {
   UserSettings: 'UserSettings',
   AccountProfile: 'AccountProfile',
   UserContact: 'UserContact',
+  MasterAccount: 'MasterAccount',
   TermsVersion: 'TermsVersion',
   TermsAcceptance: 'TermsAcceptance',
   Session: 'Session',
@@ -423,7 +424,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "userSettings" | "accountProfile" | "userContact" | "termsVersion" | "termsAcceptance" | "session" | "account" | "verification" | "rateLimit" | "systemEvent"
+    modelProps: "user" | "userSettings" | "accountProfile" | "userContact" | "masterAccount" | "termsVersion" | "termsAcceptance" | "session" | "account" | "verification" | "rateLimit" | "systemEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -720,6 +721,80 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.UserContactCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.UserContactCountAggregateOutputType> | number
+        }
+      }
+    }
+    MasterAccount: {
+      payload: Prisma.$MasterAccountPayload<ExtArgs>
+      fields: Prisma.MasterAccountFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MasterAccountFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MasterAccountFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>
+        }
+        findFirst: {
+          args: Prisma.MasterAccountFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MasterAccountFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>
+        }
+        findMany: {
+          args: Prisma.MasterAccountFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>[]
+        }
+        create: {
+          args: Prisma.MasterAccountCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>
+        }
+        createMany: {
+          args: Prisma.MasterAccountCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MasterAccountCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>[]
+        }
+        delete: {
+          args: Prisma.MasterAccountDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>
+        }
+        update: {
+          args: Prisma.MasterAccountUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>
+        }
+        deleteMany: {
+          args: Prisma.MasterAccountDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MasterAccountUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MasterAccountUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>[]
+        }
+        upsert: {
+          args: Prisma.MasterAccountUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>
+        }
+        aggregate: {
+          args: Prisma.MasterAccountAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMasterAccount>
+        }
+        groupBy: {
+          args: Prisma.MasterAccountGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MasterAccountGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MasterAccountCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MasterAccountCountAggregateOutputType> | number
         }
       }
     }
@@ -1325,6 +1400,15 @@ export const UserContactScalarFieldEnum = {
 export type UserContactScalarFieldEnum = (typeof UserContactScalarFieldEnum)[keyof typeof UserContactScalarFieldEnum]
 
 
+export const MasterAccountScalarFieldEnum = {
+  email: 'email',
+  addedAt: 'addedAt',
+  addedByUserId: 'addedByUserId'
+} as const
+
+export type MasterAccountScalarFieldEnum = (typeof MasterAccountScalarFieldEnum)[keyof typeof MasterAccountScalarFieldEnum]
+
+
 export const TermsVersionScalarFieldEnum = {
   id: 'id',
   version: 'version',
@@ -1751,6 +1835,7 @@ export type GlobalOmitConfig = {
   userSettings?: Prisma.UserSettingsOmit
   accountProfile?: Prisma.AccountProfileOmit
   userContact?: Prisma.UserContactOmit
+  masterAccount?: Prisma.MasterAccountOmit
   termsVersion?: Prisma.TermsVersionOmit
   termsAcceptance?: Prisma.TermsAcceptanceOmit
   session?: Prisma.SessionOmit
