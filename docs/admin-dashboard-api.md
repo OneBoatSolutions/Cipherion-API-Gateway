@@ -1,6 +1,6 @@
 # API changes for the admin dashboard
 
-These are the gateway's routes for the admin dashboard, merged into `dev` up to PR #60, with the changes of `feature/trim-master-routes` (not merged yet): admin API keys are managed only on the server, and the master versions of profiles and debug mode are gone. The only master route left is `GET /master/metrics`. Master accounts, the free plan as a tier and user profiles (sections 4, 8 and 9) came in #56; debug mode (section 10) in #57, with its printed lines working from #60; the user list (section 11) in #59. The customer-facing changes for the CipSeq frontend are in [api-changes-for-frontend.md](api-changes-for-frontend.md).
+These are the gateway's routes for the admin dashboard, merged into `dev` up to PR #61. In #61, admin API keys are managed only on the server, and the master versions of profiles and debug mode are gone. The only master route left is `GET /master/metrics`. Master accounts, the free plan as a tier and user profiles (sections 4, 8 and 9) came in #56; debug mode (section 10) in #57, with its printed lines working from #60; the user list (section 11) in #59. The customer-facing changes for the CipSeq frontend are in [api-changes-for-frontend.md](api-changes-for-frontend.md).
 
 - **Base path:** `/api/v1`
 - **Swagger:** every route is in the console port's `/docs`, under the `master` and `admin` tags, with its full schema.
@@ -8,20 +8,20 @@ These are the gateway's routes for the admin dashboard, merged into `dev` up to 
 
 ## Summary
 
-| #   | Change                            | Routes                                                                                         | Credential                                  | PR                                                    |
-| --- | --------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------- |
-| 1   | Platform statistics               | `GET /master/metrics`, `GET /admin/metrics`                                                    | Master session, or admin key                | #44, #49                                              |
-| 2   | Admin API keys                    | No routes: `npm run admin-keys` on the server                                                  | Server access                               | #49, **changed: not merged yet**                      |
-| 3   | Terms and Conditions              | `POST /admin/terms`, `GET /admin/terms`, `GET /admin/terms/:termsVersionId`                    | Admin key                                   | #52                                                   |
-| 4   | Tiers and prices                  | `/admin/billing/plans…`, `/admin/billing/prices/:priceId`                                      | Admin key                                   | #53, #54                                              |
-| 4   | The free plan as a tier           | `/admin/billing/plans…` (the `free` tier)                                                      | Admin key                                   | #56                                                   |
-| 5   | Company plans                     | `/admin/billing/company-subscriptions…`                                                        | Admin key                                   | #54                                                   |
-| 6   | Billing support: lookups, re-sync | `GET /admin/billing/customers`, `POST …/customers/:userId/resync`, `GET …/payments/:paymentId` | Admin key                                   | #55                                                   |
-| 7   | Alerts and refunds                | `/admin/billing/alerts…`, `/admin/billing/refunds`                                             | Admin key (refunds: plus a master password) | #55                                                   |
-| 8   | Master accounts                   | `GET /admin/masters`, `POST /admin/masters`, `DELETE /admin/masters/:email`                    | Admin key                                   | #56                                                   |
-| 9   | User profiles                     | `GET /admin/users/:userId`                                                                     | Admin key                                   | #56; `/master/users` **removed: not merged yet**      |
-| 10  | Debug mode                        | `GET`/`PUT /admin/debug`                                                                       | Admin key                                   | #57, #60; `/master/debug` **removed: not merged yet** |
-| 11  | User list                         | `GET /admin/users`                                                                             | Admin key                                   | #59                                                   |
+| #   | Change                            | Routes                                                                                         | Credential                                  | PR                                       |
+| --- | --------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------- |
+| 1   | Platform statistics               | `GET /master/metrics`, `GET /admin/metrics`                                                    | Master session, or admin key                | #44, #49                                 |
+| 2   | Admin API keys                    | No routes: `npm run admin-keys` on the server                                                  | Server access                               | #49, changed in #61                      |
+| 3   | Terms and Conditions              | `POST /admin/terms`, `GET /admin/terms`, `GET /admin/terms/:termsVersionId`                    | Admin key                                   | #52                                      |
+| 4   | Tiers and prices                  | `/admin/billing/plans…`, `/admin/billing/prices/:priceId`                                      | Admin key                                   | #53, #54                                 |
+| 4   | The free plan as a tier           | `/admin/billing/plans…` (the `free` tier)                                                      | Admin key                                   | #56                                      |
+| 5   | Company plans                     | `/admin/billing/company-subscriptions…`                                                        | Admin key                                   | #54                                      |
+| 6   | Billing support: lookups, re-sync | `GET /admin/billing/customers`, `POST …/customers/:userId/resync`, `GET …/payments/:paymentId` | Admin key                                   | #55                                      |
+| 7   | Alerts and refunds                | `/admin/billing/alerts…`, `/admin/billing/refunds`                                             | Admin key (refunds: plus a master password) | #55                                      |
+| 8   | Master accounts                   | `GET /admin/masters`, `POST /admin/masters`, `DELETE /admin/masters/:email`                    | Admin key                                   | #56                                      |
+| 9   | User profiles                     | `GET /admin/users/:userId`                                                                     | Admin key                                   | #56; `/master/users` removed in #61      |
+| 10  | Debug mode                        | `GET`/`PUT /admin/debug`                                                                       | Admin key                                   | #57, #60; `/master/debug` removed in #61 |
+| 11  | User list                         | `GET /admin/users`                                                                             | Admin key                                   | #59                                      |
 
 ## Credentials
 

@@ -22,6 +22,7 @@ import { DEBUG_KEY } from './../src/master/debug-mode.js';
 import { useMasterEmailsForTests } from './../src/master/master-accounts.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { type SignedInUser, signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 interface AdminPlan {
   id: string;
@@ -34,7 +35,7 @@ interface AdminPlan {
 // free plan's values are put back.
 describe('Admin dashboard: master accounts, the free plan, profiles (e2e)', () => {
   let app: NestFastifyApplication;
-  const stamp = Date.now();
+  const stamp = testStamp();
   const emails: string[] = [];
   const key = `cip_admin_${randomBytes(32).toString('base64url')}`;
   let keyId: string;

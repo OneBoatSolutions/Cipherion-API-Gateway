@@ -145,6 +145,7 @@
 - [ ] Make `envelopeCount` on `ENVELOPES_COMPLETED` exact (it's the number missing when the job or its last resume started)
 - [ ] Test a KMS that stops during a job against the real KMS (only unit tested)
 - [x] Per-project limit on passphrase attempts in Redis (the KMS is stateless and can't count them)
+- [x] Make the full e2e suite reliable in parallel: longer e2e limits, a unique stamp per test file, and load-tolerant timing checks
 - [ ] Test rotation against a KMS that accepts the connection and never answers (a closed port is tested; the deadline and its `503` mapping are only unit tested)
 - [x] Rate-limit project, group, invitation and device routes: 60 writes a minute per user on every CipSeq and Dashboard write, and 600 requests a minute per IP on all non-auth routes
 - [ ] Tighter per-route buckets if needed (for example invitations or device registrations per hour); `@RateLimit()` takes a bucket name for this
@@ -162,7 +163,7 @@
 - [ ] Engine team: confirm the gateway can compute `itemHash` from a `CIP:` token, and make the encrypt result report mandatory, so a token can be traced to its operation
 - [ ] Statistics from the operation records (by data kind, size, outcome, MIME type, device, member and group), once the views are agreed
 - [x] Platform statistics for management: `/admin/metrics` with admin API keys (created, listed and revoked by master accounts with their password), custom date ranges, and API and engine calls, success rates, errors, latency and data by OS, a leaderboard, top endpoints, and active and inactive users and projects
-- [ ] Admin dashboard statistics and admin changes to plans and limits (with billing tiers)
+- [x] Admin dashboard statistics and admin changes to plans and limits (with billing tiers): `/admin/metrics` and `/admin/billing/plans…`, the free plan included (#49, #53, #56)
 - [ ] Project admin handover and a plan for lost passphrases (one admin per project, no recovery today)
 - [ ] Confirm with the KMS: where the master key lives and how it is backed up and rotated (the proto has no RPC to re-wrap root keys), and whether wrapped keys are bound to their project id
 - [x] Record refused access attempts and alert the admins (government proposal): a device asking for a group it isn't approved for, and a revoked, deleted or lost device used again; a notification and an email, a refusal list per group, and refusals in item history

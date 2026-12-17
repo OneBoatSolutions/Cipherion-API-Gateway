@@ -1,6 +1,6 @@
 # API changes for the frontend, since the write rate limits
 
-These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #60 (billing, sections 8 to 8.9; rotation after a revocation, section 12), plus the changes of `feature/trim-master-routes` (section 13, **breaking**, not merged yet). The engine listener's routes, used by the desktop engine, aren't covered here.
+These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #60 (billing, sections 8 to 8.9; rotation after a revocation, section 12), and #61 (master accounts hidden, section 13, **breaking**). The engine listener's routes, used by the desktop engine, aren't covered here.
 
 - **Base path:** `/api/v1`
 - **Auth:** every route needs the session cookie, as before.
@@ -9,27 +9,27 @@ These are the gateway's API changes merged into `dev` after `feature/write-rate-
 
 ## Summary
 
-| #   | Change                                  | Method and path                                                                                                       | Type                                 | PR                         |
-| --- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | -------------------------- |
-| 1.1 | Archive or un-archive a project         | `POST /cipseq/projects/:id/archive`, `/unarchive`                                                                     | New                                  | #44                        |
-| 1.2 | Archive or un-archive a group           | `POST /cipseq/projects/:projectId/groups/:groupId/archive`, `/unarchive`                                              | New                                  | #44                        |
-| 1.3 | Delete a project or group permanently   | `DELETE /cipseq/projects/:id`, `DELETE /cipseq/projects/:projectId/groups/:groupId`                                   | **Breaking**                         | #44                        |
-| 1.4 | Delete a device                         | `DELETE /cipseq/devices/:deviceId`                                                                                    | New (#44), optional body added (#48) | #44, #48                   |
-| 2.1 | Leave a group                           | `POST /cipseq/projects/:projectId/groups/:groupId/leave`                                                              | New                                  | #46                        |
-| 2.2 | Device operating system                 | `POST /cipseq/devices` (optional `os`)                                                                                | Changed                              | #46                        |
-| 2.3 | Profile image link                      | `PATCH /dashboard/profile`, `POST /auth/update-user` (`image`)                                                        | Changed                              | #46                        |
-| 3   | New response fields                     | Projects, groups, devices, profile and `GET /workspace`                                                               | Changed                              | #44, #46, #50              |
-| 4   | Refused access alerts                   | Three new notifications, three new routes                                                                             | New                                  | #48                        |
-| 5   | Item history                            | `POST /cipseq/projects/:projectId/groups/:groupId/item-history`                                                       | New                                  | #41, #43, #48              |
-| 6   | Platform statistics and admin API keys  | Moved to `admin-dashboard-api.md`                                                                                     | Admin dashboard                      | #44, #49                   |
-| 7   | Terms and Conditions                    | `GET /terms/current`, `POST /terms/accept`, a new notification and `403`                                              | New, affects every route             | #52                        |
-| 8   | Billing (paid tiers, Razorpay)          | `GET /billing/plans`, `/dashboard/billing…`, `plan` in `GET /workspace`                                               | New                                  | #53                        |
-| 8.7 | Company plans (per seat, by invoice)    | `/dashboard/billing/seats`, `/dashboard/billing/invoices/verify`, `seats` in `GET /workspace`                         | New                                  | #54                        |
-| 8.8 | Refunds and a paid checkout's `409`     | `refundedMinor` on invoices, `paid_late`, `POST /dashboard/billing/subscriptions`                                     | Changed                              | #55                        |
-| 8.9 | The free plan in the plan list          | `GET /billing/plans`                                                                                                  | Changed                              | #56                        |
-| 11  | ~~Debug mode~~ **withdrawn**            | Removed: `/master/debug` no longer exists                                                                             | Withdrawn                            | #57, removed in section 13 |
-| 12  | Rotation recommended after a revocation | `KEY_ROTATION_RECOMMENDED` in `GET /workspace` (new `rotationReason`)                                                 | Changed                              | #58                        |
-| 13  | Master accounts hidden from users       | `account.limits.master`, `plan.code`, `409 NO_LIMITS`; `/master/debug`, `/master/users`, `/master/admin-keys` removed | **Breaking**                         | Not merged yet             |
+| #   | Change                                  | Method and path                                                                                                       | Type                                 | PR                               |
+| --- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | -------------------------------- |
+| 1.1 | Archive or un-archive a project         | `POST /cipseq/projects/:id/archive`, `/unarchive`                                                                     | New                                  | #44                              |
+| 1.2 | Archive or un-archive a group           | `POST /cipseq/projects/:projectId/groups/:groupId/archive`, `/unarchive`                                              | New                                  | #44                              |
+| 1.3 | Delete a project or group permanently   | `DELETE /cipseq/projects/:id`, `DELETE /cipseq/projects/:projectId/groups/:groupId`                                   | **Breaking**                         | #44                              |
+| 1.4 | Delete a device                         | `DELETE /cipseq/devices/:deviceId`                                                                                    | New (#44), optional body added (#48) | #44, #48                         |
+| 2.1 | Leave a group                           | `POST /cipseq/projects/:projectId/groups/:groupId/leave`                                                              | New                                  | #46                              |
+| 2.2 | Device operating system                 | `POST /cipseq/devices` (optional `os`)                                                                                | Changed                              | #46                              |
+| 2.3 | Profile image link                      | `PATCH /dashboard/profile`, `POST /auth/update-user` (`image`)                                                        | Changed                              | #46                              |
+| 3   | New response fields                     | Projects, groups, devices, profile and `GET /workspace`                                                               | Changed                              | #44, #46, #50                    |
+| 4   | Refused access alerts                   | Three new notifications, three new routes                                                                             | New                                  | #48                              |
+| 5   | Item history                            | `POST /cipseq/projects/:projectId/groups/:groupId/item-history`                                                       | New                                  | #41, #43, #48                    |
+| 6   | Platform statistics and admin API keys  | Moved to `admin-dashboard-api.md`                                                                                     | Admin dashboard                      | #44, #49                         |
+| 7   | Terms and Conditions                    | `GET /terms/current`, `POST /terms/accept`, a new notification and `403`                                              | New, affects every route             | #52                              |
+| 8   | Billing (paid tiers, Razorpay)          | `GET /billing/plans`, `/dashboard/billing…`, `plan` in `GET /workspace`                                               | New                                  | #53                              |
+| 8.7 | Company plans (per seat, by invoice)    | `/dashboard/billing/seats`, `/dashboard/billing/invoices/verify`, `seats` in `GET /workspace`                         | New                                  | #54                              |
+| 8.8 | Refunds and a paid checkout's `409`     | `refundedMinor` on invoices, `paid_late`, `POST /dashboard/billing/subscriptions`                                     | Changed                              | #55                              |
+| 8.9 | The free plan in the plan list          | `GET /billing/plans`                                                                                                  | Changed                              | #56                              |
+| 11  | ~~Debug mode~~ **withdrawn**            | Removed: `/master/debug` no longer exists                                                                             | Withdrawn                            | #57, removed in #61 (section 13) |
+| 12  | Rotation recommended after a revocation | `KEY_ROTATION_RECOMMENDED` in `GET /workspace` (new `rotationReason`)                                                 | Changed                              | #58                              |
+| 13  | Master accounts hidden from users       | `account.limits.master`, `plan.code`, `409 NO_LIMITS`; `/master/debug`, `/master/users`, `/master/admin-keys` removed | **Breaking**                         | #61                              |
 
 ### Error bodies
 
@@ -904,7 +904,7 @@ There is one notification per group and device. Removing a member with three dev
 
 ## 13. Master accounts hidden from users ⚠️ BREAKING
 
-Not merged yet (`feature/trim-master-routes`). Regular users can no longer tell from the API that master accounts exist, and the CipSeq dashboard has only one master route left.
+Merged in #61. Regular users can no longer tell from the API that master accounts exist, and the CipSeq dashboard has only one master route left.
 
 ### 13.1 Removed routes
 

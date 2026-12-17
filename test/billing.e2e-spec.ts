@@ -11,6 +11,7 @@ import { cipseqPrisma } from './../src/lib/cipseq-prisma.js';
 import { hashAdminKey } from './../src/master/admin-keys.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { type SignedInUser, signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 const KEY_ID = 'rzp_test_e2ebilling';
 const PHONE = '+919876543210';
@@ -31,7 +32,7 @@ interface FakeSubscription {
 // Every row made here is removed after, because the dev database is shared.
 describe('Billing (e2e)', () => {
   let app: NestFastifyApplication;
-  const stamp = Date.now();
+  const stamp = testStamp();
   const code = `e2e-${stamp}`;
   const emails: string[] = [];
   const key = `cip_admin_${randomBytes(32).toString('base64url')}`;

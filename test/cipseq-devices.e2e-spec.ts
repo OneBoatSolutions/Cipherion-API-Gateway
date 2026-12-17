@@ -10,6 +10,7 @@ import { cipseqPrisma } from './../src/lib/cipseq-prisma.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { TestPki } from './helpers/test-pki.js';
 import { signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 interface TestUser {
   id: string;
@@ -61,7 +62,7 @@ describe('CipSeq devices (e2e)', () => {
   let loner: TestUser;
   const projectIds: string[] = [];
   const deviceIds: string[] = [];
-  const stamp = Date.now();
+  const stamp = testStamp();
 
   const signUp = (name: string): Promise<TestUser> =>
     signUpVerified(

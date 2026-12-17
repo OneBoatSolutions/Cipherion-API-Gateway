@@ -13,6 +13,7 @@ import { useMasterEmailsForTests } from './../src/master/master-accounts.js';
 import { refreshMasterMetrics } from './../src/master/master-metrics-snapshot.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { type SignedInUser, signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 const PASSPHRASE = 'correct horse battery staple';
 
@@ -28,7 +29,7 @@ interface Limited {
 // afterwards.
 describe('Free-plan limits and the master account (e2e)', () => {
   let app: NestFastifyApplication;
-  const stamp = Date.now();
+  const stamp = testStamp();
   const emails: string[] = [];
   const userIds: string[] = [];
   const projectIds: string[] = [];

@@ -20,6 +20,7 @@ import { uniqueClientIp } from './helpers/client-ip.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { pinOf, TestPki } from './helpers/test-pki.js';
 import { cookieOf, signUpVerified, TEST_PASSWORD } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 vi.setConfig({ testTimeout: 30_000, hookTimeout: 60_000 });
 
@@ -70,7 +71,7 @@ const PASSPHRASE = 'correct horse battery staple';
 // the listener's socket sees. Test users and their rows are removed afterwards.
 describe('Device certificates (e2e)', () => {
   const pki = new TestPki();
-  const stamp = Date.now();
+  const stamp = testStamp();
   const deviceIds: string[] = [];
   const projectIds: string[] = [];
   let console_: NestFastifyApplication;
@@ -724,7 +725,7 @@ describe('Device certificates (e2e)', () => {
       const notAfter = new Date(Date.now() + 3_600_000);
       await cipseqPrisma.deviceCertificate.createMany({
         data: Array.from({ length: 5 }, (_, index) => ({
-          serialNumber: `f${stamp.toString(16)}${index}`,
+          serialNumber: `f${stamp}${index}`,
           deviceId,
           csrSha256: `seed-${index}`,
           publicKeySha256: `seed-${index}`,

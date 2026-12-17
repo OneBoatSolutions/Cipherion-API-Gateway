@@ -12,6 +12,7 @@ import { cipseqPrisma } from './../src/lib/cipseq-prisma.js';
 import { hashAdminKey } from './../src/master/admin-keys.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { type SignedInUser, signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 const KEY_ID = 'rzp_test_e2ecompany';
 const KEY_SECRET = 'e2e-key-secret';
@@ -44,7 +45,7 @@ interface Limits {
 // made here is removed after, because the dev database is shared.
 describe('Company billing (e2e)', () => {
   let app: NestFastifyApplication;
-  const stamp = Date.now();
+  const stamp = testStamp();
   const code = `e2e-co-${stamp}`;
   const emails: string[] = [];
   const userIds: string[] = [];
