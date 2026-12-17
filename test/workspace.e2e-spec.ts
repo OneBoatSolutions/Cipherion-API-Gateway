@@ -9,6 +9,7 @@ import { configureApp } from './../src/app.setup.js';
 import { cipseqPrisma } from './../src/lib/cipseq-prisma.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 interface TestUser {
   id: string;
@@ -57,7 +58,7 @@ describe('Workspace (e2e)', () => {
   let member: TestUser;
   let outsideGroups: TestUser;
   let newUser: TestUser;
-  const stamp = Date.now();
+  const stamp = testStamp();
   const projectId = randomUUID();
   const deletedProjectId = randomUUID();
   const sharedGroupId = randomUUID();

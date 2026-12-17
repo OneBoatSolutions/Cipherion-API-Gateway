@@ -16,6 +16,7 @@ import {
 } from './../src/terms/terms.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { type SignedInUser, signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 interface Notification {
   type: string;
@@ -30,7 +31,7 @@ interface Notification {
 // them off for the others), and every version published here is removed after.
 describe('Terms and Conditions (e2e)', () => {
   let app: NestFastifyApplication;
-  const stamp = Date.now();
+  const stamp = testStamp();
   const emails: string[] = [];
   const versionIds: string[] = [];
   const key = `cip_admin_${randomBytes(32).toString('base64url')}`;

@@ -9,6 +9,7 @@ import { cipseqPrisma } from './../src/lib/cipseq-prisma.js';
 import { redis } from './../src/lib/redis.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 interface TestUser {
   id: string;
@@ -40,7 +41,7 @@ describe('CipSeq groups (e2e)', () => {
   let member: TestUser;
   let outsider: TestUser;
   const projectIds: string[] = [];
-  const stamp = Date.now();
+  const stamp = testStamp();
 
   const signUp = (name: string): Promise<TestUser> =>
     signUpVerified(

@@ -16,6 +16,7 @@ import {
   signUpVerified,
   TEST_PASSWORD,
 } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 const KEY_ID = 'rzp_test_e2erecon';
 const KEY_SECRET = 'e2e-key-secret';
@@ -65,7 +66,7 @@ interface FakeRefund {
 // database is shared.
 describe('Billing reconciliation and refunds (e2e)', () => {
   let app: NestFastifyApplication;
-  const stamp = Date.now();
+  const stamp = testStamp();
   const code = `e2e-recon-${stamp}`;
   const emails: string[] = [];
   const userIds: string[] = [];

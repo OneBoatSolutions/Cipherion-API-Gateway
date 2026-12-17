@@ -15,6 +15,7 @@ import { flushRequestStats } from './../src/lib/request-stats.js';
 import { refreshMasterMetrics } from './../src/master/master-metrics-snapshot.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { type SignedInUser, signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 interface Stats {
   apiCalls: { total: number; byArea: Record<string, number> };
@@ -49,7 +50,7 @@ interface Stats {
 // have something to show without a device. Test rows are removed afterwards.
 describe('Admin API keys and platform statistics (e2e)', () => {
   let app: NestFastifyApplication;
-  const stamp = Date.now();
+  const stamp = testStamp();
   const emails: string[] = [];
   const keyIds: string[] = [];
   let master: SignedInUser;

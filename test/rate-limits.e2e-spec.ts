@@ -9,13 +9,14 @@ import { RATE_LIMIT_DEFAULTS, RATE_LIMITS } from './../src/lib/rate-limit.js';
 import { uniqueClientIp } from './helpers/client-ip.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { type SignedInUser, signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 // The per-user write limit and the per-IP limit at their defaults (setup-e2e.ts
 // lifts them for every other file). Counts live in Redis and other files run at
 // the same time, so every request here comes from its own uniqueClientIp().
 describe('Rate limits (e2e)', () => {
   let app: NestFastifyApplication;
-  const stamp = Date.now();
+  const stamp = testStamp();
   const emails: string[] = [];
   let first: SignedInUser;
   let second: SignedInUser;

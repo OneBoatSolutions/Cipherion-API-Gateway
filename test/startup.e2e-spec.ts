@@ -33,9 +33,13 @@ function startGateway(
 describe('Startup checks (e2e)', () => {
   beforeAll(() => {
     // Built from this checkout, so the test runs the code under test.
-    execFileSync(process.execPath, ['node_modules/@nestjs/cli/bin/nest.js', 'build'], {
-      stdio: 'ignore',
-    });
+    execFileSync(
+      process.execPath,
+      ['node_modules/@nestjs/cli/bin/nest.js', 'build'],
+      {
+        stdio: 'ignore',
+      },
+    );
   }, 180_000);
 
   // SMTP always points at a dead local port here, so the tests never log in to
@@ -46,10 +50,12 @@ describe('Startup checks (e2e)', () => {
     const { code, output } = await startGateway(deadSmtp);
 
     expect(code).toBe(EXIT_CODES.SMTP);
-    // nodemailer's code for a refused port (ESOCKET or ECONNECTION).
+    // nodemailer's code for a refused port (ESOCKET or ECONNECTION), or the
+    // check's own timeout: on a busy machine (every e2e file runs in
+    // parallel) Windows can take longer than 5 s to refuse the port.
     expect(output).toMatch(
       new RegExp(
-        `Can't connect to the SMTP server \\(localhost:${DEAD_PORT}\\): E[A-Z]+`,
+        `Can't connect to the SMTP server \\(localhost:${DEAD_PORT}\\): (E[A-Z]+|timed out after \\d+ ms)`,
       ),
     );
     expect(output).toContain("Exiting: can't reach the SMTP server");
