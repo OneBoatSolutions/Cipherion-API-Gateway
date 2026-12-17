@@ -68,14 +68,10 @@ describe('debug mode', () => {
   });
 
   it('turns on for the minutes asked, with a TTL, audited and emailed', async () => {
-    const state = await setDebugMode(
-      { kind: 'master', userId: 'master-1' },
-      true,
-      10,
-    );
+    const state = await setDebugMode('key-1', true, 10);
     expect(state.enabled).toBe(true);
     expect(state.enabledByUserId).toBe('master-1');
-    expect(state.enabledWithKeyId).toBeNull();
+    expect(state.enabledWithKeyId).toBe('key-1');
     expect(state.until!.getTime() - Date.now()).toBeGreaterThan(9 * 60_000);
     expect(redisSet).toHaveBeenCalledWith(
       DEBUG_KEY,
@@ -89,7 +85,11 @@ describe('debug mode', () => {
         userId: 'master-1',
         action: 'debug.enabled',
         projectId: null,
-        metadata: { until: state.until!.toISOString() },
+        metadata: {
+          until: state.until!.toISOString(),
+          keyId: 'key-1',
+          keyName: 'Dashboard',
+        },
       },
     });
     await flush();
@@ -100,7 +100,7 @@ describe('debug mode', () => {
   });
 
   it('with an admin key, is recorded under the key owner', async () => {
-    const state = await setDebugMode({ kind: 'key', keyId: 'key-1' }, true);
+    const state = await setDebugMode('key-1', true);
     expect(state.enabledWithKeyId).toBe('key-1');
     expect(audit.mock.calls[0][0].data).toMatchObject({
       userId: 'master-1',
@@ -109,36 +109,33 @@ describe('debug mode', () => {
   });
 
   it('turns off, and turning it off again records nothing', async () => {
-    await setDebugMode({ kind: 'master', userId: 'master-1' }, true);
+    await setDebugMode('key-1', true);
     audit.mockClear();
-    const off = await setDebugMode(
-      { kind: 'master', userId: 'master-1' },
-      false,
-    );
+    const off = await setDebugMode('key-1', false);
     expect(off.enabled).toBe(false);
     expect(redisDel).toHaveBeenCalledWith(DEBUG_KEY);
     expect(audit.mock.calls[0][0].data.action).toBe('debug.disabled');
 
     audit.mockClear();
     redisDel.mockResolvedValue(0);
-    await setDebugMode({ kind: 'master', userId: 'master-1' }, false);
+    await setDebugMode('key-1', false);
     expect(audit).not.toHaveBeenCalled();
   });
 
   it('answers 503 when Redis is down, and changes nothing', async () => {
     redisSet.mockRejectedValue(new Error('down'));
-    await expect(
-      setDebugMode({ kind: 'master', userId: 'master-1' }, true),
-    ).rejects.toBeInstanceOf(ServiceUnavailableException);
+    await expect(setDebugMode('key-1', true)).rejects.toBeInstanceOf(
+      ServiceUnavailableException,
+    );
     expect(debugOn()).toBe(false);
     expect(audit).not.toHaveBeenCalled();
   });
 
   it('a failed audit write is logged, not thrown', async () => {
     audit.mockRejectedValue(new Error('db'));
-    await expect(
-      setDebugMode({ kind: 'master', userId: 'master-1' }, true),
-    ).resolves.toMatchObject({ enabled: true });
+    await expect(setDebugMode('key-1', true)).resolves.toMatchObject({
+      enabled: true,
+    });
   });
 
   it('picks up what another instance set, and ignores rubbish', async () => {

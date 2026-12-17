@@ -538,7 +538,7 @@ describe('subscriptions', () => {
     it('refuses the master account and a price not on offer', async () => {
       mocks.isMaster.mockReturnValue(true);
       await expect(refusal(subscribe(user, PRICE.id))).resolves.toMatchObject({
-        code: 'MASTER_ACCOUNT',
+        code: 'NO_LIMITS',
       });
 
       mocks.isMaster.mockReturnValue(false);

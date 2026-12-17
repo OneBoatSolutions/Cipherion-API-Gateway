@@ -53,10 +53,6 @@ export class AdminDebugController {
     @Req() request: FastifyRequest,
     @Body() { enabled, minutes }: DebugModeDto,
   ): Promise<DebugModeResponse> {
-    return setDebugMode(
-      { kind: 'key', keyId: request.adminKeyId! },
-      enabled,
-      minutes,
-    );
+    return setDebugMode(request.adminKeyId!, enabled, minutes);
   }
 }

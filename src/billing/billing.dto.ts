@@ -74,7 +74,7 @@ export const GST_STATE_CODES = [
 // 2-digit state code, PAN, entity number, Z, check character.
 export const GSTIN_PATTERN = /^\d{2}[A-Z]{5}\d{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/;
 export const PLAN_CODE_PATTERN = /^[a-z][a-z0-9-]{1,31}$/;
-export const RESERVED_PLAN_CODES = ['free', 'master'];
+export const RESERVED_PLAN_CODES = ['free', 'master', 'unlimited'];
 // ₹1 to ₹1,00,00,000, in paise.
 export const PRICE_MIN_MINOR = 100;
 export const PRICE_MAX_MINOR = 1_000_000_000;
@@ -133,7 +133,7 @@ const OptionalLimit =
 export class CreatePlanDto {
   @ApiProperty({
     description:
-      'Unique, never changed: how the frontend recognises the tier. 2 to 32 lower-case letters, digits or `-`, starting with a letter. `free` and `master` are reserved',
+      'Unique, never changed: how the frontend recognises the tier. 2 to 32 lower-case letters, digits or `-`, starting with a letter. `free`, `master` and `unlimited` are reserved',
     pattern: PLAN_CODE_PATTERN.source,
     example: 'pro',
   })
@@ -141,6 +141,7 @@ export class CreatePlanDto {
   @Matches(PLAN_CODE_PATTERN)
   @NotEquals(RESERVED_PLAN_CODES[0])
   @NotEquals(RESERVED_PLAN_CODES[1])
+  @NotEquals(RESERVED_PLAN_CODES[2])
   code!: string;
 
   @ApiProperty({ minLength: 1, maxLength: 50, example: 'Pro' })

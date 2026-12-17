@@ -7,7 +7,7 @@ export const ADMIN_KEY_AUTH = [
   '**Authentication: an admin API key, sent as a bearer token.** Every request needs the header',
   '`Authorization: Bearer cip_admin_<43 characters>`. There is no session cookie here: a signed-in browser session',
   "is ignored, and a missing, wrong or revoked key answers `404`, so the route isn't revealed.",
-  'A master account creates the key with `POST /master/admin-keys`, and it is shown only once.',
+  'Keys are created on the server with `npm run admin-keys`, and each is shown only once.',
   'In Swagger UI, click **Authorize**, paste the key (without `Bearer `) under **adminKey**, then try the route.',
   "Call these routes from the admin dashboard's server, never from a browser, so the key stays secret.",
 ].join(' ');

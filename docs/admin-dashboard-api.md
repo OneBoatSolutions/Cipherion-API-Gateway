@@ -1,6 +1,6 @@
 # API changes for the admin dashboard
 
-These are the gateway's routes for the admin dashboard, merged into `dev` up to PR #57. Master accounts, the free plan as a tier and user profiles (sections 4, 8 and 9) came in #56; debug mode (section 10) in #57. The customer-facing changes for the CipSeq frontend are in [api-changes-for-frontend.md](api-changes-for-frontend.md).
+These are the gateway's routes for the admin dashboard, merged into `dev` up to PR #60, with the changes of `feature/trim-master-routes` (not merged yet): admin API keys are managed only on the server, and the master versions of profiles and debug mode are gone. The only master route left is `GET /master/metrics`. Master accounts, the free plan as a tier and user profiles (sections 4, 8 and 9) came in #56; debug mode (section 10) in #57, with its printed lines working from #60; the user list (section 11) in #59. The customer-facing changes for the CipSeq frontend are in [api-changes-for-frontend.md](api-changes-for-frontend.md).
 
 - **Base path:** `/api/v1`
 - **Swagger:** every route is in the console port's `/docs`, under the `master` and `admin` tags, with its full schema.
@@ -8,27 +8,27 @@ These are the gateway's routes for the admin dashboard, merged into `dev` up to 
 
 ## Summary
 
-| #   | Change                            | Routes                                                                                         | Credential                                  | PR             |
-| --- | --------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- | -------------- |
-| 1   | Platform statistics               | `GET /master/metrics`, `GET /admin/metrics`                                                    | Master session, or admin key                | #44, #49       |
-| 2   | Admin API keys                    | `POST /master/admin-keys/list`, `POST /master/admin-keys`, `DELETE /master/admin-keys/:keyId`  | Master session plus password                | #49            |
-| 3   | Terms and Conditions              | `POST /admin/terms`, `GET /admin/terms`, `GET /admin/terms/:termsVersionId`                    | Admin key                                   | #52            |
-| 4   | Tiers and prices                  | `/admin/billing/plans…`, `/admin/billing/prices/:priceId`                                      | Admin key                                   | #53, #54       |
-| 4   | The free plan as a tier           | `/admin/billing/plans…` (the `free` tier)                                                      | Admin key                                   | #56            |
-| 5   | Company plans                     | `/admin/billing/company-subscriptions…`                                                        | Admin key                                   | #54            |
-| 6   | Billing support: lookups, re-sync | `GET /admin/billing/customers`, `POST …/customers/:userId/resync`, `GET …/payments/:paymentId` | Admin key                                   | #55            |
-| 7   | Alerts and refunds                | `/admin/billing/alerts…`, `/admin/billing/refunds`                                             | Admin key (refunds: plus a master password) | #55            |
-| 8   | Master accounts                   | `GET /admin/masters`, `POST /admin/masters`, `DELETE /admin/masters/:email`                    | Admin key                                   | #56            |
-| 9   | User profiles                     | `GET /admin/users/:userId`, `GET /master/users/:userId`                                        | Admin key, or master session                | #56            |
-| 10  | Debug mode                        | `GET`/`PUT /admin/debug`, `GET`/`PUT /master/debug`                                            | Admin key, or master session                | #57            |
-| 11  | User list                         | `GET /admin/users`                                                                             | Admin key                                   | Not merged yet |
+| #   | Change                            | Routes                                                                                         | Credential                                  | PR                                                    |
+| --- | --------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- | ----------------------------------------------------- |
+| 1   | Platform statistics               | `GET /master/metrics`, `GET /admin/metrics`                                                    | Master session, or admin key                | #44, #49                                              |
+| 2   | Admin API keys                    | No routes: `npm run admin-keys` on the server                                                  | Server access                               | #49, **changed: not merged yet**                      |
+| 3   | Terms and Conditions              | `POST /admin/terms`, `GET /admin/terms`, `GET /admin/terms/:termsVersionId`                    | Admin key                                   | #52                                                   |
+| 4   | Tiers and prices                  | `/admin/billing/plans…`, `/admin/billing/prices/:priceId`                                      | Admin key                                   | #53, #54                                              |
+| 4   | The free plan as a tier           | `/admin/billing/plans…` (the `free` tier)                                                      | Admin key                                   | #56                                                   |
+| 5   | Company plans                     | `/admin/billing/company-subscriptions…`                                                        | Admin key                                   | #54                                                   |
+| 6   | Billing support: lookups, re-sync | `GET /admin/billing/customers`, `POST …/customers/:userId/resync`, `GET …/payments/:paymentId` | Admin key                                   | #55                                                   |
+| 7   | Alerts and refunds                | `/admin/billing/alerts…`, `/admin/billing/refunds`                                             | Admin key (refunds: plus a master password) | #55                                                   |
+| 8   | Master accounts                   | `GET /admin/masters`, `POST /admin/masters`, `DELETE /admin/masters/:email`                    | Admin key                                   | #56                                                   |
+| 9   | User profiles                     | `GET /admin/users/:userId`                                                                     | Admin key                                   | #56; `/master/users` **removed: not merged yet**      |
+| 10  | Debug mode                        | `GET`/`PUT /admin/debug`                                                                       | Admin key                                   | #57, #60; `/master/debug` **removed: not merged yet** |
+| 11  | User list                         | `GET /admin/users`                                                                             | Admin key                                   | #59                                                   |
 
 ## Credentials
 
 There are two kinds, and each route takes exactly one:
 
-- **Master session:** the session cookie of a master account (section 8; its email must be verified). The `/master/*` routes answer `404` to anyone else.
-- **Admin API key:** the header `Authorization: Bearer <key>`. Keys start with `cip_admin_`, are created by a master account (section 2), and work only on `/admin/*` routes. A missing, wrong or revoked key answers `404`, so the routes aren't revealed. Each key can make 30 requests a minute (`429` with `Retry-After` past that). `503` means the gateway couldn't check the key (a store is down).
+- **Admin API key:** the header `Authorization: Bearer <key>`. Keys start with `cip_admin_`, are created on the server (section 2), and work only on `/admin/*` routes. Every route in this document but one takes it.
+- **Master session:** only for `GET /master/metrics`, the same figures as `GET /admin/metrics`: the session cookie of a master account (section 8; its email must be verified). It answers `404` to anyone else. A missing, wrong or revoked key answers `404`, so the routes aren't revealed. Each key can make 30 requests a minute (`429` with `Retry-After` past that). `503` means the gateway couldn't check the key (a store is down).
 
 Everything an admin key changes is audited under the master account that created the key, and emailed to every master account.
 
@@ -100,19 +100,22 @@ API and engine call counts start on the day #49 was deployed, so older periods s
 
 ---
 
-## 2. Admin API keys (master session)
+## 2. Admin API keys (server only)
 
-Every route needs the master account's password in the body, each time.
+There are no web routes for keys: the admin dashboard can't create, list or revoke them, and neither can a master session, so a leaked key or session can never make another. Whoever runs the gateway does it on the server or in its container:
 
-| Method and path                    | Body                     | Answer                                                                                                                                     |
-| ---------------------------------- | ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `POST /master/admin-keys/list`     | `{ "password" }`         | `200` with the keys, newest first: `id`, `name`, `keyPrefix`, `createdByUserId`, `createdAt`, `lastUsedAt`, `revokedAt`, `revokedByUserId` |
-| `POST /master/admin-keys`          | `{ "name", "password" }` | `201` with the same fields plus `key`. `409` with 10 keys active                                                                           |
-| `DELETE /master/admin-keys/:keyId` | `{ "password" }`         | `204`, also if already revoked. `404` for an unknown id                                                                                    |
+```bash
+npm run admin-keys -- create --name "Admin dashboard" --as <master email>
+npm run admin-keys -- list
+npm run admin-keys -- revoke <keyId> --as <master email>
+```
 
-- **`name`:** 1 to 100 characters.
-- **`key`** is returned only once, on create. The gateway stores only its SHA-256 and can't show it again. Afterwards a key is recognised by `name` and `keyPrefix`.
-- **Errors on all three:** `403` for a wrong password, or for an account with no password (Google or GitHub sign-in only); `429` after 5 wrong passwords in 15 minutes.
+- **`--as`:** the master account the change is made for (a master with a verified email). It's audited under that account, and every master account is emailed.
+- **The key** is printed once, by `create`. The gateway stores only its SHA-256 and can't show it again. Afterwards a key is recognised by its name and first 16 characters (`list`).
+- **At most 10 keys** are active at once.
+- **Revoking** stops the key on its next request. The dashboard then gets `404` on every route until it's given a new key.
+
+Give the key to the admin dashboard's server through its secret configuration, never in browser code.
 
 ---
 
@@ -487,7 +490,7 @@ The email in the path, URL-encoded. Answers `204`. `404` if it isn't a master. T
 
 ## 9. User profiles
 
-`GET /admin/users/:userId` (admin key) and `GET /master/users/:userId` (master session) return the same profile. `userId` is the `userId` in the leaderboard (section 1). `404` for an unknown user.
+`GET /admin/users/:userId` (admin key only) returns the profile. `userId` is the `userId` in the leaderboard (section 1). `404` for an unknown user.
 
 | Field                                                        | Meaning                                                                                         |
 | ------------------------------------------------------------ | ----------------------------------------------------------------------------------------------- |
@@ -543,9 +546,11 @@ The phone number, keys, envelopes and passphrases are never in it.
 
 While debug mode is on, the gateway prints one line on its terminal for every request on both ports (console and engine), from anyone. It's for following what's being called while investigating a problem. It always turns itself off after the minutes asked for (at most 60), and every gateway instance sees the switch within 5 seconds.
 
-`GET /admin/debug` and `PUT /admin/debug` (admin key) do the same as `GET /master/debug` and `PUT /master/debug` (master session). The `/master` routes answer `404` to anyone who isn't a master.
+`GET /admin/debug` and `PUT /admin/debug` take an admin key; there's no master version. The change is a `PUT`: a `POST` answers `404 Cannot POST /api/v1/admin/debug`.
 
-### `PUT /admin/debug` or `PUT /master/debug`
+Before #60, a local or dev gateway turned debug mode on but printed nothing (its logs were silenced after startup). Update and restart it to see the lines.
+
+### `PUT /admin/debug`
 
 | Field     | Type    | Rules                                                                                          |
 | --------- | ------- | ---------------------------------------------------------------------------------------------- |
@@ -554,17 +559,17 @@ While debug mode is on, the gateway prints one line on its terminal for every re
 
 - Turning it on while it's on sets a new end time.
 - Turning it off while it's off changes nothing and records nothing.
-- Turning it on or off is audited as `debug.enabled` or `debug.disabled` (with an admin key, under the master account that created it) and emailed to every master account. Running out on its own isn't.
+- Turning it on or off is audited as `debug.enabled` or `debug.disabled` (under the master account that created the key) and emailed to every master account. Running out on its own isn't.
 - `400` for invalid fields, `503` if the gateway's Redis is unreachable (nothing changed).
 
 ### Response (both routes)
 
-| Field              | Meaning                                                                                                        |
-| ------------------ | -------------------------------------------------------------------------------------------------------------- |
-| `enabled`          |                                                                                                                |
-| `until`            | When it turns itself off, or `null` while off                                                                  |
-| `enabledByUserId`  | The master account that turned it on (with an admin key, the master account that created it); `null` while off |
-| `enabledWithKeyId` | The admin key used, if one was; otherwise `null`                                                               |
+| Field              | Meaning                                                              |
+| ------------------ | -------------------------------------------------------------------- |
+| `enabled`          |                                                                      |
+| `until`            | When it turns itself off, or `null` while off                        |
+| `enabledByUserId`  | The master account that created the admin key used; `null` while off |
+| `enabledWithKeyId` | The admin key used, if one was; otherwise `null`                     |
 
 ### What's printed
 
@@ -582,7 +587,7 @@ The port (`MAIN` or `ENGINE`), the method, the path without its query string, th
 
 ## 11. User list (admin key)
 
-`GET /admin/users` lists every account, for an infinite-scroll table with search and filters. Only an admin key can use it; a master session can't. Clicking a row opens the profile in section 9 with the row's `id`.
+`GET /admin/users` lists every account, for an infinite-scroll table with search and filters. Only an admin key can use it. Clicking a row opens the profile in section 9 with the row's `id`.
 
 ### Query parameters
 

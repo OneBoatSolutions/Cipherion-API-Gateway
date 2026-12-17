@@ -195,13 +195,14 @@ describe('Workspace (e2e)', () => {
       accountType: null,
       companyName: null,
       limits: {
-        master: false,
         projects: { used: 0 },
         devices: { used: 0 },
         encryptions: { used: 0 },
         decryptions: { used: 0 },
       },
     });
+    // Users are never told master accounts exist.
+    expect(result.account.limits).not.toHaveProperty('master');
     expect(result.projects).toEqual([]);
     expect(result.notifications).toEqual([]);
   });

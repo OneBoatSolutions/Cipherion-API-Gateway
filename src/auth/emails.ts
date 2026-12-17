@@ -278,14 +278,14 @@ export function adminKeyEmail(
   if (details.action === 'created') {
     return build(user, {
       subject: 'A Cipherion admin API key was created',
-      preview: 'It can read the platform statistics.',
+      preview: 'It can use the admin routes.',
       heading: 'An admin API key was created',
       paragraphs: [
-        `${who} created the admin API key "${details.keyName}" on ${when}.`,
-        'It can read the platform statistics through /admin/metrics until a master account revokes it.',
+        `The admin API key "${details.keyName}" was created on the server for ${who} on ${when}.`,
+        'It can use the admin routes (statistics, users, billing, terms, master accounts) until it is revoked on the server with "npm run admin-keys -- revoke".',
       ],
       notes: [
-        "If you don't know about this key, revoke it in Cipherion and change the password of the account that created it.",
+        "If you don't know about this key, revoke it on the server with “npm run admin-keys -- revoke”, and check who has access to the server.",
       ],
     });
   }
@@ -294,7 +294,7 @@ export function adminKeyEmail(
     preview: 'It no longer works.',
     heading: 'An admin API key was revoked',
     paragraphs: [
-      `${who} revoked the admin API key "${details.keyName}" on ${when}. It no longer works.`,
+      `The admin API key "${details.keyName}" was revoked on the server for ${who} on ${when}. It no longer works.`,
     ],
     notes: [
       "If you didn't expect this, check with the other master accounts. A dashboard that used the key needs a new one.",
@@ -414,7 +414,7 @@ export const termsPublishedEmail = (
       `SHA-256 of the text: ${details.contentSha256}`,
     ],
     notes: [
-      "If you don't know about this version, revoke that admin API key in Cipherion and publish the correct terms again.",
+      "If you don't know about this version, revoke that admin API key on the server (“npm run admin-keys -- revoke”) and publish the correct terms again.",
     ],
   });
 
@@ -440,7 +440,7 @@ export const billingChangeEmail = (
       `Made with the admin API key "${details.keyName}" on ${details.at.toUTCString()}.`,
     ],
     notes: [
-      "If you don't know about this change, revoke that admin API key in Cipherion and put the plans back.",
+      "If you don't know about this change, revoke that admin API key on the server (“npm run admin-keys -- revoke”) and put the plans back.",
     ],
   });
 

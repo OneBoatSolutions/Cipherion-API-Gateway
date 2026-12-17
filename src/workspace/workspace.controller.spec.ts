@@ -33,12 +33,23 @@ vi.mock('../lib/cipseq-prisma.js', () => ({
   },
 }));
 const plan = vi.hoisted(() => ({ planLimitsFor: vi.fn() }));
-vi.mock('../cipseq/plan-limits.js', () => plan);
+vi.mock('../cipseq/plan-limits.js', async (original) => ({
+  ...(await original<typeof import('../cipseq/plan-limits.js')>()),
+  planLimitsFor: plan.planLimitsFor,
+}));
 const terms = vi.hoisted(() => ({ pendingTerms: vi.fn() }));
 vi.mock('../terms/terms.js', () => terms);
 
 const LIMITS = {
   master: false,
+  plan: {
+    code: 'free',
+    name: 'Free',
+    status: null,
+    currentPeriodEnd: null,
+    cancelAtPeriodEnd: false,
+  },
+  seats: null,
   projects: { max: 1, used: 0 },
   groupsPerProject: 2,
   peoplePerGroup: 3,
@@ -46,6 +57,9 @@ const LIMITS = {
   encryptions: { max: 500, used: 0, resetsAt: new Date('2026-12-01') },
   decryptions: { max: 500, used: 0, resetsAt: new Date('2026-12-01') },
 };
+
+// What the user is shown: no `master` field unless they are one.
+const { master: _notMaster, ...OWN_LIMITS } = LIMITS;
 
 vi.mock('../lib/prisma.js', () => ({
   prisma: {
@@ -957,7 +971,7 @@ describe('WorkspaceController', () => {
         createdAt: date,
       },
       settings: { timezone: 'UTC', locale: 'en', securityAlerts: true },
-      account: { accountType: null, companyName: null, limits: LIMITS },
+      account: { accountType: null, companyName: null, limits: OWN_LIMITS },
       projects: [],
       devices: [],
       notifications: [],
@@ -974,17 +988,38 @@ describe('WorkspaceController', () => {
 
     const workspace = await controller.get(user);
 
+    // Users are never told master accounts exist: no `master` field here.
+
     expect(workspace.account).toEqual({
       accountType: 'COMPANY',
       companyName: 'Acme Labs',
-      limits: LIMITS,
+      limits: OWN_LIMITS,
     });
+    expect(workspace.account.limits).not.toHaveProperty('master');
     expect(plan.planLimitsFor).toHaveBeenCalledWith(user);
     expect(workspace.profile).not.toHaveProperty('accountType');
     expect(workspace.settings).not.toHaveProperty('accountType');
     expect(mocks.accountProfile.findUnique).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: user.id } }),
     );
+  });
+
+  it("shows a master its own flag, and an unlimited plan that doesn't say master", async () => {
+    plan.planLimitsFor.mockResolvedValue({
+      ...LIMITS,
+      master: true,
+      plan: { ...LIMITS.plan, code: 'master', name: 'Master' },
+    });
+
+    const { account } = await controller.get(user);
+
+    expect(account.limits.master).toBe(true);
+    expect(account.limits.plan).toMatchObject({
+      code: 'unlimited',
+      name: 'Unlimited',
+    });
+    // Only its own flag: no plan or name says master.
+    expect(JSON.stringify(account)).not.toMatch(/:"master"|Master/);
   });
 
   it('only asks for projects the user belongs to, and for their groups or all if admin', async () => {

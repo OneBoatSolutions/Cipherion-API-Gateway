@@ -21,8 +21,8 @@ import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 import { prisma } from '../lib/prisma.js';
 
 // One user's profile for the admin dashboard, opened from the usage
-// leaderboard: GET /admin/users/:userId (admin API key) and
-// GET /master/users/:userId (master session). Who they are, their plan and
+// leaderboard or the user list: GET /admin/users/:userId (admin API key).
+// Who they are, their plan and
 // usage, a billing summary, what they hold in CipSeq, and their activity.
 // Names and ids only: never the phone number, keys, envelopes, passphrases or
 // item hashes. Full billing detail is GET /admin/billing/customers.

@@ -1,34 +1,35 @@
 # API changes for the frontend, since the write rate limits
 
-These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #57 (billing, sections 8 to 8.9; debug mode, section 11). The engine listener's routes, used by the desktop engine, aren't covered here.
+These are the gateway's API changes merged into `dev` after `feature/write-rate-limits` (PR #39), up to PR #60 (billing, sections 8 to 8.9; rotation after a revocation, section 12), plus the changes of `feature/trim-master-routes` (section 13, **breaking**, not merged yet). The engine listener's routes, used by the desktop engine, aren't covered here.
 
 - **Base path:** `/api/v1`
 - **Auth:** every route needs the session cookie, as before.
-- **Admin dashboard:** the master and admin routes (platform statistics, admin API keys, Terms publishing, billing administration, refunds) are in [admin-dashboard-api.md](admin-dashboard-api.md). Section 6 here only points there.
+- **Admin dashboard:** the admin routes (platform statistics, Terms publishing, billing administration, refunds, users) are in [admin-dashboard-api.md](admin-dashboard-api.md). Section 6 here only points there.
 - **Release together:** `DELETE` on projects and groups changed in a breaking way (1.3). The frontend and the gateway must deploy together.
 
 ## Summary
 
-| #   | Change                                  | Method and path                                                                               | Type                                 | PR             |
-| --- | --------------------------------------- | --------------------------------------------------------------------------------------------- | ------------------------------------ | -------------- |
-| 1.1 | Archive or un-archive a project         | `POST /cipseq/projects/:id/archive`, `/unarchive`                                             | New                                  | #44            |
-| 1.2 | Archive or un-archive a group           | `POST /cipseq/projects/:projectId/groups/:groupId/archive`, `/unarchive`                      | New                                  | #44            |
-| 1.3 | Delete a project or group permanently   | `DELETE /cipseq/projects/:id`, `DELETE /cipseq/projects/:projectId/groups/:groupId`           | **Breaking**                         | #44            |
-| 1.4 | Delete a device                         | `DELETE /cipseq/devices/:deviceId`                                                            | New (#44), optional body added (#48) | #44, #48       |
-| 2.1 | Leave a group                           | `POST /cipseq/projects/:projectId/groups/:groupId/leave`                                      | New                                  | #46            |
-| 2.2 | Device operating system                 | `POST /cipseq/devices` (optional `os`)                                                        | Changed                              | #46            |
-| 2.3 | Profile image link                      | `PATCH /dashboard/profile`, `POST /auth/update-user` (`image`)                                | Changed                              | #46            |
-| 3   | New response fields                     | Projects, groups, devices, profile and `GET /workspace`                                       | Changed                              | #44, #46, #50  |
-| 4   | Refused access alerts                   | Three new notifications, three new routes                                                     | New                                  | #48            |
-| 5   | Item history                            | `POST /cipseq/projects/:projectId/groups/:groupId/item-history`                               | New                                  | #41, #43, #48  |
-| 6   | Platform statistics and admin API keys  | Moved to `admin-dashboard-api.md`                                                             | Admin dashboard                      | #44, #49       |
-| 7   | Terms and Conditions                    | `GET /terms/current`, `POST /terms/accept`, a new notification and `403`                      | New, affects every route             | #52            |
-| 8   | Billing (paid tiers, Razorpay)          | `GET /billing/plans`, `/dashboard/billing…`, `plan` in `GET /workspace`                       | New                                  | #53            |
-| 8.7 | Company plans (per seat, by invoice)    | `/dashboard/billing/seats`, `/dashboard/billing/invoices/verify`, `seats` in `GET /workspace` | New                                  | #54            |
-| 8.8 | Refunds and a paid checkout's `409`     | `refundedMinor` on invoices, `paid_late`, `POST /dashboard/billing/subscriptions`             | Changed                              | #55            |
-| 8.9 | The free plan in the plan list          | `GET /billing/plans`                                                                          | Changed                              | #56            |
-| 11  | Debug mode (master accounts only)       | `GET /master/debug`, `PUT /master/debug`                                                      | New                                  | #57            |
-| 12  | Rotation recommended after a revocation | `KEY_ROTATION_RECOMMENDED` in `GET /workspace` (new `rotationReason`)                         | Changed                              | Not merged yet |
+| #   | Change                                  | Method and path                                                                                                       | Type                                 | PR                         |
+| --- | --------------------------------------- | --------------------------------------------------------------------------------------------------------------------- | ------------------------------------ | -------------------------- |
+| 1.1 | Archive or un-archive a project         | `POST /cipseq/projects/:id/archive`, `/unarchive`                                                                     | New                                  | #44                        |
+| 1.2 | Archive or un-archive a group           | `POST /cipseq/projects/:projectId/groups/:groupId/archive`, `/unarchive`                                              | New                                  | #44                        |
+| 1.3 | Delete a project or group permanently   | `DELETE /cipseq/projects/:id`, `DELETE /cipseq/projects/:projectId/groups/:groupId`                                   | **Breaking**                         | #44                        |
+| 1.4 | Delete a device                         | `DELETE /cipseq/devices/:deviceId`                                                                                    | New (#44), optional body added (#48) | #44, #48                   |
+| 2.1 | Leave a group                           | `POST /cipseq/projects/:projectId/groups/:groupId/leave`                                                              | New                                  | #46                        |
+| 2.2 | Device operating system                 | `POST /cipseq/devices` (optional `os`)                                                                                | Changed                              | #46                        |
+| 2.3 | Profile image link                      | `PATCH /dashboard/profile`, `POST /auth/update-user` (`image`)                                                        | Changed                              | #46                        |
+| 3   | New response fields                     | Projects, groups, devices, profile and `GET /workspace`                                                               | Changed                              | #44, #46, #50              |
+| 4   | Refused access alerts                   | Three new notifications, three new routes                                                                             | New                                  | #48                        |
+| 5   | Item history                            | `POST /cipseq/projects/:projectId/groups/:groupId/item-history`                                                       | New                                  | #41, #43, #48              |
+| 6   | Platform statistics and admin API keys  | Moved to `admin-dashboard-api.md`                                                                                     | Admin dashboard                      | #44, #49                   |
+| 7   | Terms and Conditions                    | `GET /terms/current`, `POST /terms/accept`, a new notification and `403`                                              | New, affects every route             | #52                        |
+| 8   | Billing (paid tiers, Razorpay)          | `GET /billing/plans`, `/dashboard/billing…`, `plan` in `GET /workspace`                                               | New                                  | #53                        |
+| 8.7 | Company plans (per seat, by invoice)    | `/dashboard/billing/seats`, `/dashboard/billing/invoices/verify`, `seats` in `GET /workspace`                         | New                                  | #54                        |
+| 8.8 | Refunds and a paid checkout's `409`     | `refundedMinor` on invoices, `paid_late`, `POST /dashboard/billing/subscriptions`                                     | Changed                              | #55                        |
+| 8.9 | The free plan in the plan list          | `GET /billing/plans`                                                                                                  | Changed                              | #56                        |
+| 11  | ~~Debug mode~~ **withdrawn**            | Removed: `/master/debug` no longer exists                                                                             | Withdrawn                            | #57, removed in section 13 |
+| 12  | Rotation recommended after a revocation | `KEY_ROTATION_RECOMMENDED` in `GET /workspace` (new `rotationReason`)                                                 | Changed                              | #58                        |
+| 13  | Master accounts hidden from users       | `account.limits.master`, `plan.code`, `409 NO_LIMITS`; `/master/debug`, `/master/users`, `/master/admin-keys` removed | **Breaking**                         | Not merged yet             |
 
 ### Error bodies
 
@@ -652,7 +653,7 @@ Merged in #53; company plans (8.7) in #54. Indian customers pay in INR, monthly 
 | `409`  | `PHONE_REQUIRED`                                | Step 1b (also from `PUT /dashboard/billing/details`)                                                                                          |
 | `409`  | `BILLING_DETAILS_REQUIRED`                      | Step 2                                                                                                                                        |
 | `409`  | `SUBSCRIPTION_EXISTS`                           | A paid subscription exists. It must end first (no plan changes yet). Also when an earlier checkout turns out to be paid (8.8): reload billing |
-| `409`  | `MASTER_ACCOUNT`                                | Master accounts have no limits. Hide the pricing for them                                                                                     |
+| `409`  | `NO_LIMITS` (was `MASTER_ACCOUNT`, section 13)  | The account has no limits (`account.limits.master` is `true`). Hide the pricing for it                                                        |
 | `502`  | `BILLING_PROVIDER_ERROR`                        | Razorpay refused. Show "Try again later"                                                                                                      |
 | `503`  | `BILLING_UNAVAILABLE`, `BILLING_PROVIDER_ERROR` | Billing off, or Razorpay unreachable                                                                                                          |
 
@@ -691,7 +692,7 @@ Merged in #53; company plans (8.7) in #54. Indian customers pay in INR, monthly 
 }
 ```
 
-- `plan` is what applies **now**: `code` is `free`, `master`, or a tier's code. Use it for the badge and the "current plan" page.
+- `plan` is what applies **now**: `code` is `free`, `unlimited` (no limits at all; was `master`, section 13), or a tier's code. Use it for the badge and the "current plan" page.
 - `subscription` is the newest one, even an ended or abandoned one. Show its status when `plan.code` is `free` but a subscription exists:
 
   | `subscription.status`               | Show                                                                         |
@@ -710,7 +711,7 @@ Merged in #53; company plans (8.7) in #54. Indian customers pay in INR, monthly 
 
 ### 8.6 In `GET /workspace`
 
-`account.limits` has a new `plan` object, the same as `plan` in 8.4. The maximums in `account.limits` are now the tier's when the user has one, and `null` means unlimited for a tier too, not only for the master. A refusal names the tier: `"The Pro plan allows 10 projects"`.
+`account.limits` has a new `plan` object, the same as `plan` in 8.4. The maximums in `account.limits` are now the tier's when the user has one, and `null` means unlimited for a tier too, not only for an account with no limits. A refusal names the tier: `"The Pro plan allows 10 projects"`.
 
 ### 8.7 Company plans: seats paid by invoice
 
@@ -831,7 +832,7 @@ Small changes for customers. The refund work itself (alerts, lookups, refunds) i
 
 **Billing**
 
-- [ ] A pricing page from `GET /billing/plans` (no session), prices in rupees from paise, `null` limits as "Unlimited". Hidden when `available` is `false` and for master accounts.
+- [ ] A pricing page from `GET /billing/plans` (no session), prices in rupees from paise, `null` limits as "Unlimited". Hidden when `available` is `false` and when `account.limits.master` is `true`.
 - [ ] Before subscribing: the account type, the phone number (if `phoneNumber` is `null`), then a billing details form (GST state, optional GSTIN).
 - [ ] A phone number field on the profile page (`PATCH /dashboard/profile { phoneNumber }`, `null` removes it). Not asked of free users.
 - [ ] Subscribe: `POST /dashboard/billing/subscriptions`, Razorpay Checkout with the response's `prefill`, then `…/verify`; poll `GET /dashboard/billing` if verify fails.
@@ -859,46 +860,18 @@ Small changes for customers. The refund work itself (alerts, lookups, refunds) i
 
 - [ ] Show `KEY_ROTATION_RECOMMENDED` with its `rotationReason`, after revocations as well as lost devices.
 
-**Debug mode (11)**
+**Master accounts hidden (13), breaking**
 
-- [ ] For master accounts (`account.limits.master`), a debug mode switch from `GET`/`PUT /master/debug`, showing `until` while it's on.
+- [ ] Don't build the debug mode switch (section 11 is withdrawn); remove it if it exists.
+- [ ] Read `account.limits.master` as present only when `true`; treat a missing field as `false`.
+- [ ] Show plan code `unlimited` ("Unlimited") instead of `master`, and handle `409 NO_LIMITS` instead of `MASTER_ACCOUNT`.
+- [ ] Keep anything only masters see (the platform statistics page) out of the bundle every user downloads, for example in a chunk loaded only when `account.limits.master` is `true`.
 
 ---
 
-## 11. Debug mode (master accounts only)
+## 11. Debug mode: withdrawn
 
-A master account can make the gateway print every request on its terminal for a while, to follow what's being called while investigating a problem. The routes take the session cookie, so a master signed in to the CipSeq dashboard can use them. The admin dashboard has the same switch with an admin API key (`/admin/debug`, [admin-dashboard-api.md](admin-dashboard-api.md) section 10); both change the same setting.
-
-**Who is a master:** `account.limits.master` is `true` in `GET /workspace`. For anyone else, both routes answer `404`.
-
-### 11.1 `GET /master/debug`
-
-The current state:
-
-| Field              | Type             | Meaning                                                                  |
-| ------------------ | ---------------- | ------------------------------------------------------------------------ |
-| `enabled`          | boolean          | Whether requests are being printed now                                   |
-| `until`            | date-time / null | When it turns itself off; `null` while off                               |
-| `enabledByUserId`  | string / null    | The master account that turned it on; `null` while off                   |
-| `enabledWithKeyId` | string / null    | Set when it was turned on from the admin dashboard with an admin API key |
-
-The state can change without this user doing anything: it turns itself off at `until`, and another master or the admin dashboard can change it. Every gateway instance sees a change within 5 seconds.
-
-### 11.2 `PUT /master/debug`
-
-| Field     | Type    | Rules                                                                                   |
-| --------- | ------- | --------------------------------------------------------------------------------------- |
-| `enabled` | boolean | Required                                                                                |
-| `minutes` | integer | Optional, 1 to 60, default 15. How long it stays on, counted from now. Ignored when off |
-
-Answers `200` with the state (11.1).
-
-- Turning it on while it's on sets a new end time from now.
-- Turning it off while it's off answers `200` and changes nothing.
-- Every change is emailed to every master account and audited.
-- `400`: invalid fields (such as `minutes` over 60). `429`: over the write rate limit, like other writes. `503`: the gateway's Redis is unreachable; nothing changed.
-
-The printed lines hold the method, path (without query string), status, time and the user, device or admin key id; never bodies, tokens or emails. They appear only on the gateway's terminal and aren't returned to the frontend.
+**Don't build this.** `GET` and `PUT /master/debug` are removed (section 13). Debug mode is now switched only from the admin dashboard, with an admin API key (`/admin/debug`, [admin-dashboard-api.md](admin-dashboard-api.md) section 10). If a switch was already built in the CipSeq dashboard, remove it.
 
 ---
 
@@ -926,3 +899,37 @@ There is one notification per group and device. Removing a member with three dev
 | `MEMBER_LEFT`    | Its user left the group                                              |
 
 `createdAt` is when it happened (for `DEVICE_LOST`, when it was reported lost). When a lost device was also revoked, the notification shows `DEVICE_LOST`.
+
+---
+
+## 13. Master accounts hidden from users ⚠️ BREAKING
+
+Not merged yet (`feature/trim-master-routes`). Regular users can no longer tell from the API that master accounts exist, and the CipSeq dashboard has only one master route left.
+
+### 13.1 Removed routes
+
+| Route                                                                                         | Instead                                                       |
+| --------------------------------------------------------------------------------------------- | ------------------------------------------------------------- |
+| `GET`, `PUT /master/debug`                                                                    | The admin dashboard (`/admin/debug`). Section 11 is withdrawn |
+| `GET /master/users/:userId`                                                                   | The admin dashboard (`/admin/users/:userId`)                  |
+| `POST /master/admin-keys`, `POST /master/admin-keys/list`, `DELETE /master/admin-keys/:keyId` | Managed on the server only (`npm run admin-keys`)             |
+
+They answer `404` to everyone, masters included. `GET /master/metrics` stays, for masters only, unchanged.
+
+### 13.2 `account.limits` in `GET /workspace`, and `GET /dashboard/billing`
+
+| Field                   | Before                          | Now                                                                            |
+| ----------------------- | ------------------------------- | ------------------------------------------------------------------------------ |
+| `account.limits.master` | Always there: `true` or `false` | Only there for an account with no limits, as `true`. Missing for everyone else |
+| `plan.code` (no limits) | `master`                        | `unlimited`                                                                    |
+| `plan.name` (no limits) | `Master`                        | `Unlimited`                                                                    |
+
+`plan` is the one in `account.limits.plan` and in `GET /dashboard/billing`. Every other user sees exactly what they saw before, without `master: false`. Read a missing `master` as `false`.
+
+### 13.3 Subscribing with no limits
+
+`POST /dashboard/billing/subscriptions` answers `409` with `code: "NO_LIMITS"` instead of `MASTER_ACCOUNT` for an account with no limits. The message is `"Your account has no limits and needs no subscription"`.
+
+### 13.4 What the frontend should check
+
+Nothing a regular user downloads should name masters: the gateway no longer does. In particular, code and routes for the platform statistics page (`GET /master/metrics`) are best loaded only when `account.limits.master` is `true`, rather than shipped to everyone.

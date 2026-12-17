@@ -5,27 +5,16 @@ import {
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
 import { AppModule } from './../src/app.module.js';
+import { runAdminKeys } from './../src/cli/admin-keys.js';
 import { configureApp } from './../src/app.setup.js';
 import { useMasterEmailsForTests } from './../src/master/master-accounts.js';
 import { cipseqPrisma } from './../src/lib/cipseq-prisma.js';
 import { mailer } from './../src/lib/mailer.js';
+import { prisma } from './../src/lib/prisma.js';
 import { flushRequestStats } from './../src/lib/request-stats.js';
 import { refreshMasterMetrics } from './../src/master/master-metrics-snapshot.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
-import {
-  type SignedInUser,
-  signUpVerified,
-  TEST_PASSWORD,
-} from './helpers/users.js';
-
-interface KeyResponse {
-  id: string;
-  name: string;
-  keyPrefix: string;
-  key?: string;
-  keyHash?: string;
-  revokedAt: string | null;
-}
+import { type SignedInUser, signUpVerified } from './helpers/users.js';
 
 interface Stats {
   apiCalls: { total: number; byArea: Record<string, number> };
@@ -54,7 +43,8 @@ interface Stats {
   series: unknown[];
 }
 
-// Admin API keys and the platform statistics, against the .env.dev databases.
+// Admin API keys (managed only with `npm run admin-keys`, src/cli/admin-keys.ts)
+// and the platform statistics, against the .env.dev databases.
 // Engine operations are written directly as delivery rows, so the statistics
 // have something to show without a device. Test rows are removed afterwards.
 describe('Admin API keys and platform statistics (e2e)', () => {
@@ -90,6 +80,17 @@ describe('Admin API keys and platform statistics (e2e)', () => {
       payload,
     });
 
+  // The command, without a process: what it prints, and its exit code.
+  const cli = async (...argv: string[]) => {
+    const out: string[] = [];
+    const err: string[] = [];
+    const code = await runAdminKeys(argv, {
+      out: (line) => out.push(line),
+      err: (line) => err.push(line),
+    });
+    return { code, out, err };
+  };
+
   const withKey = (path: string, value = key) =>
     app.inject({
       method: 'GET',
@@ -117,6 +118,11 @@ describe('Admin API keys and platform statistics (e2e)', () => {
 
     master = await signUp('master');
     other = await signUp('other');
+    // The command reads the master list from the table, so this master is a
+    // real row, removed afterwards.
+    await prisma.masterAccount.create({
+      data: { email: master.email.toLowerCase() },
+    });
     useMasterEmailsForTests([master.email]);
 
     // One project with one group and a Windows device, and two operations by
@@ -179,6 +185,9 @@ describe('Admin API keys and platform statistics (e2e)', () => {
 
   afterAll(async () => {
     useMasterEmailsForTests([]);
+    await prisma.masterAccount.deleteMany({
+      where: { email: master.email.toLowerCase() },
+    });
     await cipseqPrisma.envelopeDelivery.deleteMany({ where: { projectId } });
     await cipseqPrisma.auditEvent.deleteMany({
       where: {
@@ -201,76 +210,81 @@ describe('Admin API keys and platform statistics (e2e)', () => {
     vi.restoreAllMocks();
   });
 
-  describe('managing keys', () => {
-    it('answers 404 to an account that is not a master', async () => {
-      const response = await asUser(other, 'POST', '/master/admin-keys', {
-        name: 'Nope',
-        password: TEST_PASSWORD,
-      });
-      expect(response.statusCode).toBe(404);
+  describe('managing keys with the command', () => {
+    it('has no web routes left, even for a master', async () => {
+      for (const [method, path] of [
+        ['POST', '/master/admin-keys'],
+        ['POST', '/master/admin-keys/list'],
+        ['DELETE', `/master/admin-keys/${randomUUID()}`],
+        ['GET', `/master/users/${other.id}`],
+        ['GET', '/master/debug'],
+      ] as const) {
+        expect((await asUser(master, method, path, {})).statusCode).toBe(404);
+      }
     });
 
-    it('needs the right password', async () => {
-      const response = await asUser(master, 'POST', '/master/admin-keys', {
-        name: 'Dashboard',
-        password: 'not the password',
-      });
-      expect(response.statusCode, response.body).toBe(403);
+    it('acts only for a master account, and explains its usage', async () => {
+      const refused = await cli(
+        'create',
+        '--name',
+        'Nope',
+        '--as',
+        other.email,
+      );
+      expect(refused.code).toBe(2);
       expect(
         await cipseqPrisma.adminApiKey.count({
-          where: { createdByUserId: master.id },
+          where: { createdByUserId: other.id },
         }),
       ).toBe(0);
+      expect((await cli('create', '--name', 'No master')).code).toBe(1);
+      expect((await cli('delete', 'x')).err.join('\n')).toContain('Usage:');
     });
 
-    it('creates a key, shown once, and emails the master accounts', async () => {
+    it('creates a key, printed once, audited and emailed to the master accounts', async () => {
       vi.mocked(mailer.send).mockClear();
-      const response = await asUser(master, 'POST', '/master/admin-keys', {
-        name: 'Management dashboard',
-        password: TEST_PASSWORD,
-      });
-      expect(response.statusCode, response.body).toBe(201);
-      const created = response.json<KeyResponse>();
-      expect(created.key).toMatch(/^cip_admin_[A-Za-z0-9_-]{43}$/);
-      expect(created).not.toHaveProperty('keyHash');
-      key = created.key!;
-      keyIds.push(created.id);
+      const created = await cli(
+        'create',
+        '--name',
+        'Management dashboard',
+        '--as',
+        master.email.toUpperCase(),
+      );
+      expect(created.code, created.err.join('\n')).toBe(0);
+      key = created.out.find((line) => line.startsWith('cip_admin_'))!;
+      expect(key).toMatch(/^cip_admin_[A-Za-z0-9_-]{43}$/);
+      const id = /admin API key (\S+)/.exec(created.out[0])![1];
+      keyIds.push(id);
 
       const stored = await cipseqPrisma.adminApiKey.findUniqueOrThrow({
-        where: { id: created.id },
+        where: { id },
       });
-      expect(stored.keyHash).not.toContain(key);
+      expect(stored.createdByUserId).toBe(master.id);
       expect(JSON.stringify(stored)).not.toContain(key);
-
-      await vi.waitFor(() =>
-        expect(vi.mocked(mailer.send)).toHaveBeenCalledWith(
-          expect.objectContaining({
-            to: master.email,
-            subject: 'A Cipherion admin API key was created',
-          }),
-          master.id,
-        ),
+      expect(vi.mocked(mailer.send)).toHaveBeenCalledWith(
+        expect.objectContaining({
+          to: master.email,
+          subject: 'A Cipherion admin API key was created',
+        }),
+        master.id,
       );
       const audit = await cipseqPrisma.auditEvent.findFirst({
         where: { userId: master.id, action: 'admin_key.created' },
       });
       expect(audit?.metadata).toEqual({
-        keyId: created.id,
+        keyId: id,
         name: 'Management dashboard',
       });
     });
 
     it('lists keys without the key itself', async () => {
-      const response = await asUser(master, 'POST', '/master/admin-keys/list', {
-        password: TEST_PASSWORD,
-      });
-      expect(response.statusCode, response.body).toBe(200);
-      const keys = response.json<KeyResponse[]>();
-      const listed = keys.find(({ id }) => id === keyIds[0]);
-      expect(listed).toMatchObject({ name: 'Management dashboard' });
-      expect(key.startsWith(listed!.keyPrefix)).toBe(true);
-      expect(response.body).not.toContain(key);
-      expect(response.body).not.toContain('keyHash');
+      const listed = await cli('list');
+      expect(listed.code).toBe(0);
+      const line = listed.out.find((row) => row.startsWith(keyIds[0]));
+      expect(line).toContain('active');
+      expect(line).toContain('"Management dashboard"');
+      expect(line).toContain(`${key.slice(0, 16)}…`);
+      expect(listed.out.join('\n')).not.toContain(key);
     });
   });
 
@@ -392,15 +406,16 @@ describe('Admin API keys and platform statistics (e2e)', () => {
     });
   });
 
-  describe('revoking', () => {
-    it('stops the key at once, and answers 204 again', async () => {
-      const revoke = () =>
-        asUser(master, 'DELETE', `/master/admin-keys/${keyIds[0]}`, {
-          password: TEST_PASSWORD,
-        });
-      expect((await revoke()).statusCode).toBe(204);
+  describe('revoking with the command', () => {
+    it('stops the key at once, and says so again without a second audit', async () => {
+      const revoke = () => cli('revoke', keyIds[0], '--as', master.email);
+      const first = await revoke();
+      expect(first.code).toBe(0);
+      expect(first.out[0]).toContain('Revoked');
       expect((await withKey('/admin/metrics')).statusCode).toBe(404);
-      expect((await revoke()).statusCode).toBe(204);
+      const again = await revoke();
+      expect(again.code).toBe(0);
+      expect(again.out[0]).toContain('already revoked');
       expect(
         await cipseqPrisma.auditEvent.count({
           where: { userId: master.id, action: 'admin_key.revoked' },
@@ -408,21 +423,13 @@ describe('Admin API keys and platform statistics (e2e)', () => {
       ).toBe(1);
     });
 
-    it('answers 404 for an unknown key id', async () => {
-      const response = await asUser(
-        master,
-        'DELETE',
-        `/master/admin-keys/${randomUUID()}`,
-        { password: TEST_PASSWORD },
-      );
-      expect(response.statusCode).toBe(404);
+    it('refuses an unknown key id', async () => {
+      const unknown = await cli('revoke', randomUUID(), '--as', master.email);
+      expect(unknown.code).toBe(2);
     });
   });
 
-  it('never logs a key or a password', () => {
-    const output = logged.join('');
-    expect(output).not.toContain(key);
-    expect(output).not.toContain(TEST_PASSWORD);
-    expect(output).not.toContain('not the password');
+  it('never logs a key', () => {
+    expect(logged.join('')).not.toContain(key);
   });
 });

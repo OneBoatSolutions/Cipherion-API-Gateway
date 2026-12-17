@@ -7,10 +7,12 @@ import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 import { mailer } from '../lib/mailer.js';
 import { prisma } from '../lib/prisma.js';
 
-// Keys for GET /admin/metrics, for management dashboards that have no CipSeQ
-// account. Only master accounts manage them, entering their password each
-// time. A key is shown once: only its SHA-256 is stored, which is enough for
-// 32 random bytes. Never log a key.
+// Admin API keys, for the admin dashboard's /admin routes. They're created,
+// listed and revoked only from the server, with `npm run admin-keys`
+// (src/cli/admin-keys.ts), on behalf of a master account, never through a web
+// route, so a leaked key or session can't make another key. A key is shown
+// once: only its SHA-256 is stored, which is enough for 32 random bytes.
+// Never log a key.
 
 export const ADMIN_KEY_PREFIX = 'cip_admin_';
 // The prefix and 43 base64url characters.
@@ -66,7 +68,7 @@ export async function createAdminKey(userId: string, name: string) {
     );
     return row;
   });
-  notifyMasters('created', userId, created.name, created.createdAt);
+  await notifyMasters('created', userId, created.name, created.createdAt);
   return { ...created, key };
 }
 
@@ -108,8 +110,9 @@ export async function revokeAdminKey(userId: string, keyId: string) {
     return key.name;
   });
   if (revoked !== null) {
-    notifyMasters('revoked', userId, revoked, revokedAt);
+    await notifyMasters('revoked', userId, revoked, revokedAt);
   }
+  return revoked !== null;
 }
 
 // The key's id when it's valid and not revoked, otherwise null.
@@ -170,15 +173,16 @@ export function adminKeyOwner(
   });
 }
 
-// Every master account hears of every key created or revoked, so a stolen
-// master session that also knew the password can't do it unseen. Not awaited.
-function notifyMasters(
+// Every master account hears of every key created or revoked, so it's never
+// done unseen. Waited for, so the command doesn't exit first; a failure is
+// logged, never thrown: the key change has committed.
+async function notifyMasters(
   action: 'created' | 'revoked',
   actorUserId: string,
   keyName: string,
   at: Date,
-): void {
-  void (async () => {
+): Promise<void> {
+  await (async () => {
     const [masters, actor] = await Promise.all([
       findMasterAccounts(),
       prisma.user.findUnique({
