@@ -391,21 +391,22 @@ The API documentation is at http://localhost:3000/api/v1/docs.
 
 ## Scripts
 
-| Command                     | Description                                                                                                                                                                                                                                    |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `npm run start`             | Start the app                                                                                                                                                                                                                                  |
-| `npm run start:dev`         | Start in watch mode                                                                                                                                                                                                                            |
-| `npm run start:debug`       | Start in debug mode with watch                                                                                                                                                                                                                 |
-| `npm run build`             | Compile to `dist/`                                                                                                                                                                                                                             |
-| `npm run start:prod`        | Run the compiled build (`node dist/main`)                                                                                                                                                                                                      |
-| `npm run lint`              | Lint `src/` and `test/` with oxlint (type-aware)                                                                                                                                                                                               |
-| `npm run format`            | Format code with Prettier                                                                                                                                                                                                                      |
-| `npm run test`              | Run unit tests (Vitest)                                                                                                                                                                                                                        |
-| `npm run test:watch`        | Run unit tests in watch mode                                                                                                                                                                                                                   |
-| `npm run test:cov`          | Run unit tests with coverage                                                                                                                                                                                                                   |
-| `npm run test:e2e`          | Run end-to-end tests (needs both databases, Redis and the KMS running locally)                                                                                                                                                                 |
-| `npm run proto:generate`    | Regenerate the typed KMS gRPC client from `proto/kms` into `src/generated/kms`                                                                                                                                                                 |
-| `npm run users:migrate-ids` | One-off: gives users created before UUID ids a UUID v4, in both databases, and signs them out. Dry run by default; `-- --apply` makes the change. Stop the gateway and back up both databases first. Safe to rerun, and resumes if interrupted |
+| Command                                          | Description                                                                                                                                                                                                                                    |
+| ------------------------------------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `npm run start`                                  | Start the app                                                                                                                                                                                                                                  |
+| `npm run start:dev`                              | Start in watch mode                                                                                                                                                                                                                            |
+| `npm run start:debug`                            | Start in debug mode with watch                                                                                                                                                                                                                 |
+| `npm run build`                                  | Compile to `dist/`                                                                                                                                                                                                                             |
+| `npm run start:prod`                             | Run the compiled build (`node dist/main`)                                                                                                                                                                                                      |
+| `npm run lint`                                   | Lint `src/` and `test/` with oxlint (type-aware)                                                                                                                                                                                               |
+| `npm run format`                                 | Format code with Prettier                                                                                                                                                                                                                      |
+| `npm run test`                                   | Run unit tests (Vitest)                                                                                                                                                                                                                        |
+| `npm run test:watch`                             | Run unit tests in watch mode                                                                                                                                                                                                                   |
+| `npm run test:cov`                               | Run unit tests with coverage                                                                                                                                                                                                                   |
+| `npm run test:e2e`                               | Run end-to-end tests (needs both databases, Redis and the KMS running locally)                                                                                                                                                                 |
+| `npm run proto:generate`                         | Regenerate the typed KMS gRPC client from `proto/kms` into `src/generated/kms`                                                                                                                                                                 |
+| `npm run users:migrate-ids`                      | One-off: gives users created before UUID ids a UUID v4, in both databases, and signs them out. Dry run by default; `-- --apply` makes the change. Stop the gateway and back up both databases first. Safe to rerun, and resumes if interrupted |
+| `npm run admin-keys -- create`, `list`, `revoke` | Creates, lists and revokes [admin API keys](#admin-api-keys), the only way to manage them. Runs the built code (`dist/`), so run `npm run build` first locally                                                                                 |
 
 ## API documentation
 
@@ -567,7 +568,13 @@ The profile image is only a link (`user.image`): the gateway stores it and retur
     "accountType": "COMPANY",
     "companyName": "Acme Labs",
     "limits": {
-      "master": false,
+      "plan": {
+        "code": "free",
+        "name": "Free",
+        "status": null,
+        "currentPeriodEnd": null,
+        "cancelAtPeriodEnd": false
+      },
       "projects": { "max": 1, "used": 1 },
       "groupsPerProject": 2,
       "peoplePerGroup": 3,
@@ -692,7 +699,7 @@ The profile image is only a link (`user.image`): the gateway stores it and retur
   | `TERMS_ACCEPTANCE_REQUIRED` | Anyone who hasn't accepted the current Terms and Conditions                  | `id` (the version), `termsVersion`, `acceptBy`; `createdAt` is when it was published                                                                   | They accept it ([Terms and Conditions](#terms-and-conditions))          |
 
 - **Pending lists:** `pendingInvitations` and a group's `devices` are filled for the project admin and acting admins, and empty for everyone else.
-- **Limits:** `account.limits` gives the [free-plan](#free-plan-and-master-accounts) maximums and what the user has used, so the client can disable an action before it's refused. People per group aren't repeated: count a group's `members` (besides the admin) and `pendingInvitations`. For a master, `master` is `true` and every `max` is `null`.
+- **Limits:** `account.limits` gives the [free-plan](#free-plan-and-master-accounts) maximums and what the user has used, so the client can disable an action before it's refused. People per group aren't repeated: count a group's `members` (besides the admin) and `pendingInvitations`. Users are never told master accounts exist: the `master` field is only there for a master, as `true`, with every `max` `null` and a plan of `unlimited` ("Unlimited"), also in `GET /dashboard/billing` (`ownPlanLimits()`, `src/cipseq/plan-limits.ts`).
 - **Errors:** `401` without a session, and `503` if any query fails, so a client never shows a partial workspace as complete. The cause goes to the `[Workspace]` log.
 - **Cost:** each call runs several database queries (about 20 SQL statements when measured), so call it on sign-in and page load, and only poll it while a job is in progress. There's no pagination yet.
 
@@ -966,13 +973,11 @@ The monthly limits add `resetsAt`, the 1st of next month in UTC. `limit` is one 
 
 Each change is audited as `master.added` or `master.removed` under the key's creator, and emailed to every master account (and to the one removed). It applies at once on the instance that made it and within 30 seconds on the others, which refresh the list from the table. `MASTER_EMAILS` only fills the table the first time it's empty.
 
-They have no limits, and they alone can read:
+They have no limits, and they alone can read the one master route (everything else for running the platform is on the [admin routes](#admin-api-keys), with an admin API key):
 
-| Method           | Path                           | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                     |
-| ---------------- | ------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`            | `/api/v1/master/metrics`       | Platform-wide counts for `today`, `week`, `month` and `year`, each with totals, a time series and the [platform statistics](#platform-statistics). Served from a snapshot taken at 00:00, 06:00, 12:00 and 18:00 UTC (and at startup if the stored one is older or from an older version), so the figures are at most 6 hours old; `generatedAt` says when. With `from` and `to`, a [custom range](#platform-statistics) computed live. Anyone else gets `404`                                                  |
-| `POST`, `DELETE` | `/api/v1/master/admin-keys…`   | Create, list and revoke [admin API keys](#admin-api-keys), entering the password each time                                                                                                                                                                                                                                                                                                                                                                                                                      |
-| `GET`            | `/api/v1/master/users/:userId` | A user's profile, opened from the leaderboard's `userId`: who they are, their plan and usage (as in their `GET /workspace`), a billing summary (the subscription that hasn't ended, unpaid invoices, open billing alerts), their projects, groups and devices (names only), and their activity (last sign-in, last operation, operations in 30 days, Terms accepted). Never the phone number, keys or envelopes. The same as `GET /api/v1/admin/users/:userId` with an admin API key. `404` for an unknown user |
+| Method | Path                     | Description                                                                                                                                                                                                                                                                                                                                                                                                                                                    |
+| ------ | ------------------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/master/metrics` | Platform-wide counts for `today`, `week`, `month` and `year`, each with totals, a time series and the [platform statistics](#platform-statistics). Served from a snapshot taken at 00:00, 06:00, 12:00 and 18:00 UTC (and at startup if the stored one is older or from an older version), so the figures are at most 6 hours old; `generatedAt` says when. With `from` and `to`, a [custom range](#platform-statistics) computed live. Anyone else gets `404` |
 
 ```json
 {
@@ -1086,18 +1091,28 @@ Each period, and a custom range, also carries these sections, for the whole peri
 
 Management dashboards read the same figures without an account, with an admin API key:
 
-| Method   | Path                               | Who              | Description                                                                                                                                |
-| -------- | ---------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
-| `GET`    | `/api/v1/admin/metrics`            | An admin API key | The same response as `/master/metrics`, snapshot or custom range. 30 requests a minute per key. A missing, wrong or revoked key gets `404` |
-| `POST`   | `/api/v1/master/admin-keys`        | Master accounts  | `{ "name", "password" }`: creates a key and returns it once, as `key`, with `id`, `name` and `keyPrefix`. `409` past 10 active keys        |
-| `POST`   | `/api/v1/master/admin-keys/list`   | Master accounts  | `{ "password" }`: every key, revoked ones included, newest first, without the key. A POST so the password stays out of URLs                |
-| `DELETE` | `/api/v1/master/admin-keys/:keyId` | Master accounts  | `{ "password" }`: revokes the key, which stops working on its next request. `204`, again if already revoked; `404` for an unknown id       |
+| Method | Path                    | Who              | Description                                                                                                                                |
+| ------ | ----------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET`  | `/api/v1/admin/metrics` | An admin API key | The same response as `/master/metrics`, snapshot or custom range. 30 requests a minute per key. A missing, wrong or revoked key gets `404` |
 
 ```bash
 curl -H "Authorization: Bearer cip_admin_…" https://<gateway>/api/v1/admin/metrics
 ```
 
-- **Password each time:** every key route needs the master account's password, so a stolen session cookie alone can't make a key that outlives it. A wrong password answers `403`; 5 wrong passwords in 15 minutes answer `429`. An account that signs in only with Google or GitHub gets `403` until it sets a password.
+- **Managed only from the server:** there's no web route to create, list or revoke a key, so a leaked key or session can never make another. Run on the server or in the container (locally, `npm run build` first):
+
+  ```bash
+  npm run admin-keys -- create --name "Admin dashboard" --as <master email>
+  npm run admin-keys -- list
+  npm run admin-keys -- revoke <keyId> --as <master email>
+  ```
+
+  `--as` names the master account the change is made for (it must be a master with a verified email): it's audited under that account and every master account is emailed. `create` prints the key once, on stdout; `list` shows ids, names, the first 16 characters, the creator's id, when it was created, last used and revoked, never a key. At most 10 keys are active (`create` refuses past that). Exit codes: `0` done, `1` wrong usage, `2` refused (not a master, too many keys, unknown key). The code is `src/cli/admin-keys.ts`, using `src/master/admin-keys.ts`.
+
+- **Where to run it:** wherever the gateway's code and settings are, because it uses the same databases and SMTP settings as the gateway.
+  - **Locally:** `npm run build` once, then `npm run admin-keys -- …` in the project folder. It reads `.env` (or `.env.dev`) like the gateway.
+  - **A deployed gateway in Docker:** inside its running container, which has the built code and the server's environment: `docker exec -it <gateway container> npm run admin-keys -- list`. On Coolify, open the gateway's **Terminal** and run `npm run admin-keys -- …` there. Running it on your own machine against a server's database isn't the intended way.
+  - **Only when a key is needed:** existing keys keep working, so nothing has to be run on deploy. Use it when the admin dashboard needs its first key or a new one, or to revoke one.
 - **Storage:** a key is `cip_admin_` and 43 random base64url characters. Only its SHA-256 is stored, with its first 16 characters to tell keys apart, its name, who created and revoked it, and when it was last used (to the minute). It's never logged.
 - **Records:** creating and revoking are audited as `admin_key.created` and `admin_key.revoked`, and every master account is emailed each time.
 - **From a server only:** call `/admin/metrics` from the dashboard's backend. A key in browser code can be copied by anyone who opens the page, and the route isn't open to other sites' browsers (CORS).
@@ -1108,14 +1123,12 @@ curl -H "Authorization: Bearer cip_admin_…" https://<gateway>/api/v1/admin/met
 
 ### Debug mode
 
-A master account (or an admin API key) can make the gateway print every request on its terminal for a while, to follow what's being called:
+An admin API key can make the gateway print every request on its terminal for a while, to follow what's being called:
 
-| Method | Path                   | Who              | Description                                                                                          |
-| ------ | ---------------------- | ---------------- | ---------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/master/debug` | Master accounts  | `{ enabled, until, enabledByUserId, enabledWithKeyId }`                                              |
-| `PUT`  | `/api/v1/master/debug` | Master accounts  | `{ "enabled": true, "minutes": 15 }` (1–60, default 15) or `{ "enabled": false }`; returns the state |
-| `GET`  | `/api/v1/admin/debug`  | An admin API key | The same as `/master/debug`                                                                          |
-| `PUT`  | `/api/v1/admin/debug`  | An admin API key | The same as `/master/debug`                                                                          |
+| Method | Path                  | Who              | Description                                                                                          |
+| ------ | --------------------- | ---------------- | ---------------------------------------------------------------------------------------------------- |
+| `GET`  | `/api/v1/admin/debug` | An admin API key | `{ enabled, until, enabledByUserId, enabledWithKeyId }`                                              |
+| `PUT`  | `/api/v1/admin/debug` | An admin API key | `{ "enabled": true, "minutes": 15 }` (1–60, default 15) or `{ "enabled": false }`; returns the state |
 
 - **What's printed:** one `[Debug]` line per request on both ports, after the answer is sent: the port, method, path without its query string, status, time taken, and the `user=`, `device=` or `key=` id (or `anonymous`), like `MAIN GET /api/v1/cipseq/projects/<id> 200 14ms user=<id>`. Never a body, header, cookie, token or email: a path parameter named `email`, `token` or `code`, or one that isn't a plain id, is printed as its `:name`, and a path that matches no route as `(unmatched)` (`src/lib/debug-requests.ts`).
 - **Always ends:** the switch is a Redis key with a TTL (`gateway:debug-mode`), read by every instance every 5 seconds; each instance also stops at the end time on its own, even while Redis is down. Changing it while Redis is down answers `503`. It's off after a restart only if its time has run out.

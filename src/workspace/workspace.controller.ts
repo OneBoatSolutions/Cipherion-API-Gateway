@@ -27,7 +27,7 @@ import {
   OPEN_INVITATION_STATUSES,
   toInvitationResponse,
 } from '../cipseq/invitations.controller.js';
-import { planLimitsFor } from '../cipseq/plan-limits.js';
+import { ownPlanLimits, planLimitsFor } from '../cipseq/plan-limits.js';
 import {
   PROJECT_FIELDS,
   projectsOf,
@@ -733,7 +733,10 @@ export class WorkspaceController {
       return {
         profile: toProfileResponse(user),
         settings: settings ?? DEFAULT_SETTINGS,
-        account: { ...toAccountTypeSummary(account), limits },
+        account: {
+          ...toAccountTypeSummary(account),
+          limits: ownPlanLimits(limits),
+        },
         ...cipseq,
         notifications: withTermsNotice(cipseq.notifications, terms),
       };

@@ -150,7 +150,7 @@ export class DashboardBillingController {
   @ApiNotFoundResponse({ description: 'No such price on offer' })
   @ApiConflictResponse({
     description:
-      '`code: ACCOUNT_TYPE_REQUIRED` (set it with `PUT /dashboard/account-type` first), `ACCOUNT_TYPE_MISMATCH` (the plan is for the other account type), `PHONE_REQUIRED` (`PATCH /dashboard/profile` first), `BILLING_DETAILS_REQUIRED` (`PUT /dashboard/billing/details` first), `SEATS_IN_USE` (fewer seats than people already in your groups; `seatsUsed` says how many), `SUBSCRIPTION_EXISTS` (one is already paid for), or `MASTER_ACCOUNT`',
+      '`code: ACCOUNT_TYPE_REQUIRED` (set it with `PUT /dashboard/account-type` first), `ACCOUNT_TYPE_MISMATCH` (the plan is for the other account type), `PHONE_REQUIRED` (`PATCH /dashboard/profile` first), `BILLING_DETAILS_REQUIRED` (`PUT /dashboard/billing/details` first), `SEATS_IN_USE` (fewer seats than people already in your groups; `seatsUsed` says how many), `SUBSCRIPTION_EXISTS` (one is already paid for), or `NO_LIMITS` (the account has no limits and needs no plan)',
   })
   @ApiBadGatewayResponse({ description: PROVIDER_REFUSED })
   @ApiServiceUnavailableResponse({ description: UNAVAILABLE })

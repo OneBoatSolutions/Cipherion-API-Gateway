@@ -1,8 +1,10 @@
-import { ApiProperty } from '@nestjs/swagger';
+import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { SubscriptionStatus } from '../generated/cipseq/enums.js';
 
-const NULL_FOR_MASTER =
-  'Null when unlimited: for the master account, or a paid tier without this limit';
+// Users are never told master accounts exist: their own plan reads as
+// `unlimited` (src/cipseq/plan-limits.ts, ownPlanLimits()), so these
+// descriptions, shown in the API docs, don't name them either.
+const NULL_FOR_MASTER = 'Null when unlimited';
 
 export class PlanUsageResponse {
   @ApiProperty({
@@ -27,7 +29,7 @@ export class MonthlyUsageResponse extends PlanUsageResponse {
 export class CurrentPlanResponse {
   @ApiProperty({
     description:
-      '`free`, `master`, or the code of the paid tier (`GET /billing/plans`)',
+      '`free`, `unlimited` (no limits at all), or the code of the paid tier (`GET /billing/plans`)',
     example: 'free',
   })
   code!: string;
@@ -39,7 +41,7 @@ export class CurrentPlanResponse {
     enum: SubscriptionStatus,
     nullable: true,
     description:
-      "The paid subscription's status: `PENDING` while a failed renewal is retried (the tier holds for 3 days after the period ends). Null on the free plan and for the master",
+      "The paid subscription's status: `PENDING` while a failed renewal is retried (the tier holds for 3 days after the period ends). Null on the free plan and on `unlimited`",
   })
   status!: SubscriptionStatus | null;
 
@@ -58,10 +60,10 @@ export class CurrentPlanResponse {
 }
 
 export class PlanLimitsResponse {
-  @ApiProperty({
-    description: 'True for the master account, which has no limits',
+  @ApiPropertyOptional({
+    description: 'Only on an account with no limits at all, where it is true',
   })
-  master!: boolean;
+  master?: boolean;
 
   @ApiProperty({
     type: CurrentPlanResponse,

@@ -1,6 +1,10 @@
 import { BadRequestException, Logger, NotFoundException } from '@nestjs/common';
 import { auditEvent } from '../cipseq/audit.js';
-import { effectivePlan, isMaster } from '../cipseq/plan-limits.js';
+import {
+  effectivePlan,
+  isMaster,
+  UNLIMITED_PLAN,
+} from '../cipseq/plan-limits.js';
 import { loadAccountType } from '../dashboard/account-type.js';
 import { Prisma } from '../generated/cipseq/client.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
@@ -160,9 +164,10 @@ export async function billingSummary(
             max: seatsMax,
             used: await countSeatsUsed(cipseqPrisma, user.id),
           },
+    // A master's reads as unlimited: users are never told masters exist.
     plan: {
-      code: plan?.code ?? 'master',
-      name: plan?.name ?? 'Master',
+      code: plan?.code ?? UNLIMITED_PLAN.code,
+      name: plan?.name ?? UNLIMITED_PLAN.name,
       status: plan?.paid?.status ?? null,
       currentPeriodEnd: plan?.paid?.currentPeriodEnd ?? null,
       cancelAtPeriodEnd: plan?.paid?.cancelAtPeriodEnd ?? false,
@@ -222,8 +227,8 @@ export async function subscribe(
   const provider = billingProvider();
   if (isMaster(user)) {
     throw conflict(
-      'MASTER_ACCOUNT',
-      'Master accounts have no limits and need no subscription',
+      'NO_LIMITS',
+      'Your account has no limits and needs no subscription',
     );
   }
   const { accountType } = await loadAccountType(user.id);

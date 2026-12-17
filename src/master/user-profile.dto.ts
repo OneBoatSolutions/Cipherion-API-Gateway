@@ -11,7 +11,7 @@ import {
   SubscriptionStatus,
 } from '../generated/cipseq/enums.js';
 
-// GET /admin/users/:userId and GET /master/users/:userId (src/master/user-profile.ts).
+// GET /admin/users/:userId (src/master/user-profile.ts).
 
 export class UserIdParams {
   @IsString()

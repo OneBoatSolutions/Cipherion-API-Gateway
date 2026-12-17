@@ -39,9 +39,6 @@ export interface DebugModeState {
   enabledWithKeyId: string | null;
 }
 
-export type DebugActor =
-  { kind: 'master'; userId: string } | { kind: 'key'; keyId: string };
-
 export function debugModeState(now = Date.now()): DebugModeState {
   const window = debugWindow();
   if (!window || !debugOn(now)) {
@@ -128,26 +125,26 @@ const redisDown = () =>
     'Debug mode could not be changed: Redis is unreachable',
   );
 
+// Only with an admin API key (PUT /admin/debug). Recorded under the master
+// account that created the key.
 export async function setDebugMode(
-  actor: DebugActor,
+  keyId: string,
   enabled: boolean,
   minutes = DEFAULT_DEBUG_MINUTES,
 ): Promise<DebugModeState> {
-  const key =
-    actor.kind === 'key' ? await adminKeyOwner(actor.keyId) : undefined;
-  if (key === null) {
+  const key = await adminKeyOwner(keyId);
+  if (!key) {
     // The guard has just checked the key, so it exists.
     throw new NotFoundException();
   }
-  const userId = actor.kind === 'master' ? actor.userId : key!.createdByUserId;
-  const keyId = actor.kind === 'key' ? actor.keyId : undefined;
+  const userId = key.createdByUserId;
   const now = Date.now();
 
   if (enabled) {
     const window: DebugWindow = {
       until: now + minutes * 60_000,
       enabledByUserId: userId,
-      ...(keyId ? { keyId } : {}),
+      keyId,
     };
     try {
       await redis.set(
@@ -177,16 +174,17 @@ export async function setDebugMode(
   const state = debugModeState(now);
   await auditEvent(userId, enabled ? 'debug.enabled' : 'debug.disabled', null, {
     until: state.until?.toISOString() ?? null,
-    ...(keyId ? { keyId, keyName: key!.name } : {}),
+    keyId,
+    keyName: key.name,
   }).catch((error: unknown) => {
     logger.error(
       `Could not audit a debug mode change by user ${userId}: ${error instanceof Error ? error.name : 'unknown error'}`,
     );
   });
   logger.log(
-    `Debug mode was turned ${enabled ? 'on' : 'off'} by user ${userId}${keyId ? ` with admin key ${keyId}` : ''}`,
+    `Debug mode was turned ${enabled ? 'on' : 'off'} by user ${userId} with admin key ${keyId}`,
   );
-  notify(enabled, userId, key?.name ?? null, state.until, new Date(now));
+  notify(enabled, userId, key.name, state.until, new Date(now));
   return state;
 }
 

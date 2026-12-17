@@ -85,7 +85,10 @@ async function verify(): Promise<void> {
       transport.verify(),
       new Promise<never>((_, reject) => {
         timer = setTimeout(
-          () => reject(Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' })),
+          () =>
+            reject(
+              Object.assign(new Error('timed out'), { code: 'ETIMEDOUT' }),
+            ),
           SMTP_CHECK_TIMEOUT_MS,
         );
       }),
@@ -171,6 +174,16 @@ export const mailer = {
       SMTP_HEARTBEAT_INTERVAL_MS,
     );
     heartbeat.unref(); // never keeps the process alive on its own
+  },
+
+  // Resolves once every email handed to send() has been sent or has failed,
+  // or after timeoutMs. For short-lived commands (src/cli/), which must not
+  // exit with emails still being sent.
+  idle: async (timeoutMs = 30_000): Promise<void> => {
+    const deadline = Date.now() + timeoutMs;
+    while (pending > 0 && Date.now() < deadline) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
+    }
   },
 
   // For shutdown: stops the heartbeat and closes the pooled connections.

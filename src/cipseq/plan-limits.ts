@@ -52,6 +52,11 @@ export interface EffectivePlan {
 
 export { FREE_PLAN_CODE };
 export const MASTER_PLAN_CODE = 'master';
+// What a master account sees as its own plan. Responses to users never say
+// "master": only masters get the `master` flag, and their plan reads as
+// unlimited (ownPlanLimits(), ownPlan()), so nobody else can tell master
+// accounts exist. Admin responses (profiles, the user list) keep `master`.
+export const UNLIMITED_PLAN = { code: 'unlimited', name: 'Unlimited' } as const;
 
 export async function effectivePlan(
   userId: string,
@@ -453,7 +458,31 @@ export interface PlanLimits {
   decryptions: MonthlyUsage;
 }
 
-// For GET /workspace. The master sees what it uses, with every max null.
+// What a user is told of their own plan, in GET /workspace and
+// GET /dashboard/billing: `master` only for a master, whose plan reads as
+// UNLIMITED_PLAN.
+export type OwnPlanLimits = Omit<PlanLimits, 'master'> & { master?: true };
+
+export function ownPlan<T extends { code: string; name: string }>(
+  plan: T,
+  master: boolean,
+): T {
+  return master ? { ...plan, ...UNLIMITED_PLAN } : plan;
+}
+
+export function ownPlanLimits({
+  master,
+  plan,
+  ...limits
+}: PlanLimits): OwnPlanLimits {
+  return master
+    ? { master: true, plan: ownPlan(plan, true), ...limits }
+    : { plan, ...limits };
+}
+
+// The full picture, with `master`, for admin responses (src/master/
+// user-profile.ts); a user's own view goes through ownPlanLimits(). The
+// master sees what it uses, with every max null.
 export async function planLimitsFor(
   user: { id: string; email: string; emailVerified: boolean },
   now = new Date(),

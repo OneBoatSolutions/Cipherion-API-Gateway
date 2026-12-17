@@ -98,7 +98,7 @@ export async function setupOpenApi(app: NestFastifyApplication): Promise<void> {
       type: 'http',
       scheme: 'bearer',
       description:
-        'An admin API key (`cip_admin_…`), created by a master account with `POST /master/admin-keys`. Paste the key alone: Swagger UI adds `Bearer `. For the `/admin` routes only',
+        'An admin API key (`cip_admin_…`), created on the server with `npm run admin-keys`. Paste the key alone: Swagger UI adds `Bearer `. For the `/admin` routes only',
     })
     .addSecurity(CERTIFICATE_SCHEME, {
       // OpenAPI 3.1's scheme for a TLS client certificate; Nest's types predate it.

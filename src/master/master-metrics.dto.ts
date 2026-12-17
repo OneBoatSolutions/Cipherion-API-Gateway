@@ -248,7 +248,7 @@ class LeaderboardRowDto {
   @ApiProperty({
     example: 'FREE',
     description:
-      "The user's plan when the figures were taken, upper-case: `MASTER`, `FREE`, or a paid tier's code (such as `PRO`). `userId` opens their profile: `GET /master/users/{userId}` or `GET /admin/users/{userId}`",
+      "The user's plan when the figures were taken, upper-case: `MASTER`, `FREE`, or a paid tier's code (such as `PRO`). `userId` opens their profile with an admin API key: `GET /admin/users/{userId}`",
   })
   plan!: string;
   @ApiProperty({ description: 'Encrypts and decrypts in the period' })

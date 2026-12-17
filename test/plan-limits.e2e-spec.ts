@@ -282,10 +282,16 @@ describe('Free-plan limits and the master account (e2e)', () => {
     it('sees its limits and usage in /workspace', async () => {
       const workspace = await call(free, 'GET', '/workspace');
       expect(workspace.statusCode).toBe(200);
-      expect(
-        workspace.json<{ account: { limits: unknown } }>().account.limits,
-      ).toMatchObject({
-        master: false,
+      const { limits } = workspace.json<{
+        account: { limits: Record<string, unknown> };
+      }>().account;
+      // Users are never told master accounts exist.
+      expect(limits).not.toHaveProperty('master');
+      expect(workspace.body).not.toMatch(/master/i);
+      const billing = await call(free, 'GET', '/dashboard/billing');
+      expect(billing.body).not.toMatch(/master/i);
+      expect(limits).toMatchObject({
+        plan: { code: 'free' },
         projects: { max: 1, used: 1 },
         groupsPerProject: 2,
         peoplePerGroup: 3,
@@ -329,6 +335,8 @@ describe('Free-plan limits and the master account (e2e)', () => {
         workspace.json<{ account: { limits: unknown } }>().account.limits,
       ).toMatchObject({
         master: true,
+        // Its plan never says master, even to itself.
+        plan: { code: 'unlimited', name: 'Unlimited' },
         projects: { max: null, used: 2 },
         groupsPerProject: null,
         peoplePerGroup: null,

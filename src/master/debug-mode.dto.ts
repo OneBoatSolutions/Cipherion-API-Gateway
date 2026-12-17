@@ -41,7 +41,7 @@ export class DebugModeResponse {
     type: String,
     nullable: true,
     description:
-      'The master account that turned it on (for an admin API key, the master account that created the key); null while off',
+      'The master account that created the admin API key used; null while off',
   })
   enabledByUserId!: string | null;
 

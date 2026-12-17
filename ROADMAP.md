@@ -83,6 +83,7 @@
 - [x] Search users by email or name in the admin dashboard, to open a profile without the leaderboard: `GET /admin/users` (admin key only), infinite scroll with a cursor, filters by plan, account type and verified, sort by sign-up date, name or email
 - [ ] A trigram index for the user search, if the user count grows large enough for `contains` to be slow
 - [ ] Show where a master account came from (`MASTER_EMAILS` or the dashboard) and warn before removing the last one
+- [x] Keep master accounts out of the user-facing API: only `GET /master/metrics` stays as a master route, admin API keys are managed on the server with `npm run admin-keys`, and users never see a `master` field or plan unless they are one
 - [ ] A support or admin tool to change an account type (today it's changed by hand in the database)
 - [x] Terms and Conditions: versions published with an admin API key (audited, every master account emailed), accepted by users within 30 days or before first use for new users, then required on every signed-in route but the workspace and the terms routes
 - [ ] Email users when new Terms and Conditions are published, and again before their deadline

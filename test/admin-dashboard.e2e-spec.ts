@@ -338,15 +338,17 @@ describe('Admin dashboard: master accounts, the free plan, profiles (e2e)', () =
       ]);
       expect((await list({ q: '%' })).total).toBe(0);
       expect((await admin('GET', '/users?limit=101')).statusCode).toBe(400);
-      // A master session can't list users.
+      // Only an admin key: there's no master route for it.
+      useMasterEmailsForTests([master.email]);
       expect((await asUser(master, 'GET', '/master/users')).statusCode).toBe(
         404,
       );
+      useMasterEmailsForTests([]);
     });
   });
 
   describe('user profiles', () => {
-    it("opens a user's profile with an admin key or a master session", async () => {
+    it("opens a user's profile with an admin key only", async () => {
       const byKey = await admin('GET', `/users/${free.id}`);
       expect(byKey.statusCode, byKey.body).toBe(200);
       const profile = byKey.json<Record<string, unknown>>();
@@ -362,40 +364,40 @@ describe('Admin dashboard: master accounts, the free plan, profiles (e2e)', () =
 
       expect((await admin('GET', '/users/nobody')).statusCode).toBe(404);
 
+      // The master route is gone, for masters too.
       useMasterEmailsForTests([master.email]);
-      const bySession = await asUser(master, 'GET', `/master/users/${free.id}`);
-      expect(bySession.statusCode, bySession.body).toBe(200);
-      expect(bySession.json()).toMatchObject({ id: free.id });
-      // Anyone else can't tell the route exists.
       expect(
-        (await asUser(free, 'GET', `/master/users/${master.id}`)).statusCode,
+        (await asUser(master, 'GET', `/master/users/${free.id}`)).statusCode,
       ).toBe(404);
       useMasterEmailsForTests([]);
     });
   });
 
   describe('debug mode', () => {
-    it('prints every request while a master or an admin key has it on, then stops', async () => {
+    it('prints every request while an admin key has it on, then stops', async () => {
       const log = vi.spyOn(Logger.prototype, 'log');
       const printed = () =>
         log.mock.calls
           .map(([line]) => String(line))
           .filter((line) => line.startsWith('MAIN '));
       try {
-        // Only a master session or an admin key can see or change it.
-        expect((await asUser(free, 'GET', '/master/debug')).statusCode).toBe(
-          404,
-        );
+        // Only an admin key: the master route is gone, for masters too.
         useMasterEmailsForTests([master.email]);
-        const on = await asUser(master, 'PUT', '/master/debug', {
-          enabled: true,
-          minutes: 1,
-        });
+        expect(
+          (
+            await asUser(master, 'PUT', '/master/debug', {
+              enabled: true,
+              minutes: 1,
+            })
+          ).statusCode,
+        ).toBe(404);
+        useMasterEmailsForTests([]);
+        const on = await admin('PUT', '/debug', { enabled: true, minutes: 1 });
         expect(on.statusCode, on.body).toBe(200);
         expect(on.json()).toMatchObject({
           enabled: true,
           enabledByUserId: master.id,
-          enabledWithKeyId: null,
+          enabledWithKeyId: keyId,
         });
 
         log.mockClear();
@@ -437,7 +439,7 @@ describe('Admin dashboard: master accounts, the free plan, profiles (e2e)', () =
           select: { action: true, metadata: true },
         });
         expect(actions).toMatchObject([
-          { action: 'debug.enabled' },
+          { action: 'debug.enabled', metadata: { keyId } },
           { action: 'debug.disabled', metadata: { keyId } },
         ]);
       } finally {
