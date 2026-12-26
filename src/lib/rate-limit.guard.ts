@@ -10,6 +10,7 @@ import {
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { limitsLifted } from './limits-lifted.js';
 import {
   countInWindow,
   RATE_LIMIT_WINDOW_SECONDS,
@@ -41,7 +42,8 @@ export class RateLimitGuard implements CanActivate {
     );
     const http = context.switchToHttp();
     const { user } = http.getRequest<FastifyRequest>();
-    if (!bucket || !user) {
+    if (!bucket || !user || limitsLifted()) {
+      // Off while every rate limit is lifted for flood testing (staging only).
       return true;
     }
 

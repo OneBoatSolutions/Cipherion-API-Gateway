@@ -4,6 +4,7 @@ import {
   ServiceUnavailableException,
 } from '@nestjs/common';
 import { auth } from '../auth.js';
+import { limitsLifted } from '../lib/limits-lifted.js';
 import { countInWindow, TOO_MANY_REQUESTS_MESSAGE } from '../lib/rate-limit.js';
 import { redis } from '../lib/redis.js';
 
@@ -29,7 +30,8 @@ export async function confirmPassword(
       'Unavailable. Please try again shortly.',
     );
   }
-  if (wrong >= WRONG_PASSWORDS_ALLOWED) {
+  // Not refused while every rate limit is lifted (staging only).
+  if (wrong >= WRONG_PASSWORDS_ALLOWED && !limitsLifted()) {
     throw new HttpException(
       { statusCode: 429, message: TOO_MANY_REQUESTS_MESSAGE },
       429,

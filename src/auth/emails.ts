@@ -390,6 +390,51 @@ export function debugModeEmail(
   });
 }
 
+export interface RateLimitsDetails {
+  action: 'lifted' | 'restored';
+  // When they come back; only for lifted.
+  until: Date | null;
+  actorName: string;
+  actorEmail: string | null;
+  keyName: string;
+  at: Date;
+}
+
+// To every master account, each time every rate limit is lifted or restored
+// (staging only). Names are escaped in layout().
+export function rateLimitsEmail(
+  user: Recipient,
+  details: RateLimitsDetails,
+): Email {
+  const who = details.actorEmail
+    ? `${details.actorName} (${details.actorEmail})`
+    : details.actorName;
+  const when = details.at.toUTCString();
+  if (details.action === 'lifted') {
+    return build(user, {
+      subject: 'Cipherion rate limits were lifted',
+      preview: 'Every rate limit is off for flood testing.',
+      heading: 'Every rate limit was lifted',
+      paragraphs: [
+        `${who} lifted every rate limit with the admin API key "${details.keyName}" on ${when}, for flood testing. They come back on ${details.until!.toUTCString()}.`,
+        'Until then, requests, sign-ins, password and passphrase guesses and email codes are not limited on that server.',
+      ],
+      notes: [
+        "If you don't know about this, restore them in the admin dashboard and revoke that admin API key on the server.",
+      ],
+    });
+  }
+  return build(user, {
+    subject: 'Cipherion rate limits were restored',
+    preview: 'The rate limits are back on.',
+    heading: 'The rate limits were restored',
+    paragraphs: [
+      `${who} restored the rate limits with the admin API key "${details.keyName}" on ${when}.`,
+    ],
+    notes: ["If you didn't expect this, check with the other master accounts."],
+  });
+}
+
 export interface TermsPublishedDetails {
   version: string;
   contentSha256: string;

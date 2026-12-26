@@ -1,6 +1,7 @@
 import { Logger } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { clientIp } from './client-ip.js';
+import { limitsLifted } from './limits-lifted.js';
 import {
   countInWindow,
   RATE_LIMIT_WINDOW_SECONDS,
@@ -36,7 +37,8 @@ export async function ipRateLimitHook(
   request: Pick<FastifyRequest, 'method' | 'url' | 'headers' | 'ip'>,
   reply: FastifyReply,
 ): Promise<void> {
-  if (isSkipped(request)) {
+  // Off while every rate limit is lifted for flood testing (staging only).
+  if (isSkipped(request) || limitsLifted()) {
     return;
   }
   const ip = clientIp(request.headers['x-forwarded-for'], request.ip);

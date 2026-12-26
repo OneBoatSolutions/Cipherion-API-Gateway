@@ -16,6 +16,7 @@ import {
 } from './auth/desktop-sign-in.js';
 import { socialProviders } from './auth/social-providers.js';
 import { mailer } from './lib/mailer.js';
+import { limitsLifted } from './lib/limits-lifted.js';
 import { prisma } from './lib/prisma.js';
 import { isProfileImageUrl, PROFILE_IMAGE_RULE } from './lib/profile-image.js';
 import { redis } from './lib/redis.js';
@@ -177,6 +178,10 @@ const afterAuth = createAuthMiddleware(async (ctx) => {
   mailer.send(passwordChangedEmail(user, new Date()), user.id);
 });
 
+// A Better Auth rate limit rule that's off while every rate limit is lifted.
+const liftable = (rule: { window: number; max: number }) => () =>
+  limitsLifted() ? (false as const) : rule;
+
 export const auth = betterAuth({
   appName: 'Cipherion',
   secret: authSecret,
@@ -263,16 +268,21 @@ export const auth = betterAuth({
     window: 60,
     max: 100,
     storage: 'secondary-storage',
-    // Each of these sends an email, so they're limited harder against flooding
-    // an inbox. Per IP, like the rest.
+    // Each rule answers `false` (no limit) while every rate limit is lifted
+    // for flood testing on a staging server (src/lib/limits-lifted.ts), and
+    // `/**` does the same for every other path, keeping Better Auth's own
+    // rule otherwise. Read on each request, so the switch applies at once.
     customRules: {
-      '/email-otp/send-verification-otp': { window: 60, max: 3 },
-      '/email-otp/request-password-reset': { window: 60, max: 3 },
+      // Each of these sends an email, so they're limited harder against
+      // flooding an inbox. Per IP, like the rest.
+      '/email-otp/send-verification-otp': liftable({ window: 60, max: 3 }),
+      '/email-otp/request-password-reset': liftable({ window: 60, max: 3 }),
       // Guessing: each code also allows only 3 wrong tries, then it's deleted.
-      '/email-otp/verify-email': { window: 60, max: 5 },
-      '/email-otp/reset-password': { window: 60, max: 5 },
+      '/email-otp/verify-email': liftable({ window: 60, max: 5 }),
+      '/email-otp/reset-password': liftable({ window: 60, max: 5 }),
       // The desktop agent's sign-in code: one try each, and few per minute.
-      '/one-time-token/verify': { window: 60, max: 10 },
+      '/one-time-token/verify': liftable({ window: 60, max: 10 }),
+      '/**': (_request, rule) => (limitsLifted() ? false : rule),
     },
   },
 

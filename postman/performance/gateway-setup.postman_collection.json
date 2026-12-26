@@ -1,0 +1,121 @@
+{
+  "info": {
+    "name": "Gateway load test setup",
+    "description": "Send these by hand around a load test, with the same environment as the test.\n\nBefore: Sign in (once; a session lasts days), then Lift rate limits.\nAfter: Restore rate limits (they also come back on their own after liftMinutes).\n\nLifting works only where the gateway has RATE_LIMIT_BYPASS_ALLOWED=true (staging or local, never production); elsewhere it answers 403.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "item": [
+    {
+      "name": "Sign in",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('signed in', () => pm.response.to.have.status(200));",
+              "const token = pm.response.headers.get('set-auth-token');",
+              "pm.test('token returned', () => pm.expect(token).to.be.a('string'));",
+              "if (token) {",
+              "  pm.environment.set('sessionToken', token);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "POST",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Origin", "value": "{{origin}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"email\": \"{{email}}\",\n  \"password\": \"{{password}}\"\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/auth/sign-in/email"
+      }
+    },
+    {
+      "name": "Lift rate limits",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(`200 (got ${pm.response.code})`, () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('lifted', () => pm.expect(body.lifted).to.equal(true));",
+              "if (body.until) {",
+              "  console.log(`Rate limits lifted until ${new Date(body.until).toLocaleString()}`);",
+              "}"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{adminKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"lifted\": true,\n  \"minutes\": {{liftMinutes}}\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/admin/rate-limits"
+      }
+    },
+    {
+      "name": "Check rate limits",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(`200 (got ${pm.response.code})`, () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "console.log(body.lifted",
+              "  ? `Lifted until ${new Date(body.until).toLocaleString()}`",
+              "  : 'Rate limits are on');"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "GET",
+        "header": [{ "key": "Authorization", "value": "Bearer {{adminKey}}" }],
+        "url": "{{baseUrl}}/api/v1/admin/rate-limits"
+      }
+    },
+    {
+      "name": "Restore rate limits",
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test(`200 (got ${pm.response.code})`, () => pm.response.to.have.status(200));",
+              "pm.test('restored', () => pm.expect(pm.response.json().lifted).to.equal(false));"
+            ]
+          }
+        }
+      ],
+      "request": {
+        "method": "PUT",
+        "header": [
+          { "key": "Content-Type", "value": "application/json" },
+          { "key": "Authorization", "value": "Bearer {{adminKey}}" }
+        ],
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"lifted\": false\n}"
+        },
+        "url": "{{baseUrl}}/api/v1/admin/rate-limits"
+      }
+    }
+  ]
+}

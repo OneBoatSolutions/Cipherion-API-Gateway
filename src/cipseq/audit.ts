@@ -70,6 +70,11 @@ export type AuditAction =
   // is written after it changes. Running out on its own isn't audited.
   | 'debug.enabled'
   | 'debug.disabled'
+  // Every rate limit lifted for flood testing, or restored, with an admin API
+  // key on a staging server (src/admin/rate-limit-switch.ts). Written after
+  // the switch changes; running out isn't audited.
+  | 'rate_limits.lifted'
+  | 'rate_limits.restored'
   // A version of the Terms and Conditions, published with an admin API key
   // (src/terms/terms.ts). The row's user is the master account that created
   // the key; keyId says which key it was.

@@ -8,20 +8,21 @@ These are the gateway's routes for the admin dashboard, merged into `dev` up to 
 
 ## Summary
 
-| #   | Change                            | Routes                                                                                         | Credential                                  | PR                                       |
-| --- | --------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------- |
-| 1   | Platform statistics               | `GET /master/metrics`, `GET /admin/metrics`                                                    | Master session, or admin key                | #44, #49                                 |
-| 2   | Admin API keys                    | No routes: `npm run admin-keys` on the server                                                  | Server access                               | #49, changed in #61                      |
-| 3   | Terms and Conditions              | `POST /admin/terms`, `GET /admin/terms`, `GET /admin/terms/:termsVersionId`                    | Admin key                                   | #52                                      |
-| 4   | Tiers and prices                  | `/admin/billing/plans…`, `/admin/billing/prices/:priceId`                                      | Admin key                                   | #53, #54                                 |
-| 4   | The free plan as a tier           | `/admin/billing/plans…` (the `free` tier)                                                      | Admin key                                   | #56                                      |
-| 5   | Company plans                     | `/admin/billing/company-subscriptions…`                                                        | Admin key                                   | #54                                      |
-| 6   | Billing support: lookups, re-sync | `GET /admin/billing/customers`, `POST …/customers/:userId/resync`, `GET …/payments/:paymentId` | Admin key                                   | #55                                      |
-| 7   | Alerts and refunds                | `/admin/billing/alerts…`, `/admin/billing/refunds`                                             | Admin key (refunds: plus a master password) | #55                                      |
-| 8   | Master accounts                   | `GET /admin/masters`, `POST /admin/masters`, `DELETE /admin/masters/:email`                    | Admin key                                   | #56                                      |
-| 9   | User profiles                     | `GET /admin/users/:userId`                                                                     | Admin key                                   | #56; `/master/users` removed in #61      |
-| 10  | Debug mode                        | `GET`/`PUT /admin/debug`                                                                       | Admin key                                   | #57, #60; `/master/debug` removed in #61 |
-| 11  | User list                         | `GET /admin/users`                                                                             | Admin key                                   | #59                                      |
+| #   | Change                                 | Routes                                                                                         | Credential                                  | PR                                       |
+| --- | -------------------------------------- | ---------------------------------------------------------------------------------------------- | ------------------------------------------- | ---------------------------------------- |
+| 1   | Platform statistics                    | `GET /master/metrics`, `GET /admin/metrics`                                                    | Master session, or admin key                | #44, #49                                 |
+| 2   | Admin API keys                         | No routes: `npm run admin-keys` on the server                                                  | Server access                               | #49, changed in #61                      |
+| 3   | Terms and Conditions                   | `POST /admin/terms`, `GET /admin/terms`, `GET /admin/terms/:termsVersionId`                    | Admin key                                   | #52                                      |
+| 4   | Tiers and prices                       | `/admin/billing/plans…`, `/admin/billing/prices/:priceId`                                      | Admin key                                   | #53, #54                                 |
+| 4   | The free plan as a tier                | `/admin/billing/plans…` (the `free` tier)                                                      | Admin key                                   | #56                                      |
+| 5   | Company plans                          | `/admin/billing/company-subscriptions…`                                                        | Admin key                                   | #54                                      |
+| 6   | Billing support: lookups, re-sync      | `GET /admin/billing/customers`, `POST …/customers/:userId/resync`, `GET …/payments/:paymentId` | Admin key                                   | #55                                      |
+| 7   | Alerts and refunds                     | `/admin/billing/alerts…`, `/admin/billing/refunds`                                             | Admin key (refunds: plus a master password) | #55                                      |
+| 8   | Master accounts                        | `GET /admin/masters`, `POST /admin/masters`, `DELETE /admin/masters/:email`                    | Admin key                                   | #56                                      |
+| 9   | User profiles                          | `GET /admin/users/:userId`                                                                     | Admin key                                   | #56; `/master/users` removed in #61      |
+| 10  | Debug mode                             | `GET`/`PUT /admin/debug`                                                                       | Admin key                                   | #57, #60; `/master/debug` removed in #61 |
+| 11  | User list                              | `GET /admin/users`                                                                             | Admin key                                   | #59                                      |
+| 12  | Lifting the rate limits (staging only) | `GET`/`PUT /admin/rate-limits`                                                                 | Admin key                                   | Not merged yet                           |
 
 ## Credentials
 
@@ -633,6 +634,36 @@ The phone number is never in it. Rows are ordered by the sort column, then by id
 GET /api/v1/admin/users?q=acme&plan=free&limit=25
 GET /api/v1/admin/users?q=acme&plan=free&limit=25&cursor=<nextCursor>
 ```
+
+---
+
+## 12. Lifting the rate limits (staging only)
+
+For flood testing. While lifted, **every** rate limit is off on that server, for everyone: per IP, per user, sign-in and sign-up, sending and checking email codes, wrong passwords and passphrases, the engine's limits, and this key's own 30 a minute. Each email code still allows 3 wrong tries, and alert emails stay throttled.
+
+It works only on a server set up for it (`RATE_LIMIT_BYPASS_ALLOWED=true`, a staging server). On production it answers `403`. It always restores itself after the minutes asked for (at most 60); every gateway instance sees the switch within 5 seconds.
+
+### `PUT /admin/rate-limits`
+
+| Field     | Type    | Rules                                                                          |
+| --------- | ------- | ------------------------------------------------------------------------------ |
+| `lifted`  | boolean | Required: `true` lifts every limit, `false` restores them                      |
+| `minutes` | integer | 1 to 60, default 15. How long they stay lifted, from now. Ignored when `false` |
+
+- Lifting again sets a new end time; restoring while they're on changes nothing.
+- Audited as `rate_limits.lifted` or `rate_limits.restored` (under the master account that created the key) and emailed to every master account. Running out isn't.
+- Lifting while already lifted only moves the end time: it's audited, but no email is sent.
+- `403` on a server that doesn't allow it, `400` for invalid fields, `503` if the gateway's Redis is unreachable.
+
+### Response (`GET` and `PUT`)
+
+| Field             | Meaning                                                 |
+| ----------------- | ------------------------------------------------------- |
+| `allowed`         | Whether this server allows lifting the limits           |
+| `lifted`          |                                                         |
+| `until`           | When the limits come back, or `null` while they're on   |
+| `liftedByUserId`  | The master account that created the key used, or `null` |
+| `liftedWithKeyId` | The admin key used, or `null`                           |
 
 ---
 

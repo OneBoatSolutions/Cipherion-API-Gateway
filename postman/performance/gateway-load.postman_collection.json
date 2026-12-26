@@ -1,0 +1,57 @@
+{
+  "info": {
+    "name": "Gateway load test",
+    "description": "Load test for the Cipherion API Gateway's main app. Before running it:\n\n1. Send \"Gateway sign-in (before a load test)\" once, with the same environment, so sessionToken is set.\n2. Lift the rate limits (PUT /admin/rate-limits, staging only), or most requests answer 429.\n\nEvery virtual user loops over public and signed-in reads with that one token. Every request asserts 200, so the run's failure rate counts real refusals (401, 403, 429), and each failed assertion names the status it got (Tests tab).",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "event": [
+    {
+      "listen": "test",
+      "script": {
+        "type": "text/javascript",
+        "exec": [
+          "pm.test(`200 (got ${pm.response.code})`, () => pm.response.to.have.status(200));"
+        ]
+      }
+    }
+  ],
+  "item": [
+    {
+      "name": "Public plans",
+      "request": {
+        "method": "GET",
+        "url": "{{baseUrl}}/api/v1/billing/plans"
+      }
+    },
+    {
+      "name": "Workspace",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{sessionToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/workspace"
+      }
+    },
+    {
+      "name": "Profile",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{sessionToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/dashboard/profile"
+      }
+    },
+    {
+      "name": "Billing",
+      "request": {
+        "method": "GET",
+        "header": [
+          { "key": "Authorization", "value": "Bearer {{sessionToken}}" }
+        ],
+        "url": "{{baseUrl}}/api/v1/dashboard/billing"
+      }
+    }
+  ]
+}

@@ -5,6 +5,7 @@ import {
   timingSafeEqual,
 } from 'node:crypto';
 import { APIError } from 'better-auth/api';
+import { limitsLifted } from '../lib/limits-lifted.js';
 import { countInWindow } from '../lib/rate-limit.js';
 import { redis } from '../lib/redis.js';
 
@@ -123,6 +124,10 @@ export const STARTS_PER_MINUTE = 20;
 
 // `ip` comes from clientIp() (src/lib/client-ip.ts).
 export async function tooManyStarts(ip: string): Promise<boolean> {
+  // Off while every rate limit is lifted for flood testing (staging only).
+  if (limitsLifted()) {
+    return false;
+  }
   const count = await countInWindow(`desktop-signin:starts:${ip}`, 60).catch(
     storeUnavailable,
   );

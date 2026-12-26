@@ -1,5 +1,6 @@
 import { HttpException, ServiceUnavailableException } from '@nestjs/common';
 import type { FastifyReply, FastifyRequest } from 'fastify';
+import { limitsLifted } from '../lib/limits-lifted.js';
 import { countInWindow } from '../lib/rate-limit.js';
 
 // One device can't queue up on its own lock and hold every pooled connection. This
@@ -28,6 +29,10 @@ export async function assertDeviceRequestLimit(
   deviceId: string,
   bucket: DeviceRequestBucket = 'requests',
 ): Promise<void> {
+  // Off while every rate limit is lifted for flood testing (staging only).
+  if (limitsLifted()) {
+    return;
+  }
   let count: number;
   try {
     count = await countRequest(`${BUCKET_KEYS[bucket]}:${deviceId}`);
@@ -54,6 +59,9 @@ export async function ipRequestLimitHook(
   request: Pick<FastifyRequest, 'ip'>,
   reply: FastifyReply,
 ): Promise<void> {
+  if (limitsLifted()) {
+    return;
+  }
   let count: number;
   try {
     count = await countRequest(`cipseq:engine-ip:${request.ip}`);

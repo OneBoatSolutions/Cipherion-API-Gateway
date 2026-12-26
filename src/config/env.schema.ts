@@ -128,6 +128,9 @@ export const envSchema = Joi.object({
   // The engine's own TLS listener, published directly and never through a proxy.
   // Turning it off closes the port. Nothing turns the certificate checks off.
   DEVICE_ENGINE_ENABLED: Joi.boolean().default(false),
+  // Staging only: lets an admin API key lift every rate limit for flood
+  // testing (PUT /admin/rate-limits). Never set it in production.
+  RATE_LIMIT_BYPASS_ALLOWED: Joi.boolean().default(false),
   DEVICE_ENGINE_HOST: Joi.string().default('0.0.0.0'),
   DEVICE_ENGINE_PORT: Joi.number()
     .port()

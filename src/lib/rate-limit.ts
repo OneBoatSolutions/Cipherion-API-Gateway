@@ -1,4 +1,5 @@
 import { HttpException, ServiceUnavailableException } from '@nestjs/common';
+import { limitsLifted } from './limits-lifted.js';
 import { redis } from './redis.js';
 
 // Rate limits on the main app (src/lib/rate-limit.guard.ts and
@@ -54,6 +55,10 @@ export async function enforceLimit(
   windowSeconds: number,
   reply?: { header(name: string, value: string): unknown },
 ): Promise<void> {
+  // Off while every rate limit is lifted for flood testing (staging only).
+  if (limitsLifted()) {
+    return;
+  }
   let count: number;
   try {
     count = await countInWindow(key, windowSeconds);
