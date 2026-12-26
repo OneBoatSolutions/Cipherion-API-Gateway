@@ -79,7 +79,7 @@ export async function createEngineApp(
   );
   app.setGlobalPrefix(API_PREFIX);
   app.useGlobalPipes(validationPipe());
-  app.useGlobalFilters(new EngineExceptionFilter());
+  app.useGlobalFilters(new EngineExceptionFilter(app.getHttpAdapter()));
 
   const fastify = app.getHttpAdapter().getInstance();
   fastify.addHook('onRequest', ipRequestLimitHook);

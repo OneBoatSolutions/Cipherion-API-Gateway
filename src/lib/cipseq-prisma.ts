@@ -2,6 +2,7 @@ import '../config/env.js';
 import { PrismaPg } from '@prisma/adapter-pg';
 import { Pool } from 'pg';
 import { PrismaClient } from '../generated/cipseq/client.js';
+import { poolLimits } from './database-pool.js';
 import { databasePoolConfig } from './database-tls.js';
 import { watchDatabase } from './database-watch.js';
 
@@ -13,10 +14,11 @@ if (!databaseUrl) {
   throw new Error('CIPSEQ_DATABASE_URL is not configured');
 }
 
-// Owned and watched like the auth database's pool in lib/prisma.ts.
+// Owned and watched like the auth database's pool in lib/prisma.ts; its size is
+// CIPSEQ_DATABASE_POOL_MAX (default 10), with the same DATABASE_POOL_WAIT_MS.
 export const cipseqPool = new Pool({
   ...databasePoolConfig(databaseUrl),
-  connectionTimeoutMillis: 2000,
+  ...poolLimits('CIPSEQ_DATABASE_POOL_MAX'),
 });
 
 watchDatabase(cipseqPool, 'CIPSEQ_DATABASE');

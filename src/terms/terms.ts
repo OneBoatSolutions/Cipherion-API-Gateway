@@ -9,6 +9,7 @@ import {
 import { termsPublishedEmail } from '../auth/emails.js';
 import { auditEvent } from '../cipseq/audit.js';
 import { Prisma } from '../generated/prisma/client.js';
+import { databaseUnavailableReason } from '../lib/database-pool.js';
 import { mailer } from '../lib/mailer.js';
 import { prisma } from '../lib/prisma.js';
 import { adminKeyOwner, findMasterAccounts } from '../master/admin-keys.js';
@@ -147,6 +148,10 @@ export async function assertTermsAccepted(
   try {
     overdue = await overdueTerms(user, now);
   } catch (error) {
+    if (databaseUnavailableReason(error)) {
+      // Answered 503 by DatabaseUnavailableFilter, with a throttled log line.
+      throw error;
+    }
     logger.error(
       `Could not check the terms for user ${user.id}: ${error instanceof Error ? error.name : 'unknown error'}`,
     );

@@ -1,4 +1,11 @@
 import Joi from 'joi';
+import {
+  POOL_MAX_DEFAULT,
+  POOL_MAX_LIMIT,
+  POOL_WAIT_MS_DEFAULT,
+  POOL_WAIT_MS_MAX,
+  POOL_WAIT_MS_MIN,
+} from '../lib/database-pool.js';
 import { FREE_PLAN_DEFAULTS } from './free-plan.js';
 
 // CipSeq holds key material, so in production it must not live in the auth
@@ -73,6 +80,24 @@ export const envSchema = Joi.object({
       'cipseq.sharedDatabase':
         '"CIPSEQ_DATABASE_URL" must point to a different database than "DATABASE_URL" when NODE_ENV is production',
     }),
+
+  // Each database's pool size, and how long a query waits for a connection
+  // (src/lib/database-pool.ts, which checks the same bounds at import).
+  DATABASE_POOL_MAX: Joi.number()
+    .integer()
+    .min(1)
+    .max(POOL_MAX_LIMIT)
+    .default(POOL_MAX_DEFAULT),
+  CIPSEQ_DATABASE_POOL_MAX: Joi.number()
+    .integer()
+    .min(1)
+    .max(POOL_MAX_LIMIT)
+    .default(POOL_MAX_DEFAULT),
+  DATABASE_POOL_WAIT_MS: Joi.number()
+    .integer()
+    .min(POOL_WAIT_MS_MIN)
+    .max(POOL_WAIT_MS_MAX)
+    .default(POOL_WAIT_MS_DEFAULT),
 
   BETTER_AUTH_SECRET: Joi.string().min(32).required(),
   BETTER_AUTH_URL: Joi.string()

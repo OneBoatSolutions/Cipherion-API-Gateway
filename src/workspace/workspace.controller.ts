@@ -38,6 +38,7 @@ import {
   toAccountTypeSummary,
 } from '../dashboard/account-type.js';
 import { toProfileResponse } from '../dashboard/profile.dto.js';
+import { databaseUnavailableReason } from '../lib/database-pool.js';
 import {
   DEFAULT_SETTINGS,
   SETTINGS_FIELDS,
@@ -741,6 +742,10 @@ export class WorkspaceController {
         notifications: withTermsNotice(cipseq.notifications, terms),
       };
     } catch (error) {
+      if (databaseUnavailableReason(error)) {
+        // Answered 503 by DatabaseUnavailableFilter, with a throttled log line.
+        throw error;
+      }
       logger.error(
         `Could not load the workspace: ${error instanceof Error ? error.name : 'unknown error'}`,
       );

@@ -6,7 +6,16 @@ import { reportLost, reportRestored } from './connection-events.js';
 export const HEARTBEAT_INTERVAL_MS = 5000;
 export const HEARTBEAT_TIMEOUT_MS = 2000;
 
-type WatchedPool = Pick<Pool, 'query' | 'on'>;
+type WatchedPool = Pick<Pool, 'query' | 'on'> &
+  Partial<Pick<Pool, 'totalCount' | 'waitingCount' | 'options'>>;
+
+// Every connection is open and requests are queued for one: the database is
+// answering, just busy. A heartbeat would wait in that queue and time out.
+// A dead database closes its connections, so the pool stops counting as full
+// and the heartbeat runs again.
+export const poolIsBusy = (pool: WatchedPool): boolean =>
+  (pool.waitingCount ?? 0) > 0 &&
+  (pool.totalCount ?? 0) >= (pool.options?.max ?? Number.POSITIVE_INFINITY);
 
 const stopFunctions = new Set<() => void>();
 
@@ -34,6 +43,9 @@ export function watchDatabase(
     if (checking) {
       return; // the previous check is still waiting for its timeout
     }
+    if (poolIsBusy(pool)) {
+      return; // busy, not down: requests that fail answer 503 on their own
+    }
     checking = true;
     try {
       await withTimeout(pool.query('SELECT 1'), HEARTBEAT_TIMEOUT_MS);
@@ -41,7 +53,10 @@ export function watchDatabase(
         reportRestored(service);
       }
     } catch (error) {
-      lost(error);
+      // The pool filled up while this check waited in its queue.
+      if (!poolIsBusy(pool)) {
+        lost(error);
+      }
     } finally {
       checking = false;
     }

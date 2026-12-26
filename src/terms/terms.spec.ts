@@ -148,6 +148,13 @@ describe('terms', () => {
         ServiceUnavailableException,
       );
     });
+
+    it('passes a full pool on unchanged, so the shared filter answers 503 and logs it once', async () => {
+      const full = new Error('timeout exceeded when trying to connect');
+      db.termsVersion.findFirst.mockRejectedValue(full);
+
+      await expect(assertTermsAccepted(existing)).rejects.toBe(full);
+    });
   });
 
   describe('pendingTerms', () => {

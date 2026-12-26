@@ -114,6 +114,58 @@ describe('watchDatabase', () => {
     );
   });
 
+  it('skips a pool that is only busy: every connection open and requests queued', async () => {
+    const { pool, query } = fakePool();
+    const busy = Object.assign(pool as object, {
+      options: { max: 10 },
+      totalCount: 10,
+      waitingCount: 25,
+    });
+    watchDatabase(busy as never, 'AUTH_DATABASE');
+
+    await tick();
+    expect(query).not.toHaveBeenCalled();
+
+    busy.waitingCount = 0;
+    await tick();
+    expect(query).toHaveBeenCalledTimes(1);
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('does not report a heartbeat that timed out because the pool filled up meanwhile', async () => {
+    const { pool, query } = fakePool();
+    const counts = Object.assign(pool as object, {
+      options: { max: 10 },
+      totalCount: 3,
+      waitingCount: 0,
+    });
+    watchDatabase(counts as never, 'AUTH_DATABASE');
+
+    query.mockReturnValue(new Promise(() => {}));
+    await tick();
+    Object.assign(counts, { totalCount: 10, waitingCount: 40 });
+    await vi.advanceTimersByTimeAsync(HEARTBEAT_TIMEOUT_MS);
+
+    expect(logger.error).not.toHaveBeenCalled();
+  });
+
+  it('still reports a dead database while requests are queued, once its connections are gone', async () => {
+    const { pool, query } = fakePool();
+    const dead = Object.assign(pool as object, {
+      options: { max: 10 },
+      totalCount: 0,
+      waitingCount: 25,
+    });
+    watchDatabase(dead as never, 'AUTH_DATABASE');
+
+    query.mockRejectedValue(refused);
+    await tick();
+
+    expect(logger.error).toHaveBeenCalledWith(
+      'Connection lost, reconnecting: ECONNREFUSED',
+    );
+  });
+
   it('stops checking and logging once stopped', async () => {
     const { pool, query } = fakePool();
     watchDatabase(pool, 'AUTH_DATABASE');

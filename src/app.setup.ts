@@ -5,6 +5,7 @@ import {
 } from '@nestjs/common';
 import { NestFastifyApplication } from '@nestjs/platform-fastify';
 import { trustedOrigins } from './config/env.js';
+import { DatabaseUnavailableFilter } from './lib/database-unavailable.filter.js';
 import { debugRequestHook } from './lib/debug-requests.js';
 import { ipRateLimitHook } from './lib/ip-rate-limit.js';
 import { requestStatsHook } from './lib/request-stats.js';
@@ -25,6 +26,9 @@ export function configureApp(app: NestFastifyApplication): void {
   });
 
   app.useGlobalPipes(validationPipe());
+  // A full pool or an unreachable database answers 503, not 500 with a stack
+  // trace (src/lib/database-unavailable.filter.ts).
+  app.useGlobalFilters(new DatabaseUnavailableFilter(app.getHttpAdapter()));
 
   // Per client IP, before any route or session lookup (src/lib/ip-rate-limit.ts).
   const fastify = app.getHttpAdapter().getInstance();

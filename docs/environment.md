@@ -136,6 +136,7 @@ Restart the gateway, and look for `Engine listener is running on port 3443` in t
 | `NODE_ENV` | `production` |
 | `REDIS_URL` | `rediss://` |
 | `CIPSEQ_DATABASE_URL` | A different database from `DATABASE_URL` |
+| `DATABASE_POOL_MAX`, `CIPSEQ_DATABASE_POOL_MAX` | Sized so every instance's pools together fit in Postgres's `max_connections`, leaving room for migrations and admin tools. The default of 10 each ran out at 2,000 virtual users in a local load test |
 | `KMS_ADDRESS` | `cipherion-kms:50051`, on the private network. The KMS port must not be published |
 | `DEVICE_ENGINE_HOST` | `0.0.0.0` |
 | `DEVICE_TLS_*` | Key **A** only, from a secret mount, readable only by the gateway's user |
