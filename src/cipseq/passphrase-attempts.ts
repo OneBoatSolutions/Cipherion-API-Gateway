@@ -4,6 +4,7 @@ import {
   Logger,
   ServiceUnavailableException,
 } from '@nestjs/common';
+import { limitsLifted } from '../lib/limits-lifted.js';
 import { redis } from '../lib/redis.js';
 
 // The KMS keeps no state, so it can't count guesses: the gateway does, per project.
@@ -39,6 +40,10 @@ const attemptsKey = (projectId: string) =>
 export async function reservePassphraseAttempt(
   projectId: string,
 ): Promise<void> {
+  // Off while every rate limit is lifted for flood testing (staging only).
+  if (limitsLifted()) {
+    return;
+  }
   let count: number;
   try {
     count = Number(

@@ -41,6 +41,7 @@
 - [ ] Delete account: password and an email link, end every session; in CipSeq remove group memberships, revoke devices and certificates, cancel invitations and approvals, stop jobs; keep audit events under the old id; decide what happens to projects the user is admin of (refuse until handed over, or delete them), which probably needs project admin handover first. Write an `account.deleted` audit row, which the master metrics count. Decide, with legal input, whether to keep a minimal identity record (user id, name, email, when deleted) for lawful requests, and for how long
 - [ ] Add the hosted frontend's origin to `AUTH_TRUSTED_ORIGINS` once it's deployed
 - [x] Per-client rate limits behind the proxy: Traefik passes the real client IP and drops forged `X-Forwarded-For` (tested against production), and every limit reads it through `clientIp()`
+- [x] Lift every rate limit for flood testing with an admin API key (`/admin/rate-limits`), only where `RATE_LIMIT_BYPASS_ALLOWED=true` (staging), for 1 to 60 minutes, then on again by itself; audited and emailed to every master account
 - [ ] Rate limiting against floods from many IPs needs a proxy or WAF in front of the gateway (every limit here is per IP or per user)
 - [ ] `TRUSTED_PROXIES` (trust `X-Forwarded-For` only from named proxies, such as `coolify-proxy`), if an untrusted app ever shares the proxy's Docker network: today any container on the `coolify` network could reach port 3000 and forge the header
 - [ ] API keys for service-to-service and programmatic clients
@@ -194,3 +195,8 @@
 - [x] Container entrypoint that applies both databases' migrations on every start, then starts the gateway (exit 20/21 if migrations fail)
 - [ ] Confirm on Coolify that a deploy reaches `healthy` with the `/api/v1/health` check (not tested locally: the local KMS isn't reachable from a container)
 - [ ] CI pipeline (lint, test, build, and building the Docker image)
+- [x] Postman load test (`postman/performance/`): setup collection (sign in, lift and restore the rate limits) and a read-heavy load collection
+- [ ] Database pool settings (`DATABASE_POOL_MAX`, `CIPSEQ_DATABASE_POOL_MAX`, the wait for a connection): a local load test at 2,000 virtual users filled node-postgres's default 10 connections, and requests failed with `timeout exceeded when trying to connect`
+- [ ] Answer a full database pool with `503` on every route (today most routes answer `500` with a stack trace in the log), and log the short reason instead of only `Error`
+- [ ] Don't report a database as lost while its pool is only busy: the heartbeat waits in the same queue as requests and timed out under load, logging and recording a false outage
+- [ ] Run a load test on staging from another machine or Postman's cloud runner, once staging exists
