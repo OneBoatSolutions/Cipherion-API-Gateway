@@ -9,6 +9,7 @@ const mocks = vi.hoisted(() => ({
   groupDevice: { findMany: vi.fn() },
   deviceEnvelope: { groupBy: vi.fn() },
   device: { findMany: vi.fn() },
+  deviceCertificate: { findMany: vi.fn() },
   deviceCertificateNotice: { findMany: vi.fn() },
   accessRefusalNotice: { findMany: vi.fn() },
   deviceFormerGroup: { findMany: vi.fn() },
@@ -30,6 +31,7 @@ vi.mock('../lib/cipseq-prisma.js', () => ({
     deviceFormerGroup: mocks.deviceFormerGroup,
     keyRotationRecommendation: mocks.keyRotationRecommendation,
     device: mocks.device,
+    deviceCertificate: mocks.deviceCertificate,
   },
 }));
 const plan = vi.hoisted(() => ({ planLimitsFor: vi.fn() }));
@@ -107,6 +109,26 @@ const groupRow = (
   members,
 });
 
+// The user's own devices, and the others the workspace names by id.
+const setDevices = (own: object[], others: object[] = []) =>
+  mocks.device.findMany.mockImplementation(
+    ({ where }: { where: { userId?: string } }) =>
+      Promise.resolve(where.userId ? own : others),
+  );
+
+// The groups the workspace shows, and the others it only names.
+const setGroups = (shown: object[], others: object[] = []) =>
+  mocks.group.findMany.mockImplementation(
+    ({ where }: { where: { id?: object } }) =>
+      Promise.resolve(where.id ? others : shown),
+  );
+
+const FINANCE = {
+  id: 'group-1',
+  name: 'Finance',
+  project: { id: 'project-1', name: 'Payments' },
+};
+
 describe('WorkspaceController', () => {
   const controller = new WorkspaceController();
 
@@ -126,6 +148,7 @@ describe('WorkspaceController', () => {
     mocks.deviceFormerGroup.findMany.mockResolvedValue([]);
     mocks.keyRotationRecommendation.findMany.mockResolvedValue([]);
     mocks.device.findMany.mockResolvedValue([]);
+    mocks.deviceCertificate.findMany.mockResolvedValue([]);
     mocks.user.findMany.mockResolvedValue([]);
   });
 
@@ -135,13 +158,10 @@ describe('WorkspaceController', () => {
         id: 'invitation-1',
         invitedByUserId: 'inviter',
         createdAt: date,
-        group: {
-          id: 'group-1',
-          name: 'Finance',
-          project: { id: 'project-1', name: 'Payments' },
-        },
+        groupId: 'group-1',
       },
     ]);
+    setGroups([], [FINANCE]);
     mocks.user.findMany.mockResolvedValue([
       { id: 'inviter', name: 'Grace', email: 'grace@cipherion.test' },
     ]);
@@ -187,13 +207,10 @@ describe('WorkspaceController', () => {
         id: 'invitation-1',
         invitedByUserId: 'inviter',
         createdAt: date,
-        group: {
-          id: 'group-1',
-          name: 'Finance',
-          project: { id: 'project-1', name: 'Payments' },
-        },
+        groupId: 'group-1',
       },
     ]);
+    setGroups([], [FINANCE]);
 
     const { notifications } = await controller.get(user);
 
@@ -259,8 +276,16 @@ describe('WorkspaceController', () => {
       status,
       createdAt: date,
       reviewedAt: status === 'APPROVED' ? date : null,
-      device: { id: deviceId, name: 'Laptop', userId: 'owner' },
+      deviceId,
     });
+    setDevices(
+      [],
+      ['dvc_1', 'dvc_old', 'dvc_current'].map((id) => ({
+        id,
+        name: 'Laptop',
+        userId: 'owner',
+      })),
+    );
     mocks.project.findMany.mockResolvedValue([
       projectRow('project-1', user.id),
     ]);
@@ -349,9 +374,10 @@ describe('WorkspaceController', () => {
           status: 'APPROVED',
           createdAt: date,
           reviewedAt: date,
-          device: { id: 'dvc_1', name: 'Laptop', userId: 'owner' },
+          deviceId: 'dvc_1',
         },
       ]);
+      setDevices([], [{ id: 'dvc_1', name: 'Laptop', userId: 'owner' }]);
       mocks.deviceEnvelope.groupBy.mockResolvedValue([
         {
           groupId: 'group-1',
@@ -458,7 +484,7 @@ describe('WorkspaceController', () => {
       status: 'APPROVED',
       createdAt: joined,
       reviewedAt,
-      device: { id: deviceId, name: 'Laptop', userId: 'owner' },
+      deviceId,
     });
     mocks.project.findMany.mockResolvedValue([
       projectRow('project-1', user.id),
@@ -482,37 +508,47 @@ describe('WorkspaceController', () => {
   });
 
   it("lists the user's devices with each group's newest status", async () => {
-    mocks.device.findMany.mockResolvedValue([
+    setDevices([
       {
         id: 'dvc_1',
         name: 'Laptop',
         status: 'ACTIVE',
         createdAt: date,
         revokedAt: null,
-        groups: [
-          {
-            groupId: 'group-1',
-            status: 'PENDING_APPROVAL',
-            reviewedAt: null,
-            revokedAt: null,
-            group: { name: 'Finance', projectId: 'project-1' },
-          },
-          {
-            groupId: 'group-1',
-            status: 'REVOKED',
-            reviewedAt: date,
-            revokedAt: date,
-            group: { name: 'Finance', projectId: 'project-1' },
-          },
-        ],
-        certificates: [],
       },
     ]);
+    mocks.groupDevice.findMany.mockResolvedValue([
+      {
+        deviceId: 'dvc_1',
+        groupId: 'group-1',
+        status: 'PENDING_APPROVAL',
+        reviewedAt: null,
+        revokedAt: null,
+      },
+      {
+        deviceId: 'dvc_1',
+        groupId: 'group-1',
+        status: 'REVOKED',
+        reviewedAt: date,
+        revokedAt: date,
+      },
+    ]);
+    setGroups([], [FINANCE]);
 
     const { devices } = await controller.get(user);
 
     expect(mocks.device.findMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { userId: user.id, deletedAt: null } }),
+    );
+    // Only live groups, newest first: earlier rows are history.
+    expect(mocks.groupDevice.findMany).toHaveBeenCalledWith(
+      expect.objectContaining({
+        where: {
+          deviceId: { in: ['dvc_1'] },
+          group: { archivedAt: null, project: { archivedAt: null } },
+        },
+        orderBy: { createdAt: 'desc' },
+      }),
     );
     expect(devices[0].groups).toEqual([
       {
@@ -532,28 +568,32 @@ describe('WorkspaceController', () => {
     const approved = new Date('2026-11-01T00:00:00.000Z');
     const revoked = new Date('2026-11-05T00:00:00.000Z');
     const row = (groupId: string, status: string, reviewedAt: Date | null) => ({
+      deviceId: 'dvc_1',
       groupId,
       status,
       reviewedAt,
       revokedAt: status === 'REVOKED' ? revoked : null,
-      group: { name: groupId, projectId: 'project-1' },
     });
-    mocks.device.findMany.mockResolvedValue([
+    const rows = [
+      row('approved', 'APPROVED', approved),
+      row('revoked-after-approval', 'REVOKED', approved),
+      row('revoked-while-pending', 'REVOKED', null),
+      row('rejected', 'REJECTED', approved),
+    ];
+    setDevices([
       {
         id: 'dvc_1',
         name: 'Laptop',
         status: 'REVOKED',
         createdAt: date,
         revokedAt: revoked,
-        groups: [
-          row('approved', 'APPROVED', approved),
-          row('revoked-after-approval', 'REVOKED', approved),
-          row('revoked-while-pending', 'REVOKED', null),
-          row('rejected', 'REJECTED', approved),
-        ],
-        certificates: [],
       },
     ]);
+    mocks.groupDevice.findMany.mockResolvedValue(rows);
+    setGroups(
+      [],
+      rows.map(({ groupId }) => ({ ...FINANCE, id: groupId })),
+    );
 
     const { devices } = await controller.get(user);
 
@@ -579,40 +619,38 @@ describe('WorkspaceController', () => {
     ['EXPIRED', { notAfter: new Date(Date.now() - 1000) }],
   ])("reports a device's latest certificate as %s", async (state, change) => {
     const notAfter = new Date(Date.now() + 60_000);
-    mocks.device.findMany.mockResolvedValue([
-      {
-        id: 'dvc_1',
-        name: 'Laptop',
-        status: 'ACTIVE',
-        createdAt: date,
-        groups: [],
-        certificates: [
-          {
-            serialNumber: 'abc',
-            notAfter,
-            supersededAt: null,
-            revokedAt: null,
-            ...change,
-          },
-        ],
-      },
+    setDevices([
+      { id: 'dvc_1', name: 'Laptop', status: 'ACTIVE', createdAt: date },
+    ]);
+    const certificate = {
+      deviceId: 'dvc_1',
+      serialNumber: 'abc',
+      notAfter,
+      supersededAt: null,
+      revokedAt: null,
+    };
+    // Newest first, so the second one doesn't count.
+    mocks.deviceCertificate.findMany.mockResolvedValue([
+      { ...certificate, ...change },
+      { ...certificate, serialNumber: 'older', revokedAt: date },
     ]);
 
     const { devices } = await controller.get(user);
 
-    expect(devices[0].certificate?.state).toBe(state);
+    expect(devices[0].certificate).toMatchObject({
+      serialNumber: 'abc',
+      state,
+    });
     expect(JSON.stringify(devices)).not.toMatch(/PRIVATE KEY|certificatePem/);
   });
 
   describe('refused access', () => {
     const later = new Date('2026-11-06T08:00:00.000Z');
     const device = { name: 'Old laptop', os: 'WINDOWS', userId: 'user-2' };
-    const group = {
-      name: 'Finance',
-      project: { id: 'project-1', name: 'Payments' },
-    };
 
     beforeEach(() => {
+      setDevices([], [{ ...device, id: 'dvc_2', lostAt: later }]);
+      setGroups([], [FINANCE]);
       mocks.user.findMany.mockResolvedValue([
         { id: 'user-2', name: 'Grace', email: 'g@x.test', image: null },
       ]);
@@ -628,8 +666,6 @@ describe('WorkspaceController', () => {
           attemptCount: 3,
           createdAt: date,
           lastAttemptAt: later,
-          device,
-          group,
         },
         {
           id: 'notice-2',
@@ -639,10 +675,12 @@ describe('WorkspaceController', () => {
           attemptCount: 1,
           createdAt: date,
           lastAttemptAt: date,
-          device: { ...device, userId: user.id },
-          group: null,
         },
       ]);
+      setDevices(
+        [{ id: 'dvc_1', name: 'Mine', status: 'ACTIVE', createdAt: date }],
+        [{ ...device, id: 'dvc_2', lostAt: null }],
+      );
 
       const { notifications } = await controller.get(user);
 
@@ -680,6 +718,7 @@ describe('WorkspaceController', () => {
             type: 'ACCESS_REFUSED',
             id: 'notice-2',
             refusalReason: 'DEVICE_REMOVED',
+            deviceName: 'Mine',
             attemptCount: 1,
           }),
         ]),
@@ -699,8 +738,6 @@ describe('WorkspaceController', () => {
           attemptCount: 0,
           createdAt: date,
           lastAttemptAt: null,
-          device,
-          group,
         },
       ]);
 
@@ -721,28 +758,15 @@ describe('WorkspaceController', () => {
       mocks.project.findMany.mockResolvedValue([
         projectRow('project-1', user.id),
       ]);
-      mocks.group.findMany.mockResolvedValue([
+      // Both at version 3.
+      setGroups([
         groupRow('group-1', 'project-1', []),
+        groupRow('group-2', 'project-1', []),
       ]);
-      const candidate = (
-        groupId: string,
-        keyVersion: number,
-        current: number,
-      ) => ({
-        deviceId: 'dvc_2',
-        groupId,
-        keyVersion,
-        device: { ...device, lostAt: later },
-        group: {
-          name: 'Finance',
-          projectId: 'project-1',
-          keys: { currentGdekVersion: current },
-        },
-      });
       mocks.deviceFormerGroup.findMany.mockResolvedValue([
-        candidate('group-1', 3, 3),
+        { deviceId: 'dvc_2', groupId: 'group-1', keyVersion: 3 },
         // Rotated since: nothing to recommend.
-        candidate('group-2', 3, 4),
+        { deviceId: 'dvc_2', groupId: 'group-2', keyVersion: 2 },
       ]);
 
       const { notifications } = await controller.get(user);
@@ -786,45 +810,44 @@ describe('WorkspaceController', () => {
       mocks.project.findMany.mockResolvedValue([
         projectRow('project-1', user.id),
       ]);
-      mocks.group.findMany.mockResolvedValue([
-        groupRow('group-1', 'project-1', []),
+      setGroups([
+        {
+          ...groupRow('group-1', 'project-1', []),
+          keys: { currentGdekVersion: 2, updatedAt: date },
+        },
       ]);
       const revokedAt = new Date('2026-12-16T09:00:00Z');
       const lostAt = new Date('2026-12-16T10:00:00Z');
-      const group = (current: number) => ({
-        name: 'Finance',
-        projectId: 'project-1',
-        keys: { currentGdekVersion: current },
-      });
+      setDevices(
+        [],
+        ['dvc_a', 'dvc_b', 'dvc_c'].map((id) => ({
+          id,
+          name: id,
+          os: 'MACOS',
+          userId: 'user-2',
+          lostAt: id === 'dvc_c' ? lostAt : null,
+        })),
+      );
       const revoked = (
         deviceId: string,
         reason: string,
         keyVersion: number,
-        current: number,
       ) => ({
         deviceId,
         groupId: 'group-1',
         keyVersion,
         reason,
         createdAt: revokedAt,
-        device: { name: deviceId, os: 'MACOS', userId: 'user-2' },
-        group: group(current),
       });
       mocks.keyRotationRecommendation.findMany.mockResolvedValue([
-        revoked('dvc_a', 'MEMBER_REMOVED', 2, 2),
+        revoked('dvc_a', 'MEMBER_REMOVED', 2),
         // Rotated since.
-        revoked('dvc_b', 'DEVICE_REVOKED', 1, 2),
+        revoked('dvc_b', 'DEVICE_REVOKED', 1),
         // Also reported lost: one notification, as lost.
-        revoked('dvc_c', 'DEVICE_DELETED', 2, 2),
+        revoked('dvc_c', 'DEVICE_DELETED', 2),
       ]);
       mocks.deviceFormerGroup.findMany.mockResolvedValue([
-        {
-          deviceId: 'dvc_c',
-          groupId: 'group-1',
-          keyVersion: 2,
-          device: { name: 'dvc_c', os: 'MACOS', userId: 'user-2', lostAt },
-          group: group(2),
-        },
+        { deviceId: 'dvc_c', groupId: 'group-1', keyVersion: 2 },
       ]);
 
       const { notifications } = await controller.get(user);
@@ -873,15 +896,8 @@ describe('WorkspaceController', () => {
   });
 
   it('shows an issued certificate notice, without reading the settings for it', async () => {
-    mocks.device.findMany.mockResolvedValue([
-      {
-        id: 'dvc_1',
-        name: 'Laptop',
-        status: 'ACTIVE',
-        createdAt: date,
-        groups: [],
-        certificates: [],
-      },
+    setDevices([
+      { id: 'dvc_1', name: 'Laptop', status: 'ACTIVE', createdAt: date },
     ]);
     mocks.deviceCertificateNotice.findMany.mockResolvedValue([
       {
@@ -979,6 +995,66 @@ describe('WorkspaceController', () => {
     expect(mocks.user.findMany).not.toHaveBeenCalled();
   });
 
+  it('looks up nothing it has no ids for', async () => {
+    await controller.get(user);
+
+    expect(mocks.group.findMany).not.toHaveBeenCalled();
+    expect(mocks.groupDevice.findMany).not.toHaveBeenCalled();
+    expect(mocks.deviceCertificate.findMany).not.toHaveBeenCalled();
+    // The user's own devices only.
+    expect(mocks.device.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('looks up no device or group it has already loaded', async () => {
+    mocks.project.findMany.mockResolvedValue([
+      projectRow('project-1', user.id),
+    ]);
+    setGroups([groupRow('group-1', 'project-1', [])]);
+    setDevices([
+      { id: 'dvc_1', name: 'Laptop', status: 'ACTIVE', createdAt: date },
+    ]);
+    mocks.groupDevice.findMany.mockResolvedValue([
+      {
+        deviceId: 'dvc_1',
+        groupId: 'group-1',
+        status: 'APPROVED',
+        createdAt: date,
+        reviewedAt: date,
+        revokedAt: null,
+      },
+    ]);
+
+    const { projects, devices } = await controller.get(user);
+
+    expect(projects[0].groups[0].devices[0]).toMatchObject({
+      name: 'Laptop',
+      userId: user.id,
+    });
+    expect(devices[0].groups[0]).toMatchObject({
+      groupName: 'Finance',
+      projectId: 'project-1',
+    });
+    expect(mocks.device.findMany).toHaveBeenCalledTimes(1);
+    expect(mocks.group.findMany).toHaveBeenCalledTimes(1);
+  });
+
+  it('gives the plan its live projects and active devices, without counting them again', async () => {
+    mocks.project.findMany.mockResolvedValue([
+      projectRow('mine', user.id),
+      { ...projectRow('archived', user.id), archivedAt: date },
+      projectRow('not-mine', 'someone-else'),
+    ]);
+    setDevices([
+      { id: 'dvc_1', status: 'ACTIVE', createdAt: date },
+      { id: 'dvc_2', status: 'REVOKED', createdAt: date },
+    ]);
+
+    await controller.get(user);
+
+    const loadUsed = plan.planLimitsFor.mock.calls[0][2];
+    await expect(loadUsed()).resolves.toEqual({ projects: 1, devices: 1 });
+  });
+
   it('returns the account type once, at the top level', async () => {
     mocks.accountProfile.findUnique.mockResolvedValue({
       accountType: 'COMPANY',
@@ -996,7 +1072,11 @@ describe('WorkspaceController', () => {
       limits: OWN_LIMITS,
     });
     expect(workspace.account.limits).not.toHaveProperty('master');
-    expect(plan.planLimitsFor).toHaveBeenCalledWith(user);
+    expect(plan.planLimitsFor).toHaveBeenCalledWith(
+      user,
+      expect.any(Date),
+      expect.any(Function),
+    );
     expect(workspace.profile).not.toHaveProperty('accountType');
     expect(workspace.settings).not.toHaveProperty('accountType');
     expect(mocks.accountProfile.findUnique).toHaveBeenCalledWith(
@@ -1164,6 +1244,9 @@ describe('WorkspaceController', () => {
   });
 
   it('never selects wrapped keys or salts', async () => {
+    setDevices([
+      { id: 'dvc_1', name: 'Laptop', status: 'ACTIVE', createdAt: date },
+    ]);
     await controller.get(user);
 
     const selects = JSON.stringify([
@@ -1171,8 +1254,11 @@ describe('WorkspaceController', () => {
       mocks.group.findMany.mock.calls,
       mocks.device.findMany.mock.calls,
       mocks.groupDevice.findMany.mock.calls,
+      mocks.deviceCertificate.findMany.mock.calls,
     ]);
-    expect(selects).not.toMatch(/wrapped|salt|envelopeJson|publicKey/i);
+    expect(selects).not.toMatch(
+      /wrapped|salt|envelopeJson|publicKey|certificatePem/i,
+    );
   });
 
   it.each(['project', 'userSettings', 'accountProfile'] as const)(

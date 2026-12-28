@@ -493,6 +493,18 @@ describe('plan limits', () => {
       });
     });
 
+    it('counts nothing again when the caller has the counts', async () => {
+      const limits = await planLimitsFor(user, now, () =>
+        Promise.resolve({ projects: 4, devices: 5 }),
+      );
+      expect(limits).toMatchObject({
+        projects: { used: 4 },
+        devices: { used: 5 },
+      });
+      expect(mocks.project.count).not.toHaveBeenCalled();
+      expect(mocks.device.count).not.toHaveBeenCalled();
+    });
+
     it('gives the master no maximums', async () => {
       const limits = await planLimitsFor(master, now);
       expect(billing.paidPlanFor).not.toHaveBeenCalled();

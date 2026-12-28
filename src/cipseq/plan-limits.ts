@@ -482,18 +482,27 @@ export function ownPlanLimits({
 
 // The full picture, with `master`, for admin responses (src/master/
 // user-profile.ts); a user's own view goes through ownPlanLimits(). The
-// master sees what it uses, with every max null.
+// master sees what it uses, with every max null. A caller that loads the user's
+// projects and devices anyway gives their counts with `loadUsed`, instead of
+// counting them again.
 export async function planLimitsFor(
   user: { id: string; email: string; emailVerified: boolean },
   now = new Date(),
+  loadUsed?: () => Promise<{ projects: number; devices: number }>,
 ): Promise<PlanLimits> {
   const master = isMaster(user);
   const plan = master ? null : await effectivePlan(user.id, now);
   const max = (limit: PlanLimit) => (plan ? plan.max(limit) : null);
   const seatsMax = plan?.seats ?? null;
-  const [projects, devices, deliveries, seatsUsed] = await Promise.all([
-    countProjects(cipseqPrisma, user.id),
-    countDevices(cipseqPrisma, user.id),
+  const countUsed = async () => {
+    const [projects, devices] = await Promise.all([
+      countProjects(cipseqPrisma, user.id),
+      countDevices(cipseqPrisma, user.id),
+    ]);
+    return { projects, devices };
+  };
+  const [{ projects, devices }, deliveries, seatsUsed] = await Promise.all([
+    (loadUsed ?? countUsed)(),
     cipseqPrisma.envelopeDelivery.groupBy({
       by: ['operation'],
       where: { userId: user.id, createdAt: { gte: monthStart(now) } },
