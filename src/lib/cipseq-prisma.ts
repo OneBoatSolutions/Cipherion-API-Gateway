@@ -5,6 +5,7 @@ import { PrismaClient } from '../generated/cipseq/client.js';
 import { poolLimits } from './database-pool.js';
 import { databasePoolConfig } from './database-tls.js';
 import { watchDatabase } from './database-watch.js';
+import { statementNames } from './statement-names.js';
 
 // Client for the CipSeq database (prisma/cipseq/schema.prisma). It is separate
 // from the auth database in lib/prisma.ts, so the two can't be joined.
@@ -23,6 +24,9 @@ export const cipseqPool = new Pool({
 
 watchDatabase(cipseqPool, 'CIPSEQ_DATABASE');
 
-const adapter = new PrismaPg(cipseqPool, { disposeExternalPool: true });
+const adapter = new PrismaPg(cipseqPool, {
+  disposeExternalPool: true,
+  statementNameGenerator: statementNames(),
+});
 
 export const cipseqPrisma = new PrismaClient({ adapter });

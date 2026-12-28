@@ -5,6 +5,7 @@ import { PrismaClient } from '../generated/prisma/client.js';
 import { poolLimits } from './database-pool.js';
 import { databasePoolConfig } from './database-tls.js';
 import { watchDatabase } from './database-watch.js';
+import { statementNames } from './statement-names.js';
 
 const databaseUrl = process.env.DATABASE_URL;
 
@@ -25,6 +26,9 @@ export const pool = new Pool({
 watchDatabase(pool, 'AUTH_DATABASE');
 
 // disposeExternalPool: prisma.$disconnect() also closes the pool.
-const adapter = new PrismaPg(pool, { disposeExternalPool: true });
+const adapter = new PrismaPg(pool, {
+  disposeExternalPool: true,
+  statementNameGenerator: statementNames(),
+});
 
 export const prisma = new PrismaClient({ adapter });
