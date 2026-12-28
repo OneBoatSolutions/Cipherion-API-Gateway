@@ -22,6 +22,7 @@ import { stopDatabaseWatches } from './lib/database-watch.js';
 import { closeSystemEvents } from './lib/system-events.js';
 import { closeKms } from './lib/kms.js';
 import { mailer } from './lib/mailer.js';
+import { observeKeys } from './lib/observe.js';
 import { prisma } from './lib/prisma.js';
 import { redis } from './lib/redis.js';
 import { closeRequestStats } from './lib/request-stats.js';
@@ -29,14 +30,18 @@ import { MasterModule } from './master/master.module.js';
 import { TermsModule } from './terms/terms.module.js';
 import { WorkspaceModule } from './workspace/workspace.module.js';
 
-export const { ObserveModule, ObserveInstrument } = createObserveModule();
+// Tracing, only when both OBSERVE_APP_KEY and OBSERVE_APP_SECRET are set
+// (src/lib/observe.ts).
+const keys = observeKeys();
+const observe = keys ? createObserveModule() : null;
+
+// For NestFactory.create: nothing to wrap without the keys.
+export const observeOptions = observe
+  ? { instrument: observe.ObserveInstrument }
+  : {};
 
 @Module({
   imports: [
-    // Distributed tracing, auto-correlated logs, request/job metrics, error
-    // telemetry, alarms, and more — out of the box. Sign up at https://observe.nestjs.com,
-    // then run `npx @nestjs/observe link` to write your key pair into .env.
-
     ConfigModule.forRoot({
       isGlobal: true,
       cache: true,
@@ -44,11 +49,17 @@ export const { ObserveModule, ObserveInstrument } = createObserveModule();
       validationSchema: envSchema,
     }),
 
-    ObserveModule.forRoot({
-      appKey: process.env.OBSERVE_APP_KEY ?? 'YOUR_APP_KEY',
-      appSecret: process.env.OBSERVE_APP_SECRET ?? 'YOUR_APP_SECRET',
-      serviceId: 'Cipherion-API_Gateway',
-    }),
+    // Distributed tracing, linked logs, metrics and alarms. Sign up at
+    // https://observe.nestjs.com, then run `npx @nestjs/observe link` to write
+    // the key pair into .env.
+    ...(observe && keys
+      ? [
+          observe.ObserveModule.forRoot({
+            ...keys,
+            serviceId: 'Cipherion-API_Gateway',
+          }),
+        ]
+      : []),
 
     AuthModule,
     HealthModule,

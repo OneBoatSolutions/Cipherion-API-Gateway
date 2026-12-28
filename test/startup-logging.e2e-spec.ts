@@ -4,7 +4,7 @@ import {
   FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
-import { AppModule, ObserveInstrument } from './../src/app.module.js';
+import { AppModule, observeOptions } from './../src/app.module.js';
 import { configureApp } from './../src/app.setup.js';
 import { setupOpenApi } from './../src/openapi.js';
 
@@ -18,7 +18,7 @@ describe('Startup logging (e2e)', () => {
     const app = await NestFactory.create<NestFastifyApplication>(
       AppModule,
       new FastifyAdapter(),
-      { instrument: ObserveInstrument, rawBody: true },
+      { ...observeOptions, rawBody: true },
     );
     try {
       configureApp(app);

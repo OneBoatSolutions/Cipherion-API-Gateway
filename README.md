@@ -1364,17 +1364,17 @@ Without Docker:
 - `NODE_ENV=production` is set, which also turns off the API docs (`/api/v1/docs`) and Better Auth's schema endpoint.
 - The orchestrator restarts the gateway when it exits (it exits with 10–14 if a database, Redis, the KMS or the SMTP server is unreachable at startup), and starts them before the gateway.
 - The load balancer or orchestrator uses `/api/v1/health` as the liveness probe and `/api/v1/ready` as the readiness probe, so instances stop receiving traffic while either database, Redis or the KMS is unreachable.
-- `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` are set so that telemetry is sent.
+- If you want tracing, `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` are both set (see [Observability](#observability) for what it costs).
 
 ## Observability
 
-The gateway is instrumented with NestJS Observe under the service ID `Cipherion-API_Gateway`. To connect it locally:
+The gateway can send traces to NestJS Observe under the service ID `Cipherion-API_Gateway`. It's loaded only when `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` are both set, because it records every database query: about a third of the CPU of a workspace load. To connect it locally:
 
 ```bash
 npx @nestjs/observe link
 ```
 
-In production, set `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` in the environment.
+In production, set both in the environment. It sends request and query details to an outside service, so check what it sends first.
 
 ---
 

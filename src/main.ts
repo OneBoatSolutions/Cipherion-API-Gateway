@@ -3,7 +3,7 @@ import {
   FastifyAdapter,
   NestFastifyApplication,
 } from '@nestjs/platform-fastify';
-import { AppModule, ObserveInstrument } from './app.module.js';
+import { AppModule, observeOptions } from './app.module.js';
 import { configureApp } from './app.setup.js';
 import { watchCertificateExpiry } from './engine/certificate-expiry.js';
 import { engineEnabled, startEngineApp } from './engine/engine-app.js';
@@ -40,7 +40,7 @@ async function bootstrap() {
     AppModule,
     new FastifyAdapter(),
     {
-      instrument: ObserveInstrument,
+      ...observeOptions,
       // The billing webhook checks Razorpay's signature over the exact bytes.
       rawBody: true,
     },
