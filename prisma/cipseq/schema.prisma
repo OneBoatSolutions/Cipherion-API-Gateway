@@ -37,6 +37,8 @@ model Project {
   deliveries     EnvelopeDelivery[]
   accessRefusals AccessRefusal[]
 
+  // The admin's own projects: listed, counted and loaded in GET /workspace.
+  @@index([adminUserId])
   // The master metrics count archives and deletions per period.
   @@index([archivedAt])
   @@index([deletedAt])

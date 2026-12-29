@@ -40,8 +40,8 @@ import { isEnvelopeJobRunning } from './envelope-jobs.js';
 import {
   findProjectForAdmin,
   findProjectForMember,
+  listProjects,
   PROJECT_FIELDS,
-  projectsOf,
   toProjectResponse,
 } from './project-access.js';
 import {
@@ -303,11 +303,7 @@ export class ProjectsController {
   @ApiOkResponse({ type: ProjectResponse, isArray: true })
   @Get()
   async list(@CurrentUser() user: AuthUser): Promise<ProjectResponse[]> {
-    const projects = await cipseqPrisma.project.findMany({
-      where: projectsOf(user.id),
-      orderBy: { createdAt: 'desc' },
-      select: PROJECT_FIELDS,
-    });
+    const projects = await listProjects(user.id);
     return projects.map((project) => toProjectResponse(project, user.id));
   }
 

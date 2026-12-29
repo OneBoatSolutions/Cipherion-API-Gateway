@@ -10,6 +10,7 @@ import type { CryptoOperation } from '../generated/cipseq/enums.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 import { prisma } from '../lib/prisma.js';
 import { OPEN_INVITATION_STATUSES } from './invitations.dto.js';
+import { countOperations, recentOperations } from './recent-operations.js';
 
 // Free-plan limits and the master account. Every limit check goes through here:
 // count, then write, in one transaction holding lockPlan(), so two requests in
@@ -480,15 +481,21 @@ export function ownPlanLimits({
     : { plan, ...limits };
 }
 
+export interface PlanLimitsOptions {
+  // The user's projects and devices, from a caller that loads them anyway,
+  // instead of counting them again.
+  loadUsed?: () => Promise<{ projects: number; devices: number }>;
+  // This month's operations may be up to 30 seconds old (recent-operations.ts).
+  recent?: boolean;
+}
+
 // The full picture, with `master`, for admin responses (src/master/
 // user-profile.ts); a user's own view goes through ownPlanLimits(). The
-// master sees what it uses, with every max null. A caller that loads the user's
-// projects and devices anyway gives their counts with `loadUsed`, instead of
-// counting them again.
+// master sees what it uses, with every max null.
 export async function planLimitsFor(
   user: { id: string; email: string; emailVerified: boolean },
   now = new Date(),
-  loadUsed?: () => Promise<{ projects: number; devices: number }>,
+  { loadUsed, recent = false }: PlanLimitsOptions = {},
 ): Promise<PlanLimits> {
   const master = isMaster(user);
   const plan = master ? null : await effectivePlan(user.id, now);
@@ -501,17 +508,14 @@ export async function planLimitsFor(
     ]);
     return { projects, devices };
   };
-  const [{ projects, devices }, deliveries, seatsUsed] = await Promise.all([
+  const since = monthStart(now);
+  const [{ projects, devices }, operations, seatsUsed] = await Promise.all([
     (loadUsed ?? countUsed)(),
-    cipseqPrisma.envelopeDelivery.groupBy({
-      by: ['operation'],
-      where: { userId: user.id, createdAt: { gte: monthStart(now) } },
-      _count: { _all: true },
-    }),
+    recent
+      ? recentOperations(user.id, since, now)
+      : countOperations(user.id, since),
     seatsMax === null ? null : countSeatsUsed(cipseqPrisma, user.id),
   ]);
-  const used = (operation: CryptoOperation) =>
-    deliveries.find((row) => row.operation === operation)?._count._all ?? 0;
   const resetsAt = nextMonthStart(now);
   return {
     master,
@@ -529,12 +533,12 @@ export async function planLimitsFor(
     devices: { max: max('devices'), used: devices },
     encryptions: {
       max: max('encryptionsPerMonth'),
-      used: used('ENCRYPT'),
+      used: operations.ENCRYPT,
       resetsAt,
     },
     decryptions: {
       max: max('decryptionsPerMonth'),
-      used: used('DECRYPT'),
+      used: operations.DECRYPT,
       resetsAt,
     },
   };

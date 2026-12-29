@@ -28,11 +28,7 @@ import {
   toInvitationResponse,
 } from '../cipseq/invitations.controller.js';
 import { ownPlanLimits, planLimitsFor } from '../cipseq/plan-limits.js';
-import {
-  PROJECT_FIELDS,
-  projectsOf,
-  toProjectResponse,
-} from '../cipseq/project-access.js';
+import { listProjects, toProjectResponse } from '../cipseq/project-access.js';
 import {
   loadAccountType,
   toAccountTypeSummary,
@@ -113,13 +109,7 @@ async function loadCipSeq(user: AuthUser): Promise<
 > {
   // The admin also sees their archived projects and groups, to un-archive or
   // delete them. Members never see archived ones.
-  const projects = await cipseqPrisma.project.findMany({
-    where: {
-      OR: [projectsOf(user.id), { adminUserId: user.id, deletedAt: null }],
-    },
-    orderBy: { createdAt: 'desc' },
-    select: PROJECT_FIELDS,
-  });
+  const projects = await listProjects(user.id, { includeArchived: true });
 
   const adminProjectIds = projects
     .filter((project) => project.adminUserId === user.id)
@@ -836,7 +826,10 @@ export class WorkspaceController {
           select: SETTINGS_FIELDS,
         }),
         loadAccountType(user.id),
-        planLimitsFor(user, new Date(), async () => (await loading).used),
+        planLimitsFor(user, new Date(), {
+          loadUsed: async () => (await loading).used,
+          recent: true,
+        }),
         loading,
         pendingTerms(user),
       ]);

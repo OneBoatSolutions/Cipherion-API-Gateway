@@ -116,11 +116,12 @@ const setDevices = (own: object[], others: object[] = []) =>
       Promise.resolve(where.userId ? own : others),
   );
 
-// The groups the workspace shows, and the others it only names.
+// The groups the workspace shows, and the others it only names. The first
+// lookup, for the projects the user is in through a group, has neither filter.
 const setGroups = (shown: object[], others: object[] = []) =>
   mocks.group.findMany.mockImplementation(
-    ({ where }: { where: { id?: object } }) =>
-      Promise.resolve(where.id ? others : shown),
+    ({ where }: { where: { id?: object; projectId?: object } }) =>
+      Promise.resolve(where.id ? others : where.projectId ? shown : []),
   );
 
 const FINANCE = {
@@ -998,7 +999,8 @@ describe('WorkspaceController', () => {
   it('looks up nothing it has no ids for', async () => {
     await controller.get(user);
 
-    expect(mocks.group.findMany).not.toHaveBeenCalled();
+    // Only which groups the user is in.
+    expect(mocks.group.findMany).toHaveBeenCalledTimes(1);
     expect(mocks.groupDevice.findMany).not.toHaveBeenCalled();
     expect(mocks.deviceCertificate.findMany).not.toHaveBeenCalled();
     // The user's own devices only.
@@ -1035,7 +1037,8 @@ describe('WorkspaceController', () => {
       projectId: 'project-1',
     });
     expect(mocks.device.findMany).toHaveBeenCalledTimes(1);
-    expect(mocks.group.findMany).toHaveBeenCalledTimes(1);
+    // Which groups the user is in, then the groups to show.
+    expect(mocks.group.findMany).toHaveBeenCalledTimes(2);
   });
 
   it('gives the plan its live projects and active devices, without counting them again', async () => {
@@ -1051,7 +1054,8 @@ describe('WorkspaceController', () => {
 
     await controller.get(user);
 
-    const loadUsed = plan.planLimitsFor.mock.calls[0][2];
+    const { loadUsed, recent } = plan.planLimitsFor.mock.calls[0][2];
+    expect(recent).toBe(true);
     await expect(loadUsed()).resolves.toEqual({ projects: 1, devices: 1 });
   });
 
@@ -1072,11 +1076,10 @@ describe('WorkspaceController', () => {
       limits: OWN_LIMITS,
     });
     expect(workspace.account.limits).not.toHaveProperty('master');
-    expect(plan.planLimitsFor).toHaveBeenCalledWith(
-      user,
-      expect.any(Date),
-      expect.any(Function),
-    );
+    expect(plan.planLimitsFor).toHaveBeenCalledWith(user, expect.any(Date), {
+      loadUsed: expect.any(Function),
+      recent: true,
+    });
     expect(workspace.profile).not.toHaveProperty('accountType');
     expect(workspace.settings).not.toHaveProperty('accountType');
     expect(mocks.accountProfile.findUnique).toHaveBeenCalledWith(
@@ -1107,29 +1110,24 @@ describe('WorkspaceController', () => {
       projectRow('admin-project', user.id),
       projectRow('member-project', 'someone-else'),
     ]);
+    mocks.group.findMany.mockResolvedValueOnce([
+      { projectId: 'member-project' },
+      { projectId: 'member-project' },
+    ]);
 
     await controller.get(user);
 
+    expect(mocks.group.findMany).toHaveBeenNthCalledWith(1, {
+      where: { archivedAt: null, members: { some: { userId: user.id } } },
+      select: { projectId: true },
+    });
     // Live projects they're part of, plus their own archived ones.
     expect(mocks.project.findMany).toHaveBeenCalledWith(
       expect.objectContaining({
         where: {
           OR: [
-            {
-              archivedAt: null,
-              OR: [
-                { adminUserId: user.id },
-                {
-                  groups: {
-                    some: {
-                      archivedAt: null,
-                      members: { some: { userId: user.id } },
-                    },
-                  },
-                },
-              ],
-            },
             { adminUserId: user.id, deletedAt: null },
+            { id: { in: ['member-project'] }, archivedAt: null },
           ],
         },
       }),

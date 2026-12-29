@@ -53,6 +53,36 @@ export function projectsOf(userId: string) {
   };
 }
 
+// Every project the user is a part of, newest first: the live ones, and with
+// includeArchived also the archived ones they administer (never deleted ones).
+//
+// The same rule as projectsOf(), in two queries. As one, its OR can't use the
+// indexes, so Postgres reads the whole project table; projectsOf() is for
+// looking up one project by its id.
+export async function listProjects(
+  userId: string,
+  { includeArchived = false }: FindOptions = {},
+): Promise<ProjectRow[]> {
+  const memberOf = await cipseqPrisma.group.findMany({
+    where: { archivedAt: null, members: { some: { userId } } },
+    select: { projectId: true },
+  });
+  const projectIds = [...new Set(memberOf.map(({ projectId }) => projectId))];
+  return cipseqPrisma.project.findMany({
+    where: {
+      OR: [
+        {
+          adminUserId: userId,
+          ...(includeArchived ? { deletedAt: null } : { archivedAt: null }),
+        },
+        { id: { in: projectIds }, archivedAt: null },
+      ],
+    },
+    orderBy: { createdAt: 'desc' },
+    select: PROJECT_FIELDS,
+  });
+}
+
 // A project that doesn't exist, was deleted, or that the user isn't a part of all
 // answer 404, so outsiders can't discover which projects exist.
 export async function findProjectForMember(

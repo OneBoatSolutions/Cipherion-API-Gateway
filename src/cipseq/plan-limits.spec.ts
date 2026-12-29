@@ -11,6 +11,7 @@ import {
   setMasterEmails,
   usageRefusal,
 } from './plan-limits.js';
+import { clearRecentOperations } from './recent-operations.js';
 
 const mocks = vi.hoisted(() => ({
   $executeRaw: vi.fn(),
@@ -494,15 +495,27 @@ describe('plan limits', () => {
     });
 
     it('counts nothing again when the caller has the counts', async () => {
-      const limits = await planLimitsFor(user, now, () =>
-        Promise.resolve({ projects: 4, devices: 5 }),
-      );
+      const limits = await planLimitsFor(user, now, {
+        loadUsed: () => Promise.resolve({ projects: 4, devices: 5 }),
+      });
       expect(limits).toMatchObject({
         projects: { used: 4 },
         devices: { used: 5 },
       });
       expect(mocks.project.count).not.toHaveBeenCalled();
       expect(mocks.device.count).not.toHaveBeenCalled();
+    });
+
+    it('counts operations every time, unless a recent count will do', async () => {
+      clearRecentOperations();
+      await planLimitsFor(user, now);
+      await planLimitsFor(user, now);
+      expect(mocks.envelopeDelivery.groupBy).toHaveBeenCalledTimes(2);
+
+      const recent = await planLimitsFor(user, now, { recent: true });
+      await planLimitsFor(user, now, { recent: true });
+      expect(mocks.envelopeDelivery.groupBy).toHaveBeenCalledTimes(3);
+      expect(recent.encryptions.used).toBe(7);
     });
 
     it('gives the master no maximums', async () => {

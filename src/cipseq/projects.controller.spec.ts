@@ -31,7 +31,7 @@ const mocks = vi.hoisted(() => ({
     deleteMany: vi.fn(),
   },
   projectKeyVersion: { create: vi.fn(), deleteMany: vi.fn() },
-  group: { updateMany: vi.fn() },
+  group: { findMany: vi.fn(), updateMany: vi.fn() },
   groupKeys: { deleteMany: vi.fn() },
   groupKeyVersion: { deleteMany: vi.fn() },
   groupMember: { deleteMany: vi.fn() },
@@ -503,6 +503,7 @@ describe('ProjectsController', () => {
 
   describe('list', () => {
     it("returns the caller's projects without key material", async () => {
+      mocks.group.findMany.mockResolvedValue([{ projectId: id }]);
       mocks.project.findMany.mockResolvedValue([row(1)]);
 
       await expect(controller.list(member)).resolves.toEqual([
@@ -517,20 +518,20 @@ describe('ProjectsController', () => {
           archivedAt: null,
         },
       ]);
+      // Found through a live group they're in.
+      expect(mocks.group.findMany).toHaveBeenCalledWith({
+        where: {
+          archivedAt: null,
+          members: { some: { userId: member.id } },
+        },
+        select: { projectId: true },
+      });
       expect(mocks.project.findMany).toHaveBeenCalledWith(
         expect.objectContaining({
           where: {
-            archivedAt: null,
             OR: [
-              { adminUserId: member.id },
-              {
-                groups: {
-                  some: {
-                    archivedAt: null,
-                    members: { some: { userId: member.id } },
-                  },
-                },
-              },
+              { adminUserId: member.id, archivedAt: null },
+              { id: { in: [id] }, archivedAt: null },
             ],
           },
         }),
