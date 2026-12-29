@@ -11,13 +11,14 @@ import { TermsExempt } from '../terms/terms-exempt.decorator.js';
 import { AuthGuard } from './auth.guard.js';
 import { Public } from './decorators/public.decorator.js';
 
-const { getSession, assertTermsAccepted } = vi.hoisted(() => ({
-  getSession: vi.fn(),
+const { readSession, assertTermsAccepted } = vi.hoisted(() => ({
+  readSession: vi.fn(),
   assertTermsAccepted: vi.fn(),
 }));
 
+vi.mock('./read-session.js', () => ({ readSession }));
+
 vi.mock('../auth.js', () => ({
-  auth: { api: { getSession } },
   SESSION_STORE_UNAVAILABLE: 'Session store is unavailable.',
 }));
 
@@ -55,7 +56,7 @@ describe('AuthGuard', () => {
   const guard = new AuthGuard(new Reflector());
 
   beforeEach(() => {
-    getSession.mockReset();
+    readSession.mockReset();
     assertTermsAccepted.mockReset();
     assertTermsAccepted.mockResolvedValue(undefined);
   });
@@ -66,11 +67,11 @@ describe('AuthGuard', () => {
     await expect(
       guard.canActivate(contextFor(PublicController, request)),
     ).resolves.toBe(true);
-    expect(getSession).not.toHaveBeenCalled();
+    expect(readSession).not.toHaveBeenCalled();
   });
 
   it('rejects protected routes without a session', async () => {
-    getSession.mockResolvedValue(null);
+    readSession.mockResolvedValue(null);
 
     await expect(
       guard.canActivate(contextFor(PrivateController, { headers: {} })),
@@ -78,7 +79,7 @@ describe('AuthGuard', () => {
   });
 
   it('answers 503 when the session store is unavailable', async () => {
-    getSession.mockRejectedValue(new APIError('SERVICE_UNAVAILABLE'));
+    readSession.mockRejectedValue(new APIError('SERVICE_UNAVAILABLE'));
 
     await expect(
       guard.canActivate(contextFor(PrivateController, { headers: {} })),
@@ -87,7 +88,7 @@ describe('AuthGuard', () => {
 
   it('rethrows other session lookup errors', async () => {
     const error = new Error('database down');
-    getSession.mockRejectedValue(error);
+    readSession.mockRejectedValue(error);
 
     await expect(
       guard.canActivate(contextFor(PrivateController, { headers: {} })),
@@ -97,7 +98,7 @@ describe('AuthGuard', () => {
   it('attaches the user and session when the session is valid', async () => {
     const user = { id: 'user-1', email: 'jane@example.com' };
     const session = { id: 'session-1', userId: 'user-1' };
-    getSession.mockResolvedValue({ user, session });
+    readSession.mockResolvedValue({ user, session });
     const request: Partial<FastifyRequest> = {
       headers: { cookie: 'better-auth.session_token=abc' },
     };
@@ -108,13 +109,12 @@ describe('AuthGuard', () => {
     expect(request.user).toBe(user);
     expect(request.session).toBe(session);
 
-    const { headers } = getSession.mock.calls[0][0] as { headers: Headers };
-    expect(headers.get('cookie')).toBe('better-auth.session_token=abc');
+    expect(readSession).toHaveBeenCalledWith(request.headers);
     expect(assertTermsAccepted).toHaveBeenCalledWith(user);
   });
 
   it('refuses a signed-in user whose terms are overdue', async () => {
-    getSession.mockResolvedValue({ user: { id: 'user-1' }, session: {} });
+    readSession.mockResolvedValue({ user: { id: 'user-1' }, session: {} });
     const refusal = new ForbiddenException({ code: 'TERMS_NOT_ACCEPTED' });
     assertTermsAccepted.mockRejectedValue(refusal);
 
@@ -124,7 +124,7 @@ describe('AuthGuard', () => {
   });
 
   it('skips the terms check on @TermsExempt() routes', async () => {
-    getSession.mockResolvedValue({ user: { id: 'user-1' }, session: {} });
+    readSession.mockResolvedValue({ user: { id: 'user-1' }, session: {} });
 
     await expect(
       guard.canActivate(contextFor(TermsExemptController, { headers: {} })),
