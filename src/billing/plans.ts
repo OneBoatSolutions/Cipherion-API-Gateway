@@ -161,9 +161,50 @@ export async function listPlansForAdmin(): Promise<AdminPlanResponse[]> {
   return rows.map((row) => toAdminPlan(row, counts.get(row.id) ?? 0));
 }
 
+// The same for everyone and public, so it's kept in memory this long. A change
+// made here clears it; the other gateway instances catch up within this time.
+const PUBLIC_PLANS_CACHE_MS = 30_000;
+
+let publicPlans: { value: PublicPlanResponse[]; until: number } | null = null;
+let publicPlansLoad: Promise<PublicPlanResponse[]> | null = null;
+
+// Call after the change commits. A load already running may have read the old
+// rows, so it's forgotten too: nobody new joins it, and it isn't kept.
+export function clearPublicPlansCache(): void {
+  publicPlans = null;
+  publicPlansLoad = null;
+}
+
+// Requests that arrive while the list is loading share that one load. A failed
+// load isn't kept, so the next request tries again.
+export function listPublicPlans(
+  now = Date.now(),
+): Promise<PublicPlanResponse[]> {
+  if (publicPlans && publicPlans.until > now) {
+    return Promise.resolve(publicPlans.value);
+  }
+  if (publicPlansLoad) {
+    return publicPlansLoad;
+  }
+  const load = loadPublicPlans()
+    .then((value) => {
+      if (publicPlansLoad === load) {
+        publicPlans = { value, until: now + PUBLIC_PLANS_CACHE_MS };
+      }
+      return value;
+    })
+    .finally(() => {
+      if (publicPlansLoad === load) {
+        publicPlansLoad = null;
+      }
+    });
+  publicPlansLoad = load;
+  return load;
+}
+
 // For the pricing page: the free plan first, then active tiers with at least
 // one active price. Negotiated prices (for one account) are never listed.
-export async function listPublicPlans(): Promise<PublicPlanResponse[]> {
+async function loadPublicPlans(): Promise<PublicPlanResponse[]> {
   const listed = { active: true, forUserId: null };
   const rows = await cipseqPrisma.billingPlan.findMany({
     where: {
@@ -267,6 +308,7 @@ export async function createPlan(
     }
     throw error;
   }
+  clearPublicPlansCache();
   logger.log(`Plan ${id} created with admin key ${keyId}`);
   notifyMasters(
     [`The tier "${dto.name}" (${dto.code}) was created.`],
@@ -342,6 +384,7 @@ export async function updatePlan(
   });
   // New limits apply to every subscriber at once.
   clearPaidPlanCache();
+  clearPublicPlansCache();
   logger.log(`Plan ${planId} updated with admin key ${keyId}`);
   notifyMasters(
     [
@@ -434,6 +477,7 @@ export async function createPrice(
     );
     return row;
   });
+  clearPublicPlansCache();
   logger.log(`Price ${price.id} created with admin key ${keyId}`);
   notifyMasters(
     [
@@ -487,6 +531,7 @@ export async function deactivatePrice(
       tx,
     );
   });
+  clearPublicPlansCache();
   logger.log(`Price ${priceId} deactivated with admin key ${keyId}`);
   notifyMasters(
     [
