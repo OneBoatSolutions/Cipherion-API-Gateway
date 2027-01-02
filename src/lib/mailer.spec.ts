@@ -11,6 +11,7 @@ const events = vi.hoisted(() => {
   const down = new Set<string>();
   return {
     down,
+    reportEstablished: vi.fn(),
     isDown: vi.fn((service: string) => down.has(service)),
     reportLost: vi.fn((service: string) => down.add(service)),
     reportRestored: vi.fn((service: string) => down.delete(service)),
@@ -47,6 +48,7 @@ describe('mailer', () => {
     verify.mockReset().mockResolvedValue(true);
     createTransport.mockClear();
     events.down.clear();
+    events.reportEstablished.mockClear();
     events.reportLost.mockClear();
     events.reportRestored.mockClear();
     logError = vi.spyOn(Logger.prototype, 'error').mockImplementation(() => {});
@@ -67,9 +69,9 @@ describe('mailer', () => {
         auth: undefined,
         pool: true,
         maxConnections: 2,
-        connectionTimeout: 10_000,
-        greetingTimeout: 10_000,
-        socketTimeout: 10_000,
+        connectionTimeout: 45_000,
+        greetingTimeout: 45_000,
+        socketTimeout: 45_000,
       }),
     );
   });
@@ -162,44 +164,111 @@ describe('mailer', () => {
       vi.useRealTimers();
     });
 
-    it('verifies the server for the startup check, rejecting with the code only', async () => {
+    it('checks the server at startup without making the caller wait', async () => {
       const { mailer } = await loadMailer(MAILPIT);
-      await expect(mailer.verify()).resolves.toBeUndefined();
 
-      verify.mockRejectedValue(refused);
-      await expect(mailer.verify()).rejects.toThrow(/^ECONNECTION$/);
+      expect(mailer.startWatch()).toBeUndefined();
+      expect(events.reportEstablished).not.toHaveBeenCalled();
+      expect(mailer.status()).toBe('checking');
+      await vi.waitFor(() =>
+        expect(events.reportEstablished).toHaveBeenCalledWith('SMTP'),
+      );
+      expect(mailer.status()).toBe('up');
+      expect(events.reportLost).not.toHaveBeenCalled();
+    });
+
+    it('accepts a login that takes 30 seconds', async () => {
+      vi.useFakeTimers();
+      verify.mockImplementation(
+        () => new Promise((resolve) => setTimeout(() => resolve(true), 30_000)),
+      );
+      const { mailer } = await loadMailer(MAILPIT);
+      mailer.startWatch();
+
+      await vi.advanceTimersByTimeAsync(30_000);
+      expect(events.reportEstablished).toHaveBeenCalledWith('SMTP');
+      expect(events.reportLost).not.toHaveBeenCalled();
+    });
+
+    it('reports a server that never answers, then its recovery', async () => {
+      vi.useFakeTimers();
+      verify.mockReturnValueOnce(new Promise(() => {}));
+      const { mailer, SMTP_DOWN_CHECK_MS, SMTP_TIMEOUT_MS } =
+        await loadMailer(MAILPIT);
+      mailer.startWatch();
+
+      await vi.advanceTimersByTimeAsync(SMTP_TIMEOUT_MS);
+      expect(events.reportLost).toHaveBeenCalledWith('SMTP', 'ETIMEDOUT');
+      expect(mailer.status()).toBe('down: ETIMEDOUT (no answer in time)');
+
+      await vi.advanceTimersByTimeAsync(SMTP_DOWN_CHECK_MS);
+      expect(events.reportRestored).toHaveBeenCalledWith('SMTP', undefined);
+      expect(mailer.status()).toBe('up');
+      expect(events.reportEstablished).not.toHaveBeenCalled();
+    });
+
+    it('tries an email once more after a connection error', async () => {
+      vi.useFakeTimers();
+      sendMail.mockRejectedValueOnce(refused).mockResolvedValue({});
+      const { mailer, RETRY_DELAY_MS } = await loadMailer(MAILPIT);
+
+      mailer.send(email, 'user-1');
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS - 1);
+      expect(sendMail).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+
+      expect(sendMail).toHaveBeenCalledTimes(2);
+      expect(sendMail.mock.calls[1]).toEqual(sendMail.mock.calls[0]);
+      expect(events.reportLost).not.toHaveBeenCalled();
+      expect(logError).not.toHaveBeenCalled();
+    });
+
+    it.each([
+      ['a refused login', { code: 'EAUTH' }],
+      ['a refused recipient', { code: 'EENVELOPE' }],
+    ])('does not try again after %s', async (_, fields) => {
+      vi.useFakeTimers();
+      sendMail.mockRejectedValue(Object.assign(new Error('no'), fields));
+      const { mailer, RETRY_DELAY_MS } = await loadMailer(MAILPIT);
+
+      mailer.send(email, 'user-1');
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS * 2);
+      expect(sendMail).toHaveBeenCalledTimes(1);
     });
 
     it('reports a failed send that means the server is down, and counts later failures instead of logging them', async () => {
+      vi.useFakeTimers();
       sendMail.mockRejectedValue(refused);
-      const { mailer } = await loadMailer(MAILPIT);
+      const { mailer, RETRY_DELAY_MS } = await loadMailer(MAILPIT);
 
       mailer.send(email, 'user-1');
       mailer.send(email, 'user-2');
-      await vi.waitFor(() => expect(sendMail).toHaveBeenCalledTimes(2));
-      await new Promise((resolve) => setTimeout(resolve, 0));
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS);
+      expect(sendMail).toHaveBeenCalledTimes(4); // two tries each
 
       expect(events.reportLost).toHaveBeenCalledWith('SMTP', 'ECONNECTION');
       expect(logError).not.toHaveBeenCalled();
     });
 
-    it('checks the server regularly and reports the recovery with the count', async () => {
+    it('checks every 5 minutes while down, and reports the recovery with the count', async () => {
       vi.useFakeTimers();
-      const { mailer, SMTP_HEARTBEAT_INTERVAL_MS } = await loadMailer(MAILPIT);
-      mailer.startWatch();
-
       verify.mockRejectedValue(refused);
-      await vi.advanceTimersByTimeAsync(SMTP_HEARTBEAT_INTERVAL_MS);
+      sendMail.mockRejectedValue(refused);
+      const { mailer, RETRY_DELAY_MS, SMTP_DOWN_CHECK_MS } =
+        await loadMailer(MAILPIT);
+      mailer.startWatch();
+      await vi.advanceTimersByTimeAsync(0);
       expect(events.reportLost).toHaveBeenCalledWith('SMTP', 'ECONNECTION');
 
-      sendMail.mockRejectedValue(refused);
       for (const id of ['user-1', 'user-2', 'user-3']) {
         mailer.send(email, id);
       }
-      await vi.advanceTimersByTimeAsync(0);
+      await vi.advanceTimersByTimeAsync(RETRY_DELAY_MS);
+      await vi.advanceTimersByTimeAsync(SMTP_DOWN_CHECK_MS);
+      expect(verify).toHaveBeenCalledTimes(2);
 
       verify.mockResolvedValue(true);
-      await vi.advanceTimersByTimeAsync(SMTP_HEARTBEAT_INTERVAL_MS);
+      await vi.advanceTimersByTimeAsync(SMTP_DOWN_CHECK_MS);
 
       expect(events.reportRestored).toHaveBeenCalledWith('SMTP', {
         note: '3 emails not sent during the outage',
@@ -208,16 +277,73 @@ describe('mailer', () => {
       expect(logError).not.toHaveBeenCalled();
     });
 
-    it('stays quiet while the server is up', async () => {
+    it('logs in only after 30 minutes without an email', async () => {
       vi.useFakeTimers();
-      const { mailer, SMTP_HEARTBEAT_INTERVAL_MS } = await loadMailer(MAILPIT);
+      sendMail.mockResolvedValue({});
+      const { mailer, SMTP_IDLE_CHECK_MS } = await loadMailer(MAILPIT);
       mailer.startWatch();
+      await vi.advanceTimersByTimeAsync(SMTP_IDLE_CHECK_MS - 1);
+      expect(verify).toHaveBeenCalledTimes(1); // only the one at startup
 
-      await vi.advanceTimersByTimeAsync(SMTP_HEARTBEAT_INTERVAL_MS * 3);
+      mailer.send(email, 'user-1');
+      await vi.advanceTimersByTimeAsync(SMTP_IDLE_CHECK_MS - 1);
+      expect(verify).toHaveBeenCalledTimes(1);
+      await vi.advanceTimersByTimeAsync(1);
+      expect(verify).toHaveBeenCalledTimes(2);
 
-      expect(verify).toHaveBeenCalledTimes(3);
+      expect(events.reportEstablished).toHaveBeenCalledTimes(1);
       expect(events.reportLost).not.toHaveBeenCalled();
       expect(events.reportRestored).not.toHaveBeenCalled();
+    });
+
+    it('takes an email that gets through as the recovery', async () => {
+      vi.useFakeTimers();
+      verify.mockRejectedValue(refused);
+      sendMail.mockResolvedValue({});
+      const { mailer } = await loadMailer(MAILPIT);
+      mailer.startWatch();
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mailer.status()).toMatch(/^down: ECONNECTION/);
+
+      mailer.send(email, 'user-1');
+      await vi.advanceTimersByTimeAsync(0);
+      expect(mailer.status()).toBe('up');
+      expect(events.reportRestored).toHaveBeenCalledWith('SMTP', undefined);
+    });
+
+    it('says what is wrong without the provider’s message', async () => {
+      verify.mockRejectedValue(
+        Object.assign(new Error('535 bad login for mailer@example.com'), {
+          code: 'EAUTH',
+        }),
+      );
+      const { mailer } = await loadMailer(MAILPIT);
+      mailer.startWatch();
+      await vi.waitFor(() =>
+        expect(mailer.status()).toBe('down: EAUTH (login refused)'),
+      );
+    });
+
+    it('does not change the status for a problem with one email', async () => {
+      sendMail.mockRejectedValue(
+        Object.assign(new Error('no such user'), { code: 'EENVELOPE' }),
+      );
+      const { mailer } = await loadMailer(MAILPIT);
+      mailer.startWatch();
+      await vi.waitFor(() => expect(mailer.status()).toBe('up'));
+
+      mailer.send(email, 'user-1');
+      await vi.waitFor(() => expect(logError).toHaveBeenCalled());
+      expect(mailer.status()).toBe('up');
+    });
+
+    it('stops checking once closed', async () => {
+      vi.useFakeTimers();
+      const { mailer, SMTP_IDLE_CHECK_MS } = await loadMailer(MAILPIT);
+      mailer.startWatch();
+      mailer.close(); // while the first check is still running
+      await vi.advanceTimersByTimeAsync(SMTP_IDLE_CHECK_MS * 2);
+      expect(verify).toHaveBeenCalledTimes(1);
     });
   });
 });

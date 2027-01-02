@@ -89,7 +89,7 @@ The console app sits behind Traefik on `PORT`. The [engine listener](#engine-lis
 │   ├── lib/prisma.ts        # Shared pg pool and PrismaClient for the auth database
 │   ├── lib/cipseq-prisma.ts # Shared pg pool and PrismaClient for the CipSeq database
 │   ├── lib/database-watch.ts# Heartbeat and connection-loss logging for both pools
-│   ├── lib/startup-checks.ts# Exits with 10–14 if a database, Redis, the KMS or SMTP is unreachable at startup
+│   ├── lib/startup-checks.ts# Exits with 10–13 if a database, Redis or the KMS is unreachable at startup
 │   ├── lib/redis.ts         # Shared Redis client (sessions, rate limits, caching)
 │   ├── lib/kms.ts           # Shared KMS gRPC client (mTLS) and its health client
 │   ├── lib/mailer.ts        # Shared SMTP sender: queued, pooled, never awaited by a request
@@ -310,12 +310,11 @@ LOG   [KMS] Connection restored
 
 ### 5. Startup checks and connection logs
 
-Before Nest starts, the gateway checks every dependency at once, each with a 5-second timeout:
+Before Nest starts, the gateway checks everything it can't work without at once, each with a 5-second timeout:
 
 - `SELECT 1` on both databases
 - `PING` to Redis
 - a `grpc.health.v1` check that the KMS answers `SERVING`
-- a login to the SMTP server, which sends nothing
 
 If any fails, it logs each failure and why, then **exits with that dependency's code**, so Docker, Kubernetes or systemd treat it as a failed start and you can tell which one it was:
 
@@ -325,35 +324,40 @@ If any fails, it logs each failure and why, then **exits with that dependency's 
 | `11`      | CipSeq database                                                                                       |
 | `12`      | Redis                                                                                                 |
 | `13`      | KMS                                                                                                   |
-| `14`      | SMTP server                                                                                           |
 | `1`       | Not a dependency: invalid configuration, such as a failed env validation or an unreadable certificate |
 
 When several fail, every one is logged and the lowest code is used.
 
 ```
-LOG   [Startup] Connected to the auth database, the CipSeq database, Redis, the KMS and the SMTP server
+LOG   [Startup] Connected to the auth database, the CipSeq database, Redis and the KMS
 ERROR [Startup] Can't connect to Redis (localhost:6380): ECONNREFUSED
-ERROR [Startup] Can't connect to the SMTP server (smtp.example.com:587): ETIMEDOUT
-ERROR [Startup] Exiting: can't reach Redis and the SMTP server
+ERROR [Startup] Can't connect to the KMS (localhost:50051): ECONNREFUSED
+ERROR [Startup] Exiting: can't reach Redis and the KMS
 ```
 
-Only host, port and path are logged, never a user or password. In tests (`NODE_ENV=test`) there's no SMTP server, so it isn't checked.
+Only host, port and path are logged, never a user or password.
+
+**The SMTP server never stops startup**, because only emails need it. The gateway logs in to it in the background as it starts, sending nothing, and logs `[Mailer] Connected to the SMTP server`, or `[Mailer] Connection lost, reconnecting` with the reason. Some providers take 25 to 30 seconds to log in, so the gateway waits up to 45 seconds for an answer.
 
 While the gateway runs, each dependency logs **one** error when its connection is lost, with the reason, and **one** line when it's back:
 
-| Dependency      | Log context        | How it's watched                        | Example reason                                                              |
-| --------------- | ------------------ | --------------------------------------- | --------------------------------------------------------------------------- |
-| Auth database   | `[Database]`       | `SELECT 1` every 5 s                    | `ECONNREFUSED`, `57P01 terminating connection due to administrator command` |
-| CipSeq database | `[CipSeqDatabase]` | `SELECT 1` every 5 s                    | same as above                                                               |
-| Redis           | `[Redis]`          | the client's connection events          | `ECONNREFUSED`, `SELF_SIGNED_CERT_IN_CHAIN`                                 |
-| KMS             | `[KMS]`            | the gRPC channel's state                | `ECONNREFUSED`, `TLS: tlsv1 alert unknown ca`                               |
-| SMTP server     | `[Mailer]`         | a login every 60 s, and any failed send | `ESOCKET`, `ETIMEDOUT`, `EAUTH`                                             |
+| Dependency      | Log context        | How it's watched                                    | Example reason                                                              |
+| --------------- | ------------------ | --------------------------------------------------- | --------------------------------------------------------------------------- |
+| Auth database   | `[Database]`       | `SELECT 1` every 5 s                                | `ECONNREFUSED`, `57P01 terminating connection due to administrator command` |
+| CipSeq database | `[CipSeqDatabase]` | `SELECT 1` every 5 s                                | same as above                                                               |
+| Redis           | `[Redis]`          | the client's connection events                      | `ECONNREFUSED`, `SELF_SIGNED_CERT_IN_CHAIN`                                 |
+| KMS             | `[KMS]`            | the gRPC channel's state                            | `ECONNREFUSED`, `TLS: tlsv1 alert unknown ca`                               |
+| SMTP server     | `[Mailer]`         | every email sent or failed, and a login (see below) | `ESOCKET`, `ETIMEDOUT`, `EAUTH`                                             |
 
 ```
 ERROR [Database] Connection lost, reconnecting: ECONNREFUSED
 LOG   [Database] Connection restored
 LOG   [Mailer] Connection restored (3 emails not sent during the outage)
 ```
+
+**When the gateway logs in to check SMTP:** once at startup, after 30 minutes without an email, and every 5 minutes while it's down. Providers can slow down an account that logs in often, so every real email counts as a check instead. On a quiet day, an outage can go unnoticed for up to 30 minutes.
+
+An email that fails because of the connection is tried once more after 5 seconds, unless the provider refused the login. If the connection broke after the provider had taken the email, it can arrive twice. After the second failure the email is lost, and the user has to ask for a new code.
 
 During an SMTP outage, failed emails aren't logged one by one. The restored line gives the count. `/ready` reports outages in its response but doesn't log them.
 
@@ -515,20 +519,28 @@ The e2e tests (`npm run test:e2e`) exercise these endpoints against the `.env.de
 
 Both endpoints are public, so load balancers and orchestrators can call them without a session.
 
-| Method | Path             | Description                                                                                                                                                                                                                                             |
-| ------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `GET`  | `/api/v1/health` | Liveness: `200 {"status":"ok"}` whenever the process is running. It never checks dependencies, so a database or Redis outage doesn't get healthy instances restarted.                                                                                   |
-| `GET`  | `/api/v1/ready`  | Readiness: checks the auth database and the CipSeq database (`SELECT 1`), Redis (`PING`) and the KMS (`grpc.health.v1.Health/Check` must answer `SERVING`) together. `200` when all four answer; `503` when any is down or takes longer than 2 seconds. |
+| Method | Path             | Description                                                                                                                                                                                                                                                                                                  |
+| ------ | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `GET`  | `/api/v1/health` | Liveness: `200 {"status":"ok"}` whenever the process is running. It never checks dependencies, so a database or Redis outage doesn't get healthy instances restarted.                                                                                                                                        |
+| `GET`  | `/api/v1/ready`  | Readiness: checks the auth database and the CipSeq database (`SELECT 1`), Redis (`PING`) and the KMS (`grpc.health.v1.Health/Check` must answer `SERVING`) together. `200` when all four answer; `503` when any is down or takes longer than 2 seconds. Also reports `smtp`, which never changes the status. |
 
 ```json
 // GET /api/v1/ready while Redis is down → 503
 {
   "status": "error",
-  "checks": { "database": "up", "cipseq": "up", "redis": "down", "kms": "up" }
+  "checks": {
+    "database": "up",
+    "cipseq": "up",
+    "redis": "down",
+    "kms": "up",
+    "smtp": "up"
+  }
 }
 ```
 
-The response only says `up` or `down` for each dependency, never error details.
+For the databases, Redis and the KMS the response only says `up` or `down`, never error details.
+
+`smtp` is the last known state, so calling `/ready` never logs in to the mail provider: `up`, `checking` (just after startup) or `down: CODE (reason)`, such as `down: EAUTH (login refused)` or `down: ETIMEDOUT (no answer in time)`. It never shows the host, the user or the provider's message, and SMTP being down keeps `"status": "ok"` and `200`, because only emails need it.
 
 ## Dashboard
 
@@ -1322,7 +1334,7 @@ Requests that fail DTO validation return `400 Bad Request` in this format:
 **Migrations run on every container start.** The image's entrypoint, `scripts/entrypoint.sh`, applies both databases' migrations with `prisma migrate deploy` and then starts the gateway (`exec`, so the gateway is PID 1 and gets the platform's `SIGTERM`). There's nothing to run by hand per release.
 
 - **Retries:** each database is tried `MIGRATE_ATTEMPTS` times (default 5), `MIGRATE_RETRY_SECONDS` apart (default 5), for a database that starts just after the gateway.
-- **Exit codes:** `1` if `DATABASE_URL` or `CIPSEQ_DATABASE_URL` is missing, `20` if the auth database's migrations fail, `21` if the CipSeq database's do. The gateway never starts on an old schema. After that, the gateway's own codes apply (`10`–`14`, see [Startup checks](#5-startup-checks-and-connection-logs)).
+- **Exit codes:** `1` if `DATABASE_URL` or `CIPSEQ_DATABASE_URL` is missing, `20` if the auth database's migrations fail, `21` if the CipSeq database's do. The gateway never starts on an old schema. After that, the gateway's own codes apply (`10`–`13`, see [Startup checks](#5-startup-checks-and-connection-logs)).
 - **Several replicas:** safe. `migrate deploy` takes a Postgres advisory lock, so each migration is applied once.
 - **`SKIP_MIGRATIONS=true`** skips both steps, for a platform that runs migrations as a separate release job.
 - **Health check:** the image checks `GET /api/v1/health` every 30 seconds, after a 90-second start period that covers the migrations and the dependency checks.
@@ -1359,7 +1371,7 @@ Without Docker:
 - Google and GitHub OAuth apps, if used, have the production redirect URIs (`<BETTER_AUTH_URL>/api/v1/auth/callback/google` and `/github`).
 - CipSeq backups are protected and expire on a schedule. A backup from before a rotation still opens with the old passphrase and holds the old group keys, so after rotating because of a leak, old backups stay a risk until they expire.
 - `NODE_ENV=production` is set, which also turns off the API docs (`/api/v1/docs`) and Better Auth's schema endpoint.
-- The orchestrator restarts the gateway when it exits (it exits with 10–14 if a database, Redis, the KMS or the SMTP server is unreachable at startup), and starts them before the gateway.
+- The orchestrator restarts the gateway when it exits (it exits with 10–13 if a database, Redis or the KMS is unreachable at startup), and starts them before the gateway. It starts without the SMTP server, so watch the log for `[Mailer] Connection lost`: until it's back, nobody can verify an email address or reset a password.
 - The load balancer or orchestrator uses `/api/v1/health` as the liveness probe and `/api/v1/ready` as the readiness probe, so instances stop receiving traffic while either database, Redis or the KMS is unreachable.
 - `OBSERVE_APP_KEY` and `OBSERVE_APP_SECRET` are set so that telemetry is sent.
 

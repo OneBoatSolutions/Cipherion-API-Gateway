@@ -1,12 +1,14 @@
 import { Logger, ServiceUnavailableException } from '@nestjs/common';
 import { CHECK_TIMEOUT_MS, HealthController } from './health.controller.js';
 
-const { queryRaw, cipseqQueryRaw, ping, checkKmsServing } = vi.hoisted(() => ({
-  queryRaw: vi.fn(),
-  cipseqQueryRaw: vi.fn(),
-  ping: vi.fn(),
-  checkKmsServing: vi.fn(),
-}));
+const { queryRaw, cipseqQueryRaw, ping, checkKmsServing, smtpStatus } =
+  vi.hoisted(() => ({
+    queryRaw: vi.fn(),
+    cipseqQueryRaw: vi.fn(),
+    ping: vi.fn(),
+    checkKmsServing: vi.fn(),
+    smtpStatus: vi.fn(),
+  }));
 
 vi.mock('../lib/prisma.js', () => ({ prisma: { $queryRaw: queryRaw } }));
 vi.mock('../lib/cipseq-prisma.js', () => ({
@@ -14,8 +16,15 @@ vi.mock('../lib/cipseq-prisma.js', () => ({
 }));
 vi.mock('../lib/redis.js', () => ({ redis: { ping } }));
 vi.mock('../lib/kms.js', () => ({ checkKmsServing }));
+vi.mock('../lib/mailer.js', () => ({ mailer: { status: smtpStatus } }));
 
-const allUp = { database: 'up', cipseq: 'up', redis: 'up', kms: 'up' };
+const allUp = {
+  database: 'up',
+  cipseq: 'up',
+  redis: 'up',
+  kms: 'up',
+  smtp: 'up',
+};
 
 describe('HealthController', () => {
   const controller = new HealthController();
@@ -25,6 +34,7 @@ describe('HealthController', () => {
     cipseqQueryRaw.mockReset().mockResolvedValue([{ '?column?': 1 }]);
     ping.mockReset().mockResolvedValue('PONG');
     checkKmsServing.mockReset().mockResolvedValue(undefined);
+    smtpStatus.mockReset().mockReturnValue('up');
   });
 
   afterEach(() => {
@@ -43,6 +53,15 @@ describe('HealthController', () => {
     await expect(controller.ready()).resolves.toEqual({
       status: 'ok',
       checks: allUp,
+    });
+  });
+
+  it('says what is wrong with SMTP, and stays ready', async () => {
+    smtpStatus.mockReturnValue('down: EAUTH (login refused)');
+
+    await expect(controller.ready()).resolves.toEqual({
+      status: 'ok',
+      checks: { ...allUp, smtp: 'down: EAUTH (login refused)' },
     });
   });
 
