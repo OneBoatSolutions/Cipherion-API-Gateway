@@ -21,10 +21,11 @@ import { checkDependenciesOnStartup } from './lib/startup-checks.js';
 import { setupOpenApi } from './openapi.js';
 
 async function bootstrap() {
-  // Exits with 10–14 if a database, Redis, the KMS or SMTP is unreachable.
+  // Exits with 10–13 if a database, Redis or the KMS is unreachable.
   await checkDependenciesOnStartup();
   // From here on, an outage is logged once each way and recorded.
   startConnectionEvents();
+  // Never waited for: the gateway starts without SMTP and reports it.
   mailer.startWatch();
   // Filled from MASTER_EMAILS and FREE_PLAN_MAX_* the first time only; after
   // that both are managed from the admin dashboard.

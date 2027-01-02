@@ -37,7 +37,13 @@ describe('Health (e2e)', () => {
     expect(response.statusCode).toBe(200);
     expect(response.json()).toEqual({
       status: 'ok',
-      checks: { database: 'up', cipseq: 'up', redis: 'up', kms: 'up' },
+      checks: {
+        database: 'up',
+        cipseq: 'up',
+        redis: 'up',
+        kms: 'up',
+        smtp: 'checking', // only main.ts starts the check
+      },
     });
   });
 

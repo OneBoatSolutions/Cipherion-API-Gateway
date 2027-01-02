@@ -8,6 +8,7 @@ import {
 import { Public } from '../auth/decorators/public.decorator.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 import { checkKmsServing } from '../lib/kms.js';
+import { mailer } from '../lib/mailer.js';
 import { prisma } from '../lib/prisma.js';
 import { redis } from '../lib/redis.js';
 import {
@@ -36,12 +37,13 @@ export class HealthController {
   // to stop routing requests here until the dependencies are back.
   @ApiOperation({
     summary:
-      'Readiness probe: both PostgreSQL databases, Redis and the KMS are reachable',
+      'Readiness probe: both PostgreSQL databases, Redis and the KMS are reachable. Also reports SMTP, which never makes it fail',
   })
   @ApiOkResponse({ type: ReadinessResponse })
   @ApiServiceUnavailableResponse({
     type: ReadinessResponse,
-    description: 'A dependency is down or slower than 2 seconds',
+    description:
+      'A database, Redis or the KMS is down or slower than 2 seconds',
   })
   @Get('ready')
   async ready(): Promise<ReadinessResponse> {
@@ -56,7 +58,9 @@ export class HealthController {
     const checks = { database, cipseq, redis: cache, kms: kmsStatus };
     const response: ReadinessResponse = {
       status: Object.values(checks).every((s) => s === 'up') ? 'ok' : 'error',
-      checks,
+      // Added after the status: an email outage must not take the instance out
+      // of traffic, because sign-in and encryption still work.
+      checks: { ...checks, smtp: mailer.status() },
     };
 
     if (response.status === 'error') {

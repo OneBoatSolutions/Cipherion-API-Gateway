@@ -66,7 +66,8 @@ export function reportRestored(
   });
 }
 
-// Only from the startup check, which logs one summary line for all services.
+// Only from the startup check, which logs one summary line for all services, and
+// from the mailer's first check, because SMTP isn't part of the startup check.
 export function reportEstablished(service: SystemService): void {
   recordSystemEvent({ service, kind: 'CONNECTION_ESTABLISHED' });
 }
