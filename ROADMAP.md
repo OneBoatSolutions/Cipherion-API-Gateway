@@ -189,6 +189,7 @@
 - [x] Start without the SMTP server, wait up to 45 seconds for a slow one, and try a failed email once more
 - [x] Show what is wrong with SMTP in `GET /ready` (`smtp`), without making the instance unready
 - [ ] Find out why the SMTP provider sometimes takes 25 to 30 seconds to log in, or change provider
+- [x] Environment template for Coolify (`env.coolify`): every mandatory and optional variable, described
 - [x] One log line when any dependency's connection is lost and one when it's back (SMTP watched too), recorded in a `systemEvent` table apart from the user audit trail
 - [ ] Retention for `systemEvent` rows, and a read API or dashboard for them
 - [ ] Alert someone (email or a monitoring hook) when a dependency stays down, rather than only logging it
