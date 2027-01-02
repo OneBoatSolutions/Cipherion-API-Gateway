@@ -158,6 +158,8 @@
 - [x] Archived projects and groups in `GET /workspace`, for the project admin
 - [x] Leave a group (member or acting admin)
 - [x] Device operating system on registration, returned on the device and in the workspace
+- [x] Keep the engine port's registration answer to the four fields installed engines accept (no `os`)
+- [ ] Engine team: send `os` at registration, and ignore unknown fields in the gateway's answers
 - [x] Profile image link on update-user, returned in the profile and workspace
 - [x] Device approval and revoke times (`approvedAt`, `revokedAt`) in the workspace
 - [ ] Decide whether the gateway should host profile images itself, so viewing a member's picture doesn't reveal the viewer's IP to a third-party host

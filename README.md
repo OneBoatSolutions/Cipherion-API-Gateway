@@ -856,14 +856,14 @@ A second Nest app in the same process, for the engine on each device. It serves 
 
 Under `/api/v1/cipseq`:
 
-| Method | Path                                   | Session | Certificate | Description                                                                                                                         |
-| ------ | -------------------------------------- | ------- | ----------- | ----------------------------------------------------------------------------------------------------------------------------------- |
-| `POST` | `/devices`                             | Yes     | No          | Registers a device, as on the console port                                                                                          |
-| `POST` | `/devices/:deviceId/certificate`       | Yes     | No          | Enrols with `{ "csr": "<PEM>" }`. `201` for a new certificate and `200` for an exact retry. Retires the old certificate at once     |
-| `POST` | `/devices/:deviceId/certificate/renew` | No      | Yes         | Renews with a new key. The old certificate keeps working for 24 hours                                                               |
-| `POST` | `/crypto/encrypt`                      | Yes     | Yes         | Takes `groupId` and returns the current envelope. `503` with `Retry-After` while a new one is being created, and never an older one |
-| `POST` | `/crypto/decrypt`                      | Yes     | Yes         | Takes `groupId` and `gdekVersion`, and returns that version                                                                         |
-| `POST` | `/crypto/operations/:requestId/result` | Yes     | Yes         | The engine reports how an operation went ([operation audit](#operation-audit))                                                      |
+| Method | Path                                   | Session | Certificate | Description                                                                                                                                         |
+| ------ | -------------------------------------- | ------- | ----------- | --------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `POST` | `/devices`                             | Yes     | No          | Registers a device, as on the console port, but the answer is only `id`, `name`, `status` and `createdAt`: installed engines refuse any other field |
+| `POST` | `/devices/:deviceId/certificate`       | Yes     | No          | Enrols with `{ "csr": "<PEM>" }`. `201` for a new certificate and `200` for an exact retry. Retires the old certificate at once                     |
+| `POST` | `/devices/:deviceId/certificate/renew` | No      | Yes         | Renews with a new key. The old certificate keeps working for 24 hours                                                                               |
+| `POST` | `/crypto/encrypt`                      | Yes     | Yes         | Takes `groupId` and returns the current envelope. `503` with `Retry-After` while a new one is being created, and never an older one                 |
+| `POST` | `/crypto/decrypt`                      | Yes     | Yes         | Takes `groupId` and `gdekVersion`, and returns that version                                                                                         |
+| `POST` | `/crypto/operations/:requestId/result` | Yes     | Yes         | The engine reports how an operation went ([operation audit](#operation-audit))                                                                      |
 
 Both crypto routes answer `403` with `code: PLAN_LIMIT_REACHED` and `resetsAt` once a free account has used its month's [encryptions or decryptions](#free-plan-and-master-accounts). The refusal comes after the certificate and group checks, and isn't counted.
 
