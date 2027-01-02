@@ -426,6 +426,30 @@ describe('Device certificates (e2e)', () => {
       expect(answer.status).toBe(495);
     });
 
+    // Installed engines refuse an answer with a field they don't know.
+    it('registers with exactly four fields, also when repeated or with an os', async () => {
+      const body = { ...newDeviceBody(), name: 'Laptop', os: 'WINDOWS' };
+      for (let attempt = 0; attempt < 2; attempt += 1) {
+        const answer = await send('POST', '/cipseq/devices', {
+          token: owner.token,
+          body,
+        });
+        expect(answer.status, answer.text).toBe(201);
+        const device = answer.json<Record<string, unknown>>();
+        expect(Object.keys(device).sort()).toEqual([
+          'createdAt',
+          'id',
+          'name',
+          'status',
+        ]);
+        expect(device).toMatchObject({
+          id: body.deviceId,
+          name: 'Laptop',
+          status: 'ACTIVE',
+        });
+      }
+    });
+
     it('refuses a session cookie-less request without a session', async () => {
       const answer = await send('POST', '/cipseq/devices', {
         body: newDeviceBody(),
