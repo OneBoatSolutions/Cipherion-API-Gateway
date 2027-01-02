@@ -127,7 +127,87 @@ export type AuditEvent = Prisma.AuditEventModel
  */
 export type EnvelopeDelivery = Prisma.EnvelopeDeliveryModel
 /**
+ * Model AccessRefusal
+ * 
+ */
+export type AccessRefusal = Prisma.AccessRefusalModel
+/**
+ * Model AccessRefusalNotice
+ * 
+ */
+export type AccessRefusalNotice = Prisma.AccessRefusalNoticeModel
+/**
+ * Model DeviceFormerGroup
+ * 
+ */
+export type DeviceFormerGroup = Prisma.DeviceFormerGroupModel
+/**
+ * Model KeyRotationRecommendation
+ * 
+ */
+export type KeyRotationRecommendation = Prisma.KeyRotationRecommendationModel
+/**
  * Model MasterMetricsSnapshot
  * 
  */
 export type MasterMetricsSnapshot = Prisma.MasterMetricsSnapshotModel
+/**
+ * Model AdminApiKey
+ * 
+ */
+export type AdminApiKey = Prisma.AdminApiKeyModel
+/**
+ * Model ApiRequestStat
+ * 
+ */
+export type ApiRequestStat = Prisma.ApiRequestStatModel
+/**
+ * Model BillingPlan
+ * 
+ */
+export type BillingPlan = Prisma.BillingPlanModel
+/**
+ * Model BillingPrice
+ * 
+ */
+export type BillingPrice = Prisma.BillingPriceModel
+/**
+ * Model BillingCustomer
+ * 
+ */
+export type BillingCustomer = Prisma.BillingCustomerModel
+/**
+ * Model Subscription
+ * 
+ */
+export type Subscription = Prisma.SubscriptionModel
+/**
+ * Model BillingInvoice
+ * 
+ */
+export type BillingInvoice = Prisma.BillingInvoiceModel
+/**
+ * Model SeatChange
+ * 
+ */
+export type SeatChange = Prisma.SeatChangeModel
+/**
+ * Model PaymentEvent
+ * 
+ */
+export type PaymentEvent = Prisma.PaymentEventModel
+/**
+ * Model BillingRefund
+ * 
+ */
+export type BillingRefund = Prisma.BillingRefundModel
+/**
+ * Model BillingAlert
+ * 
+ */
+export type BillingAlert = Prisma.BillingAlertModel
+/**
+ * Model BillingDispute
+ * 
+ */
+export type BillingDispute = Prisma.BillingDisputeModel

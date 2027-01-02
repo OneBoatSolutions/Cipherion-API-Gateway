@@ -7,6 +7,7 @@ import {
   masterBuckets,
 } from './master-metrics.js';
 import { MasterGuard } from './master.guard.js';
+import { setMasterEmails } from '../cipseq/plan-limits.js';
 
 vi.mock('../lib/cipseq-prisma.js', () => ({ cipseqPrisma: {} }));
 vi.mock('../lib/prisma.js', () => ({ prisma: {} }));
@@ -91,11 +92,11 @@ describe('MasterGuard', () => {
     }) as unknown as ExecutionContext;
 
   beforeEach(() => {
-    vi.stubEnv('MASTER_EMAILS', 'boss@cipherion.test');
+    setMasterEmails(['boss@cipherion.test']);
   });
 
   afterEach(() => {
-    vi.unstubAllEnvs();
+    setMasterEmails([]);
   });
 
   it('lets the verified master in', () => {

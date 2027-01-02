@@ -13,6 +13,7 @@ import { assertDeviceAllowed } from './plan-limits.js';
 export const DEVICE_FIELDS = {
   id: true,
   name: true,
+  os: true,
   status: true,
   createdAt: true,
 } as const;
@@ -51,6 +52,7 @@ async function findRegistered(
   return {
     id: device.id,
     name: device.name,
+    os: device.os,
     status: device.status,
     createdAt: device.createdAt,
   };
@@ -61,7 +63,7 @@ async function findRegistered(
 // the console and the engine listener.
 export async function registerDevice(
   user: AuthUser,
-  { deviceId, publicKey, name }: RegisterDeviceDto,
+  { deviceId, publicKey, name, os }: RegisterDeviceDto,
 ): Promise<DeviceResponse> {
   assertPublicKeySize(publicKey);
 
@@ -87,6 +89,7 @@ export async function registerDevice(
           id: deviceId,
           userId: user.id,
           name,
+          os,
           publicKey,
           groups: {
             create: memberships.map(({ groupId }) => ({

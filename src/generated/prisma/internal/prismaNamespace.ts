@@ -400,6 +400,10 @@ export const ModelName = {
   User: 'User',
   UserSettings: 'UserSettings',
   AccountProfile: 'AccountProfile',
+  UserContact: 'UserContact',
+  MasterAccount: 'MasterAccount',
+  TermsVersion: 'TermsVersion',
+  TermsAcceptance: 'TermsAcceptance',
   Session: 'Session',
   Account: 'Account',
   Verification: 'Verification',
@@ -420,7 +424,7 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
     omit: GlobalOmitOptions
   }
   meta: {
-    modelProps: "user" | "userSettings" | "accountProfile" | "session" | "account" | "verification" | "rateLimit" | "systemEvent"
+    modelProps: "user" | "userSettings" | "accountProfile" | "userContact" | "masterAccount" | "termsVersion" | "termsAcceptance" | "session" | "account" | "verification" | "rateLimit" | "systemEvent"
     txIsolationLevel: TransactionIsolationLevel
   }
   model: {
@@ -643,6 +647,302 @@ export type TypeMap<ExtArgs extends runtime.Types.Extensions.InternalArgs = runt
         count: {
           args: Prisma.AccountProfileCountArgs<ExtArgs>
           result: runtime.Types.Utils.Optional<Prisma.AccountProfileCountAggregateOutputType> | number
+        }
+      }
+    }
+    UserContact: {
+      payload: Prisma.$UserContactPayload<ExtArgs>
+      fields: Prisma.UserContactFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.UserContactFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.UserContactFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>
+        }
+        findFirst: {
+          args: Prisma.UserContactFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.UserContactFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>
+        }
+        findMany: {
+          args: Prisma.UserContactFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>[]
+        }
+        create: {
+          args: Prisma.UserContactCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>
+        }
+        createMany: {
+          args: Prisma.UserContactCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.UserContactCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>[]
+        }
+        delete: {
+          args: Prisma.UserContactDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>
+        }
+        update: {
+          args: Prisma.UserContactUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>
+        }
+        deleteMany: {
+          args: Prisma.UserContactDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.UserContactUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.UserContactUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>[]
+        }
+        upsert: {
+          args: Prisma.UserContactUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$UserContactPayload>
+        }
+        aggregate: {
+          args: Prisma.UserContactAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateUserContact>
+        }
+        groupBy: {
+          args: Prisma.UserContactGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserContactGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.UserContactCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.UserContactCountAggregateOutputType> | number
+        }
+      }
+    }
+    MasterAccount: {
+      payload: Prisma.$MasterAccountPayload<ExtArgs>
+      fields: Prisma.MasterAccountFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.MasterAccountFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.MasterAccountFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>
+        }
+        findFirst: {
+          args: Prisma.MasterAccountFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.MasterAccountFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>
+        }
+        findMany: {
+          args: Prisma.MasterAccountFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>[]
+        }
+        create: {
+          args: Prisma.MasterAccountCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>
+        }
+        createMany: {
+          args: Prisma.MasterAccountCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.MasterAccountCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>[]
+        }
+        delete: {
+          args: Prisma.MasterAccountDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>
+        }
+        update: {
+          args: Prisma.MasterAccountUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>
+        }
+        deleteMany: {
+          args: Prisma.MasterAccountDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.MasterAccountUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.MasterAccountUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>[]
+        }
+        upsert: {
+          args: Prisma.MasterAccountUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$MasterAccountPayload>
+        }
+        aggregate: {
+          args: Prisma.MasterAccountAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateMasterAccount>
+        }
+        groupBy: {
+          args: Prisma.MasterAccountGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MasterAccountGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.MasterAccountCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.MasterAccountCountAggregateOutputType> | number
+        }
+      }
+    }
+    TermsVersion: {
+      payload: Prisma.$TermsVersionPayload<ExtArgs>
+      fields: Prisma.TermsVersionFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TermsVersionFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsVersionPayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TermsVersionFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsVersionPayload>
+        }
+        findFirst: {
+          args: Prisma.TermsVersionFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsVersionPayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TermsVersionFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsVersionPayload>
+        }
+        findMany: {
+          args: Prisma.TermsVersionFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsVersionPayload>[]
+        }
+        create: {
+          args: Prisma.TermsVersionCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsVersionPayload>
+        }
+        createMany: {
+          args: Prisma.TermsVersionCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TermsVersionCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsVersionPayload>[]
+        }
+        delete: {
+          args: Prisma.TermsVersionDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsVersionPayload>
+        }
+        update: {
+          args: Prisma.TermsVersionUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsVersionPayload>
+        }
+        deleteMany: {
+          args: Prisma.TermsVersionDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TermsVersionUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TermsVersionUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsVersionPayload>[]
+        }
+        upsert: {
+          args: Prisma.TermsVersionUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsVersionPayload>
+        }
+        aggregate: {
+          args: Prisma.TermsVersionAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTermsVersion>
+        }
+        groupBy: {
+          args: Prisma.TermsVersionGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TermsVersionGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TermsVersionCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TermsVersionCountAggregateOutputType> | number
+        }
+      }
+    }
+    TermsAcceptance: {
+      payload: Prisma.$TermsAcceptancePayload<ExtArgs>
+      fields: Prisma.TermsAcceptanceFieldRefs
+      operations: {
+        findUnique: {
+          args: Prisma.TermsAcceptanceFindUniqueArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsAcceptancePayload> | null
+        }
+        findUniqueOrThrow: {
+          args: Prisma.TermsAcceptanceFindUniqueOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsAcceptancePayload>
+        }
+        findFirst: {
+          args: Prisma.TermsAcceptanceFindFirstArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsAcceptancePayload> | null
+        }
+        findFirstOrThrow: {
+          args: Prisma.TermsAcceptanceFindFirstOrThrowArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsAcceptancePayload>
+        }
+        findMany: {
+          args: Prisma.TermsAcceptanceFindManyArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsAcceptancePayload>[]
+        }
+        create: {
+          args: Prisma.TermsAcceptanceCreateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsAcceptancePayload>
+        }
+        createMany: {
+          args: Prisma.TermsAcceptanceCreateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        createManyAndReturn: {
+          args: Prisma.TermsAcceptanceCreateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsAcceptancePayload>[]
+        }
+        delete: {
+          args: Prisma.TermsAcceptanceDeleteArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsAcceptancePayload>
+        }
+        update: {
+          args: Prisma.TermsAcceptanceUpdateArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsAcceptancePayload>
+        }
+        deleteMany: {
+          args: Prisma.TermsAcceptanceDeleteManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateMany: {
+          args: Prisma.TermsAcceptanceUpdateManyArgs<ExtArgs>
+          result: BatchPayload
+        }
+        updateManyAndReturn: {
+          args: Prisma.TermsAcceptanceUpdateManyAndReturnArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsAcceptancePayload>[]
+        }
+        upsert: {
+          args: Prisma.TermsAcceptanceUpsertArgs<ExtArgs>
+          result: runtime.Types.Utils.PayloadToResult<Prisma.$TermsAcceptancePayload>
+        }
+        aggregate: {
+          args: Prisma.TermsAcceptanceAggregateArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.AggregateTermsAcceptance>
+        }
+        groupBy: {
+          args: Prisma.TermsAcceptanceGroupByArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TermsAcceptanceGroupByOutputType>[]
+        }
+        count: {
+          args: Prisma.TermsAcceptanceCountArgs<ExtArgs>
+          result: runtime.Types.Utils.Optional<Prisma.TermsAcceptanceCountAggregateOutputType> | number
         }
       }
     }
@@ -1091,6 +1391,47 @@ export const AccountProfileScalarFieldEnum = {
 export type AccountProfileScalarFieldEnum = (typeof AccountProfileScalarFieldEnum)[keyof typeof AccountProfileScalarFieldEnum]
 
 
+export const UserContactScalarFieldEnum = {
+  userId: 'userId',
+  phoneNumber: 'phoneNumber',
+  updatedAt: 'updatedAt'
+} as const
+
+export type UserContactScalarFieldEnum = (typeof UserContactScalarFieldEnum)[keyof typeof UserContactScalarFieldEnum]
+
+
+export const MasterAccountScalarFieldEnum = {
+  email: 'email',
+  addedAt: 'addedAt',
+  addedByUserId: 'addedByUserId'
+} as const
+
+export type MasterAccountScalarFieldEnum = (typeof MasterAccountScalarFieldEnum)[keyof typeof MasterAccountScalarFieldEnum]
+
+
+export const TermsVersionScalarFieldEnum = {
+  id: 'id',
+  version: 'version',
+  content: 'content',
+  contentSha256: 'contentSha256',
+  publishedAt: 'publishedAt',
+  publishedByKeyId: 'publishedByKeyId'
+} as const
+
+export type TermsVersionScalarFieldEnum = (typeof TermsVersionScalarFieldEnum)[keyof typeof TermsVersionScalarFieldEnum]
+
+
+export const TermsAcceptanceScalarFieldEnum = {
+  userId: 'userId',
+  termsVersionId: 'termsVersionId',
+  acceptedAt: 'acceptedAt',
+  ipAddress: 'ipAddress',
+  userAgent: 'userAgent'
+} as const
+
+export type TermsAcceptanceScalarFieldEnum = (typeof TermsAcceptanceScalarFieldEnum)[keyof typeof TermsAcceptanceScalarFieldEnum]
+
+
 export const SessionScalarFieldEnum = {
   id: 'id',
   expiresAt: 'expiresAt',
@@ -1493,6 +1834,10 @@ export type GlobalOmitConfig = {
   user?: Prisma.UserOmit
   userSettings?: Prisma.UserSettingsOmit
   accountProfile?: Prisma.AccountProfileOmit
+  userContact?: Prisma.UserContactOmit
+  masterAccount?: Prisma.MasterAccountOmit
+  termsVersion?: Prisma.TermsVersionOmit
+  termsAcceptance?: Prisma.TermsAcceptanceOmit
   session?: Prisma.SessionOmit
   account?: Prisma.AccountOmit
   verification?: Prisma.VerificationOmit

@@ -20,6 +20,7 @@ export type AuditAction =
   | 'group.key_rotated'
   | 'group.member_role_changed'
   | 'group.member_revoked'
+  | 'group.member_left'
   | 'invitation.created'
   | 'invitation.approved'
   | 'invitation.rejected'
@@ -40,10 +41,67 @@ export type AuditAction =
   | 'device.certificate_refused'
   | 'device.certificate_issue_failed'
   | 'device.certificate_notice_dismissed'
+  // A device CipSeQ knows was refused: one not approved for the group, or a
+  // removed or lost one used again (src/cipseq/access-refusals.ts).
+  | 'device.access_refused'
+  | 'device.access_notice_dismissed'
+  | 'group.rotation_recommendation_dismissed'
+  // The owner's other sessions, ended when they deleted a device. They live in
+  // the auth database; the audit row is written after they're gone.
+  | 'auth.sessions_revoked'
   // The account type lives in the auth database; its audit rows live here,
   // written after the change commits (src/dashboard/account-type.ts).
   | 'account.type_set'
   | 'account.company_renamed'
+  // The phone number (src/dashboard/contact.ts). Never the number itself.
+  | 'account.phone_set'
+  | 'account.phone_removed'
+  // Keys for GET /admin/metrics, managed by master accounts
+  // (src/master/admin-keys.ts). Never the key itself.
+  | 'admin_key.created'
+  | 'admin_key.revoked'
+  // Master accounts, added and removed with an admin API key
+  // (src/master/master-accounts.ts). They live in the auth database; the
+  // audit row is written after the change commits.
+  | 'master.added'
+  | 'master.removed'
+  // Debug mode (src/master/debug-mode.ts), turned on or off by a master
+  // account or with an admin API key. Its switch lives in Redis; the audit row
+  // is written after it changes. Running out on its own isn't audited.
+  | 'debug.enabled'
+  | 'debug.disabled'
+  // Every rate limit lifted for flood testing, or restored, with an admin API
+  // key on a staging server (src/admin/rate-limit-switch.ts). Written after
+  // the switch changes; running out isn't audited.
+  | 'rate_limits.lifted'
+  | 'rate_limits.restored'
+  // A version of the Terms and Conditions, published with an admin API key
+  // (src/terms/terms.ts). The row's user is the master account that created
+  // the key; keyId says which key it was.
+  | 'terms.published'
+  // Paid tiers and prices, changed with an admin API key (src/billing/plans.ts).
+  // Like terms.published, under the master account that created the key.
+  | 'billing.plan_created'
+  | 'billing.plan_updated'
+  | 'billing.price_created'
+  | 'billing.price_deactivated'
+  // A user's subscription (src/billing/subscriptions.ts). status_changed is
+  // written from the provider's own state, never from the browser.
+  | 'subscription.created'
+  | 'subscription.status_changed'
+  | 'subscription.cancel_requested'
+  // A company plan's invoices and seats (src/billing/company-billing.ts). paid
+  // and expired are written from the provider's own state.
+  | 'billing.invoice_issued'
+  | 'billing.invoice_paid'
+  | 'billing.invoice_expired'
+  | 'billing.invoice_cancelled'
+  | 'billing.seats_changed'
+  | 'billing.payment_terms_changed'
+  // A refund (src/billing/refunds.ts): through the admin API under the master
+  // account that approved it, or from the provider's webhook under the customer.
+  | 'billing.refund_created'
+  | 'billing.refund_updated'
   // Not written yet: deleting an account isn't possible. Named now because the
   // master metrics count it; the delete-account work must write it.
   | 'account.deleted';
@@ -52,6 +110,11 @@ export type AuditAction =
 // trail alone says what was created, renamed, archived or deleted, even after
 // a permanent delete.
 type NamedEvent = { name: string; changed?: string[]; permanent?: true };
+
+// What changed a subscription or invoice. reconcile: the hourly check against
+// the provider found what a lost webhook should have said.
+type BillingSource =
+  'webhook' | 'checkout' | 'user' | 'renewal' | 'reconcile' | 'admin';
 
 type AuditMetadata =
   | NamedEvent
@@ -64,6 +127,19 @@ type AuditMetadata =
   | { targetUserId: string }
   | { deviceId: string; groupId?: string }
   | { deviceId: string; groupIds: string[] }
+  | { deviceId: string; lost: boolean; signedOutSessions?: number }
+  | {
+      deviceId: string;
+      groupId: string;
+      reason: 'NOT_APPROVED_FOR_GROUP';
+      operation: 'ENCRYPT' | 'DECRYPT';
+    }
+  | {
+      deviceId: string;
+      groupIds: string[];
+      reason: 'DEVICE_REMOVED' | 'DEVICE_LOST';
+    }
+  | { count: number; reason: 'device_deleted'; deviceId: string }
   | { groupId: string; gdekVersion: number; count?: number }
   | {
       deviceId: string;
@@ -75,6 +151,80 @@ type AuditMetadata =
   | { deviceId: string; operation: string }
   | { noticeId: string }
   | { accountType: 'INDIVIDUAL' | 'COMPANY' }
+  | { keyId: string; name: string }
+  | { email: string; keyId: string; keyName: string }
+  | { until: string | null; keyId?: string; keyName?: string }
+  | {
+      termsVersionId: string;
+      version: string;
+      contentSha256: string;
+      keyId: string;
+      keyName: string;
+    }
+  | {
+      planId: string;
+      code: string;
+      changed?: string[];
+      priceId?: string;
+      keyId: string;
+      keyName: string;
+    }
+  | {
+      subscriptionId: string;
+      planCode?: string;
+      priceId?: string;
+      from?: string;
+      to?: string;
+      source?: BillingSource;
+      collection?: 'AUTOPAY' | 'INVOICE';
+      seats?: number;
+      paymentTermsDays?: number;
+      keyId?: string;
+      keyName?: string;
+    }
+  | {
+      subscriptionId: string;
+      invoiceId: string;
+      kind: 'PERIOD' | 'SEATS';
+      seats?: number | null;
+      amountMinor?: string;
+      source?: BillingSource;
+      reason?: 'seats_changed';
+      // Paid after the gateway had cancelled it or let it expire.
+      late?: true;
+    }
+  | {
+      refundId: string;
+      // The provider's ids: pay_… and rfnd_…, never card or account details.
+      providerPaymentId: string;
+      providerRefundId?: string | null;
+      invoiceId?: string | null;
+      amountMinor: string;
+      status: string;
+      reason?: string;
+      source: 'GATEWAY' | 'PROVIDER_DASHBOARD';
+      alertId?: string | null;
+      keyId?: string;
+      keyName?: string;
+    }
+  | {
+      subscriptionId: string;
+      from: number;
+      to: number;
+      effective: 'NOW' | 'NEXT_PERIOD';
+      source: 'user' | 'admin';
+      invoiceId?: string;
+      amountMinor?: string;
+      keyId?: string;
+      keyName?: string;
+    }
+  | {
+      subscriptionId: string;
+      from: number;
+      to: number;
+      keyId: string;
+      keyName: string;
+    }
   | {
       deviceId: string;
       groupId: string;

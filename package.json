@@ -30,6 +30,7 @@
     "db:studio:cipseq": "prisma studio --config prisma7.cipseq.config.ts --port 5556",
     "proto:generate": "buf generate",
     "users:migrate-ids": "node scripts/migrate-user-ids.mjs",
+    "admin-keys": "node dist/cli/admin-keys.js",
     "db:deploy": "prisma migrate deploy --config prisma7.config.ts && prisma migrate deploy --config prisma7.cipseq.config.ts"
   },
   "dependencies": {

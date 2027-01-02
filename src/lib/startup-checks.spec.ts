@@ -1,9 +1,9 @@
-import type { SystemService } from '../generated/prisma/enums.js';
 import {
   checkDependenciesOnStartup,
   describeTarget,
   EXIT_CODES,
   STARTUP_TIMEOUT_MS,
+  type RequiredService,
   type StartupCheck,
 } from './startup-checks.js';
 
@@ -12,24 +12,23 @@ vi.mock('./prisma.js', () => ({ pool: {} }));
 vi.mock('./cipseq-prisma.js', () => ({ cipseqPool: {} }));
 vi.mock('./redis.js', () => ({ redis: {}, redisErrorReason: vi.fn() }));
 vi.mock('./kms.js', () => ({ checkKmsServing: vi.fn(), closeKms: vi.fn() }));
-vi.mock('./mailer.js', () => ({ mailer: { enabled: true } }));
+vi.mock('./mailer.js', () => ({ mailer: {} }));
 vi.mock('./connection-events.js', () => ({ reportEstablished: vi.fn() }));
 
-const LABELS: Record<SystemService, [string, string]> = {
+const LABELS: Record<RequiredService, [string, string]> = {
   AUTH_DATABASE: ['the auth database', 'localhost:5432/cipherion_gateway'],
   CIPSEQ_DATABASE: ['the CipSeq database', 'localhost:5432/cipherion_cipseq'],
   REDIS: ['Redis', 'localhost:6380'],
   KMS: ['the KMS', 'localhost:50051'],
-  SMTP: ['the SMTP server', 'localhost:1025'],
 };
 
 const ok = () => Promise.resolve();
 
-// All five, with the probes given for some services and success elsewhere.
+// All four, with the probes given for some services and success elsewhere.
 const checks = (
-  probes: Partial<Record<SystemService, () => Promise<unknown>>> = {},
+  probes: Partial<Record<RequiredService, () => Promise<unknown>>> = {},
 ): StartupCheck[] =>
-  (Object.keys(LABELS) as SystemService[]).map((service) => ({
+  (Object.keys(LABELS) as RequiredService[]).map((service) => ({
     service,
     label: LABELS[service][0],
     target: LABELS[service][1],
@@ -68,7 +67,7 @@ describe('checkDependenciesOnStartup', () => {
     expect(logger.error).not.toHaveBeenCalled();
     expect(logger.log).toHaveBeenCalledTimes(1);
     expect(logger.log).toHaveBeenCalledWith(
-      'Connected to the auth database, the CipSeq database, Redis, the KMS and the SMTP server',
+      'Connected to the auth database, the CipSeq database, Redis and the KMS',
     );
   });
 
@@ -80,11 +79,10 @@ describe('checkDependenciesOnStartup', () => {
       'CIPSEQ_DATABASE',
       'REDIS',
       'KMS',
-      'SMTP',
     ]);
   });
 
-  it.each(Object.entries(EXIT_CODES) as [SystemService, number][])(
+  it.each(Object.entries(EXIT_CODES) as [RequiredService, number][])(
     'exits with its own code when %s is unreachable',
     async (service, code) => {
       await run(checks({ [service]: () => Promise.reject(refused) }));
@@ -104,20 +102,22 @@ describe('checkDependenciesOnStartup', () => {
   it('logs every failure and exits with the first code in order', async () => {
     await run(
       checks({
-        SMTP: () => Promise.reject(refused),
+        KMS: () => Promise.reject(refused),
         REDIS: () => Promise.reject(refused),
       }),
     );
 
     expect(logger.error).toHaveBeenCalledTimes(3);
     expect(logger.error).toHaveBeenLastCalledWith(
-      "Exiting: can't reach Redis and the SMTP server",
+      "Exiting: can't reach Redis and the KMS",
     );
     expect(exit).toHaveBeenCalledWith(EXIT_CODES.REDIS);
   });
 
   it('uses the check’s own reason when it has one', async () => {
-    const list = checks({ KMS: () => Promise.reject(new Error('TLS: unknown ca')) });
+    const list = checks({
+      KMS: () => Promise.reject(new Error('TLS: unknown ca')),
+    });
     list[3] = { ...list[3], reason: (error) => (error as Error).message };
 
     await run(list);
@@ -157,7 +157,9 @@ describe('checkDependenciesOnStartup', () => {
 describe('describeTarget', () => {
   it('keeps host, port and path only', () => {
     expect(
-      describeTarget('postgresql://postgres:s3cret@localhost:5432/cipherion_gateway'),
+      describeTarget(
+        'postgresql://postgres:s3cret@localhost:5432/cipherion_gateway',
+      ),
     ).toBe('localhost:5432/cipherion_gateway');
     expect(describeTarget('rediss://:s3cret@localhost:6380')).toBe(
       'localhost:6380',

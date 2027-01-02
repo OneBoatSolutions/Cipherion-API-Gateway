@@ -75,7 +75,8 @@ export class InvitationResponsesController {
   @ApiOkResponse({ type: InvitationResponse })
   @ApiConflictResponse({ description: 'Already handled, or already a member' })
   @ApiForbiddenResponse({
-    description: 'PLAN_LIMIT_REACHED: the group is full on the free plan',
+    description:
+      "`code: PLAN_LIMIT_REACHED`: the group is full on its admin's plan, or every seat of a company plan is taken",
   })
   @HttpCode(200)
   @RateLimit()
@@ -93,11 +94,12 @@ export class InvitationResponsesController {
 
     const { adminUserId } = group.project;
     // Invitations sent before the limit existed could push a group over it.
-    await assertPersonAllowed(groupId, adminUserId, undefined, id);
+    const invitee = { email: user.email, userId: user.id };
+    await assertPersonAllowed(groupId, adminUserId, invitee, undefined, id);
 
     try {
       const updated = await cipseqPrisma.$transaction(async (tx) => {
-        await assertPersonAllowed(groupId, adminUserId, tx, id);
+        await assertPersonAllowed(groupId, adminUserId, invitee, tx, id);
         const accepted = await tx.groupInvitation.update({
           where: { id, status: 'PENDING_ACCEPTANCE' },
           data: { status: 'ACCEPTED', respondedAt: new Date() },

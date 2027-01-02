@@ -1,5 +1,11 @@
 import { Controller, Get, Req, Res } from '@nestjs/common';
-import { ApiExcludeController } from '@nestjs/swagger';
+import {
+  ApiFoundResponse,
+  ApiOperation,
+  ApiQuery,
+  ApiResponse,
+  ApiTags,
+} from '@nestjs/swagger';
 import type { FastifyReply, FastifyRequest } from 'fastify';
 import { APIError } from 'better-auth/api';
 import { fromNodeHeaders } from 'better-auth/node';
@@ -9,6 +15,7 @@ import { Public } from './decorators/public.decorator.js';
 import {
   BEGIN_PATH,
   bindCode,
+  DESKTOP_PROVIDERS,
   errorCode,
   FINISH_PATH,
   firstBegin,
@@ -25,6 +32,25 @@ import {
   tooManyStarts,
 } from './desktop-sign-in.js';
 import { socialProviders } from './social-providers.js';
+
+const RANDOM_43 = '^[A-Za-z0-9_-]{43}$';
+const HTML_PAGE = { 'text/html': { schema: { type: 'string' } } };
+const FLOW_QUERY = ApiQuery({
+  name: 'flow',
+  required: true,
+  description: 'The flow id from the previous redirect',
+  schema: { type: 'string', pattern: RANDOM_43 },
+});
+const EXPIRED_PAGE = ApiResponse({
+  status: 400,
+  description: 'An HTML page: the flow is unknown, expired or already used',
+  content: HTML_PAGE,
+});
+const BUSY_PAGE = ApiResponse({
+  status: 503,
+  description: 'An HTML page: Redis or the database is unavailable',
+  content: HTML_PAGE,
+});
 
 const EXPIRED = messagePage(
   'This sign-in link has expired',
@@ -48,11 +74,59 @@ type Query = Record<string, unknown>;
 // The browser half of Google and GitHub sign-in for the desktop agent. The flow
 // and its checks are described in desktop-sign-in.ts. These routes are more
 // specific than AuthController's wildcard, so Fastify matches them first.
-@ApiExcludeController()
+@ApiTags('auth')
 @Public()
 @Controller('auth/desktop')
 export class DesktopSignInController {
   // Opened by the agent in the user's browser.
+  @ApiOperation({
+    summary: 'Desktop agent: start Google or GitHub sign-in',
+    description:
+      'Opened by the CipSeQ desktop agent in the browser, never called by code. Keeps the flow in Redis for 10 minutes and redirects to `/auth/desktop/begin`. OAuth for native apps (RFC 8252) with PKCE: the agent later redeems the code with `POST /auth/one-time-token/verify` and its `verifier`. 20 starts a minute per IP.',
+  })
+  @ApiQuery({
+    name: 'provider',
+    required: true,
+    enum: DESKTOP_PROVIDERS,
+    description: 'Only a provider configured on this gateway',
+  })
+  @ApiQuery({
+    name: 'port',
+    required: true,
+    schema: { type: 'integer', minimum: 1024, maximum: 65535 },
+    description: "The agent's loopback port on 127.0.0.1",
+  })
+  @ApiQuery({
+    name: 'state',
+    required: true,
+    schema: { type: 'string', pattern: RANDOM_43 },
+    description: '32 random bytes in base64url, echoed back to the agent',
+  })
+  @ApiQuery({
+    name: 'challenge',
+    required: true,
+    schema: { type: 'string', pattern: RANDOM_43 },
+    description: "The S256 PKCE challenge of the agent's verifier",
+  })
+  @ApiQuery({
+    name: 'challenge_method',
+    required: false,
+    enum: ['S256'],
+    description: 'Only S256. The default',
+  })
+  @ApiFoundResponse({ description: 'Redirects to `/auth/desktop/begin`' })
+  @ApiResponse({
+    status: 400,
+    description:
+      'An HTML page: the link is malformed or the provider is not configured',
+    content: HTML_PAGE,
+  })
+  @ApiResponse({
+    status: 429,
+    description: 'An HTML page: too many starts from this IP',
+    content: HTML_PAGE,
+  })
+  @BUSY_PAGE
   @Get('start')
   async start(
     @Req() req: FastifyRequest,
@@ -76,6 +150,17 @@ export class DesktopSignInController {
   }
 
   // On the origin the provider returns to, so the state cookie is set there.
+  @ApiOperation({
+    summary: 'Desktop agent: go to Google or GitHub',
+    description:
+      'Served on `SOCIAL_REDIRECT_BASE_URL` (else `BETTER_AUTH_URL`), so the OAuth state cookie is set on the host the provider returns to. Once per flow.',
+  })
+  @FLOW_QUERY
+  @ApiFoundResponse({
+    description: 'Sets the OAuth state cookie and redirects to the provider',
+  })
+  @EXPIRED_PAGE
+  @BUSY_PAGE
   @Get('begin')
   async begin(
     @Req() req: FastifyRequest,
@@ -111,6 +196,25 @@ export class DesktopSignInController {
 
   // Where Better Auth sends the browser after Google or GitHub, on success
   // (with the new session cookie) or failure (with `error`).
+  @ApiOperation({
+    summary: 'Desktop agent: hand the sign-in back to the agent',
+    description:
+      "Where Better Auth sends the browser after the provider. Takes the flow once, makes a one-time code for a session newer than the flow, clears the browser's session cookie, and redirects to the agent.",
+  })
+  @FLOW_QUERY
+  @ApiQuery({
+    name: 'error',
+    required: false,
+    schema: { type: 'string' },
+    description:
+      'Set by Better Auth when the provider sign-in failed. Passed on to the agent only if it looks like an error code (`^[a-z0-9_]{1,64}$`), else as `sign_in_failed`',
+  })
+  @ApiFoundResponse({
+    description:
+      'Redirects to `http://127.0.0.1:<port>/callback?code=…&state=…`, or `?error=…&state=…`',
+  })
+  @EXPIRED_PAGE
+  @BUSY_PAGE
   @Get('finish')
   async finish(
     @Req() req: FastifyRequest,

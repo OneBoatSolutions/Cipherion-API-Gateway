@@ -10,6 +10,7 @@ import { cipseqPrisma } from './../src/lib/cipseq-prisma.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { TestPki } from './helpers/test-pki.js';
 import { signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 interface TestUser {
   id: string;
@@ -61,7 +62,7 @@ describe('CipSeq devices (e2e)', () => {
   let loner: TestUser;
   const projectIds: string[] = [];
   const deviceIds: string[] = [];
-  const stamp = Date.now();
+  const stamp = testStamp();
 
   const signUp = (name: string): Promise<TestUser> =>
     signUpVerified(
@@ -231,13 +232,19 @@ describe('CipSeq devices (e2e)', () => {
     const response = await call(loner, 'POST', '/cipseq/devices', {
       ...device,
       name: 'Laptop',
+      os: 'LINUX',
     });
     expect(response.statusCode).toBe(201);
     expect(response.json()).toMatchObject({
       id: device.deviceId,
       name: 'Laptop',
+      os: 'LINUX',
       status: 'ACTIVE',
     });
+    const listed = (await workspace(loner)).devices.find(
+      ({ id }) => id === device.deviceId,
+    );
+    expect(listed).toMatchObject({ os: 'LINUX' });
     expect(response.body).not.toContain(device.publicKey);
     await expect(
       cipseqPrisma.groupDevice.count({ where: { deviceId: device.deviceId } }),
@@ -262,6 +269,8 @@ describe('CipSeq devices (e2e)', () => {
       { ...device, publicKey: Buffer.alloc(1184).toString('base64') },
       { ...device, publicKey: '***' },
       { deviceId: device.deviceId },
+      { ...device, os: 'BEOS' },
+      { ...device, os: null },
     ];
     for (const payload of badRequests) {
       const response = await call(loner, 'POST', '/cipseq/devices', payload);

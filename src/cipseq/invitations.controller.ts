@@ -87,7 +87,7 @@ export class InvitationsController {
   @ApiBadRequestResponse({ description: 'Validation failed' })
   @ApiForbiddenResponse({
     description:
-      'Not a group admin, or PLAN_LIMIT_REACHED (members and open invitations are at the free-plan limit)',
+      "Not a group admin, or `code: PLAN_LIMIT_REACHED`: members and open invitations are at the plan's limit (`limit: peoplePerGroup`), or every seat of a company plan is taken (`limit: seats`)",
   })
   @ApiConflictResponse({
     description: 'Already a member, or an invitation is already open',
@@ -105,8 +105,6 @@ export class InvitationsController {
       groupId,
       user.id,
     );
-    await assertPersonAllowed(groupId, project.adminUserId);
-
     const inviteeEmail = email.toLowerCase();
     const account = await prisma.user.findUnique({
       where: { email: inviteeEmail },
@@ -121,11 +119,14 @@ export class InvitationsController {
     if (existing) {
       throw new ConflictException('Already a member of this group');
     }
+    // Someone who already holds one of the company's seats takes no new one.
+    const invitee = { email: inviteeEmail, userId: account?.id };
+    await assertPersonAllowed(groupId, project.adminUserId, invitee);
 
     const id = randomUUID();
     try {
       const invitation = await cipseqPrisma.$transaction(async (tx) => {
-        await assertPersonAllowed(groupId, project.adminUserId, tx);
+        await assertPersonAllowed(groupId, project.adminUserId, invitee, tx);
         const created = await tx.groupInvitation.create({
           data: {
             id,

@@ -17,6 +17,7 @@ const mocks = vi.hoisted(() => ({
   releasePassphraseAttempt: vi.fn(),
   clearPassphraseAttempts: vi.fn(),
   $transaction: vi.fn(),
+  $executeRaw: vi.fn(),
   project: { findFirst: vi.fn() },
   projectKeys: { findUniqueOrThrow: vi.fn() },
   group: {
@@ -41,6 +42,9 @@ const mocks = vi.hoisted(() => ({
   device: { findMany: vi.fn() },
   groupDevice: { updateMany: vi.fn(), deleteMany: vi.fn() },
   deviceEnvelope: { updateMany: vi.fn(), deleteMany: vi.fn() },
+  accessRefusalNotice: { deleteMany: vi.fn() },
+  deviceFormerGroup: { deleteMany: vi.fn() },
+  keyRotationRecommendation: { deleteMany: vi.fn() },
   envelopeJob: { findUnique: vi.fn(), deleteMany: vi.fn() },
   auditEvent: { create: vi.fn() },
   countMissingEnvelopes: vi.fn(),
@@ -57,7 +61,10 @@ vi.mock('./passphrase-attempts.js', () => ({
   releasePassphraseAttempt: mocks.releasePassphraseAttempt,
   clearPassphraseAttempts: mocks.clearPassphraseAttempts,
 }));
-const plan = vi.hoisted(() => ({ assertGroupAllowed: vi.fn() }));
+const plan = vi.hoisted(() => ({
+  assertGroupAllowed: vi.fn(),
+  seatCheckAround: vi.fn(),
+}));
 vi.mock('./plan-limits.js', () => plan);
 
 // Array transactions run their operations; interactive ones get the mocked
@@ -203,6 +210,7 @@ describe('GroupsController', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    plan.seatCheckAround.mockResolvedValue(async () => undefined);
     mocks.$transaction.mockImplementation(runTransaction);
     mocks.project.findFirst.mockResolvedValue(projectRow());
     mocks.group.findFirst.mockResolvedValue(groupRow());
@@ -515,6 +523,10 @@ describe('GroupsController', () => {
       await controller.delete(admin, projectId, groupId, confirm);
 
       for (const model of [
+        // The alerts about the group go; the refusals themselves stay.
+        mocks.accessRefusalNotice,
+        mocks.deviceFormerGroup,
+        mocks.keyRotationRecommendation,
         mocks.deviceEnvelope,
         mocks.groupDevice,
         mocks.groupInvitation,
@@ -735,6 +747,60 @@ describe('GroupsController', () => {
     });
   });
 
+  describe('leave', () => {
+    const leave = (user: AuthUser = member) =>
+      controller.leave(user, projectId, groupId);
+
+    it.each(['MEMBER', 'ACTING_ADMIN'])(
+      'lets a %s leave: membership and their envelopes go, keys stay',
+      async (role) => {
+        mocks.group.findFirst.mockResolvedValue(groupRow(1, [{ role }]));
+
+        await leave();
+
+        expect(mocks.groupMember.delete).toHaveBeenCalledWith({
+          where: { groupId_userId: { groupId, userId: member.id } },
+        });
+        expect(mocks.deviceEnvelope.updateMany).toHaveBeenCalledWith({
+          where: { device: { userId: member.id }, groupId, deletedAt: null },
+          data: { deletedAt: expect.any(Date) },
+        });
+        expect(mocks.kmsCall).not.toHaveBeenCalled();
+        // The project admin is asked to rotate the key.
+        expect(mocks.$executeRaw.mock.calls[0]).toContain('MEMBER_LEFT');
+        expect(mocks.auditEvent.create).toHaveBeenCalledWith({
+          data: {
+            userId: member.id,
+            action: 'group.member_left',
+            projectId,
+            metadata: { groupId, name: 'Finance' },
+          },
+        });
+      },
+    );
+
+    it('answers 400 to the project admin', async () => {
+      await expect(leave(admin)).rejects.toBeInstanceOf(BadRequestException);
+      expect(mocks.$transaction).not.toHaveBeenCalled();
+    });
+
+    it("answers 404 to someone who isn't in the group", async () => {
+      mocks.group.findFirst.mockResolvedValue(groupRow(1, []));
+
+      await expect(leave()).rejects.toBeInstanceOf(NotFoundException);
+      expect(mocks.$transaction).not.toHaveBeenCalled();
+    });
+
+    it('answers 404 when they were removed meanwhile', async () => {
+      mocks.group.findFirst.mockResolvedValue(
+        groupRow(1, [{ role: 'MEMBER' }]),
+      );
+      mocks.$transaction.mockRejectedValue(prismaError('P2025'));
+
+      await expect(leave()).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
   describe('revoke', () => {
     const revoke = (user: AuthUser = admin, userId = target) =>
       controller.revoke(user, projectId, groupId, userId);
@@ -768,6 +834,7 @@ describe('GroupsController', () => {
         where: { device: { userId: target }, groupId, deletedAt: null },
         data: { deletedAt: expect.any(Date) },
       });
+      expect(mocks.$executeRaw.mock.calls[0]).toContain('MEMBER_REMOVED');
       expect(mocks.auditEvent.create).toHaveBeenCalledWith({
         data: {
           userId: admin.id,

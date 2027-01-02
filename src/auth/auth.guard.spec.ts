@@ -1,20 +1,27 @@
 import {
   ExecutionContext,
+  ForbiddenException,
   ServiceUnavailableException,
   UnauthorizedException,
 } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import type { FastifyRequest } from 'fastify';
 import { APIError } from 'better-auth/api';
+import { TermsExempt } from '../terms/terms-exempt.decorator.js';
 import { AuthGuard } from './auth.guard.js';
 import { Public } from './decorators/public.decorator.js';
 
-const { getSession } = vi.hoisted(() => ({ getSession: vi.fn() }));
+const { getSession, assertTermsAccepted } = vi.hoisted(() => ({
+  getSession: vi.fn(),
+  assertTermsAccepted: vi.fn(),
+}));
 
 vi.mock('../auth.js', () => ({
   auth: { api: { getSession } },
   SESSION_STORE_UNAVAILABLE: 'Session store is unavailable.',
 }));
+
+vi.mock('../terms/terms.js', () => ({ assertTermsAccepted }));
 
 @Public()
 class PublicController {
@@ -25,8 +32,16 @@ class PrivateController {
   handle() {}
 }
 
+@TermsExempt()
+class TermsExemptController {
+  handle() {}
+}
+
 function contextFor(
-  controller: typeof PublicController | typeof PrivateController,
+  controller:
+    | typeof PublicController
+    | typeof PrivateController
+    | typeof TermsExemptController,
   request: Partial<FastifyRequest>,
 ): ExecutionContext {
   return {
@@ -41,6 +56,8 @@ describe('AuthGuard', () => {
 
   beforeEach(() => {
     getSession.mockReset();
+    assertTermsAccepted.mockReset();
+    assertTermsAccepted.mockResolvedValue(undefined);
   });
 
   it('allows @Public() routes without looking up a session', async () => {
@@ -93,5 +110,30 @@ describe('AuthGuard', () => {
 
     const { headers } = getSession.mock.calls[0][0] as { headers: Headers };
     expect(headers.get('cookie')).toBe('better-auth.session_token=abc');
+    expect(assertTermsAccepted).toHaveBeenCalledWith(user);
+  });
+
+  it('refuses a signed-in user whose terms are overdue', async () => {
+    getSession.mockResolvedValue({ user: { id: 'user-1' }, session: {} });
+    const refusal = new ForbiddenException({ code: 'TERMS_NOT_ACCEPTED' });
+    assertTermsAccepted.mockRejectedValue(refusal);
+
+    await expect(
+      guard.canActivate(contextFor(PrivateController, { headers: {} })),
+    ).rejects.toBe(refusal);
+  });
+
+  it('skips the terms check on @TermsExempt() routes', async () => {
+    getSession.mockResolvedValue({ user: { id: 'user-1' }, session: {} });
+
+    await expect(
+      guard.canActivate(contextFor(TermsExemptController, { headers: {} })),
+    ).resolves.toBe(true);
+    expect(assertTermsAccepted).not.toHaveBeenCalled();
+  });
+
+  it('never checks the terms on @Public() routes', async () => {
+    await guard.canActivate(contextFor(PublicController, { headers: {} }));
+    expect(assertTermsAccepted).not.toHaveBeenCalled();
   });
 });

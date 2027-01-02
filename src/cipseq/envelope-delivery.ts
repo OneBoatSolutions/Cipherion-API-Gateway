@@ -7,6 +7,11 @@ import {
 } from '@nestjs/common';
 import type { DevicePeer } from '../engine/device-peer.js';
 import type { CryptoOperation } from '../generated/cipseq/enums.js';
+import {
+  type AccessAlert,
+  recordGroupRefusal,
+  sendAccessAlerts,
+} from './access-refusals.js';
 import { auditEvent } from './audit.js';
 import { isUniqueViolation } from './cipseq-errors.js';
 import { checkCertificate } from './device-certificates.js';
@@ -138,9 +143,12 @@ function loadEnvelope(
   });
 }
 
+// Refusals are returned, not thrown, so the transaction commits what it recorded.
+// Alerts go into `alerts`, to be sent after the commit.
 async function deliver(
   tx: CipSeqTransaction,
   request: DeliveryRequest,
+  alerts: AccessAlert[],
 ): Promise<EnvelopeDelivery | HttpException> {
   const {
     peer,
@@ -182,9 +190,6 @@ async function deliver(
 
   const row = await loadEnvelope(tx, groupId, peer.deviceId, version);
   if (!row) {
-    if (gdekVersion !== undefined) {
-      return new NotFoundException();
-    }
     const approved = await tx.groupDevice.findFirst({
       where: {
         groupId,
@@ -195,6 +200,24 @@ async function deliver(
       select: { id: true },
     });
     if (!approved) {
+      // A live group this device isn't approved for: recorded, and the group's
+      // admins alerted once the transaction commits. The answer stays the same
+      // 404, so the device learns nothing about the group.
+      alerts.push(
+        ...(await recordGroupRefusal(tx, {
+          userId,
+          deviceId: peer.deviceId,
+          groupId,
+          projectId: group.projectId,
+          operation,
+          itemHash: audit?.itemHash,
+          certificateSerial: peer.serial,
+        })),
+      );
+      return new NotFoundException();
+    }
+    // An approved device asking for a version it has no envelope for.
+    if (gdekVersion !== undefined) {
       return new NotFoundException();
     }
     // Still being created after a rotation or approval. Never fall back to an
@@ -271,10 +294,13 @@ export async function deliverEnvelope(
   request: DeliveryRequest,
 ): Promise<EnvelopeDelivery> {
   let outcome: EnvelopeDelivery | HttpException;
+  const alerts: AccessAlert[] = [];
   try {
-    outcome = await withDeviceLock(request.peer.deviceId, (tx) =>
-      deliver(tx, request),
-    );
+    outcome = await withDeviceLock(request.peer.deviceId, (tx) => {
+      // A retried transaction starts over.
+      alerts.length = 0;
+      return deliver(tx, request, alerts);
+    });
   } catch (error) {
     // Another device's fetch took this requestId first: each device has its
     // own lock, so only the unique index catches it. The transaction rolled
@@ -284,6 +310,8 @@ export async function deliverEnvelope(
     }
     throw error;
   }
+  // Committed, so the alerts are real.
+  sendAccessAlerts(alerts);
   if (outcome instanceof HttpException) {
     throw outcome;
   }

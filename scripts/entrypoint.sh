@@ -9,7 +9,7 @@
 #   MIGRATE_RETRY_SECONDS=5   wait between tries
 #
 # Exit codes: 1 a database URL is missing, 20 the auth database's migrations
-# failed, 21 the CipSeq database's did. The gateway itself uses 10-14.
+# failed, 21 the CipSeq database's did. The gateway itself uses 10-13.
 #
 # Never prints a connection URL: Prisma's output names the database and host only.
 set -eu

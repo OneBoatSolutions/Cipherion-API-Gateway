@@ -6,12 +6,14 @@ import {
 } from '@nestjs/platform-fastify';
 import { AppModule } from './../src/app.module.js';
 import { configureApp } from './../src/app.setup.js';
-import { FREE_PLAN_DEFAULTS } from './../src/config/free-plan.js';
-import { resetMasterCache } from './../src/cipseq/plan-limits.js';
+import { FREE_PLAN_OVERRIDE } from './../src/billing/paid-plan.js';
+import { FREE_PLAN_DEFAULTS as D } from './../src/config/free-plan.js';
 import { cipseqPrisma } from './../src/lib/cipseq-prisma.js';
+import { useMasterEmailsForTests } from './../src/master/master-accounts.js';
 import { refreshMasterMetrics } from './../src/master/master-metrics-snapshot.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { type SignedInUser, signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 const PASSPHRASE = 'correct horse battery staple';
 
@@ -27,7 +29,7 @@ interface Limited {
 // afterwards.
 describe('Free-plan limits and the master account (e2e)', () => {
   let app: NestFastifyApplication;
-  const stamp = Date.now();
+  const stamp = testStamp();
   const emails: string[] = [];
   const userIds: string[] = [];
   const projectIds: string[] = [];
@@ -121,10 +123,19 @@ describe('Free-plan limits and the master account (e2e)', () => {
       name: 'e2e device',
     });
 
+  const lifted = FREE_PLAN_OVERRIDE.limits;
+
   beforeAll(async () => {
-    for (const [name, value] of Object.entries(FREE_PLAN_DEFAULTS)) {
-      vi.stubEnv(name, String(value));
-    }
+    // The defaults, in memory: the shared database's free plan may have been
+    // changed from the admin dashboard.
+    FREE_PLAN_OVERRIDE.limits = {
+      projects: D.FREE_PLAN_MAX_PROJECTS,
+      groupsPerProject: D.FREE_PLAN_MAX_GROUPS_PER_PROJECT,
+      peoplePerGroup: D.FREE_PLAN_MAX_PEOPLE_PER_GROUP,
+      devices: D.FREE_PLAN_MAX_DEVICES,
+      encryptionsPerMonth: D.FREE_PLAN_MAX_ENCRYPTIONS_PER_MONTH,
+      decryptionsPerMonth: D.FREE_PLAN_MAX_DECRYPTIONS_PER_MONTH,
+    };
 
     const moduleFixture: TestingModule = await Test.createTestingModule({
       imports: [AppModule],
@@ -138,16 +149,15 @@ describe('Free-plan limits and the master account (e2e)', () => {
 
     free = await signUp('free');
     master = await signUp('master');
-    vi.stubEnv(
-      'MASTER_EMAILS',
-      `e2e-plan-other-master-${stamp}@cipherion.test, ${master.email}`,
-    );
-    resetMasterCache();
+    useMasterEmailsForTests([
+      `e2e-plan-other-master-${stamp}@cipherion.test`,
+      master.email,
+    ]);
   });
 
   afterAll(async () => {
-    vi.unstubAllEnvs();
-    resetMasterCache();
+    FREE_PLAN_OVERRIDE.limits = lifted;
+    useMasterEmailsForTests([]);
     const inProjects = { projectId: { in: projectIds } };
     await cipseqPrisma.$transaction([
       cipseqPrisma.auditEvent.deleteMany({
@@ -273,10 +283,16 @@ describe('Free-plan limits and the master account (e2e)', () => {
     it('sees its limits and usage in /workspace', async () => {
       const workspace = await call(free, 'GET', '/workspace');
       expect(workspace.statusCode).toBe(200);
-      expect(
-        workspace.json<{ account: { limits: unknown } }>().account.limits,
-      ).toMatchObject({
-        master: false,
+      const { limits } = workspace.json<{
+        account: { limits: Record<string, unknown> };
+      }>().account;
+      // Users are never told master accounts exist.
+      expect(limits).not.toHaveProperty('master');
+      expect(workspace.body).not.toMatch(/master/i);
+      const billing = await call(free, 'GET', '/dashboard/billing');
+      expect(billing.body).not.toMatch(/master/i);
+      expect(limits).toMatchObject({
+        plan: { code: 'free' },
         projects: { max: 1, used: 1 },
         groupsPerProject: 2,
         peoplePerGroup: 3,
@@ -320,6 +336,8 @@ describe('Free-plan limits and the master account (e2e)', () => {
         workspace.json<{ account: { limits: unknown } }>().account.limits,
       ).toMatchObject({
         master: true,
+        // Its plan never says master, even to itself.
+        plan: { code: 'unlimited', name: 'Unlimited' },
         projects: { max: null, used: 2 },
         groupsPerProject: null,
         peoplePerGroup: null,

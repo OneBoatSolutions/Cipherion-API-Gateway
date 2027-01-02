@@ -13,12 +13,13 @@ import { redis } from './../src/lib/redis.js';
 import { uniqueClientIp } from './helpers/client-ip.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { cookieOf, signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 // Runs against the .env.dev database; the test users are removed afterwards.
 // test/setup-e2e.ts replaces the mailer, so the codes are read from its calls.
 describe('Auth (e2e)', () => {
   let app: NestFastifyApplication;
-  const stamp = Date.now();
+  const stamp = testStamp();
   const email = `e2e-${stamp}@cipherion.test`;
   const resetEmail = `e2e-reset-${stamp}@cipherion.test`;
   const burstEmail = `e2e-burst-${stamp}@cipherion.test`;
@@ -265,7 +266,7 @@ describe('Auth (e2e)', () => {
     expect((await getSession(cookie)).json()).toBeNull();
   });
 
-  it('rejects a profile image on sign-up and update-user', async () => {
+  it('takes a profile image link on update-user only, and only https', async () => {
     const image = 'https://example.com/avatar.png';
 
     const signUp = await post('/sign-up/email', {
@@ -277,8 +278,26 @@ describe('Auth (e2e)', () => {
     expect(signUp.statusCode).toBe(400);
 
     const cookie = cookieOf(await signIn(email));
-    const update = await post('/update-user', { image }, { cookie });
-    expect(update.statusCode).toBe(400);
+    for (const bad of [
+      'http://example.com/avatar.png',
+      'javascript:alert(1)',
+      `https://example.com/${'a'.repeat(2048)}`,
+    ]) {
+      const refused = await post('/update-user', { image: bad }, { cookie });
+      expect(refused.statusCode).toBe(400);
+    }
+
+    const set = await post('/update-user', { image }, { cookie });
+    expect(set.statusCode).toBe(200);
+    expect((await getSession(cookie)).json()).toMatchObject({
+      user: { image },
+    });
+
+    const removed = await post('/update-user', { image: null }, { cookie });
+    expect(removed.statusCode).toBe(200);
+    expect((await getSession(cookie)).json()).toMatchObject({
+      user: { image: null },
+    });
   });
 
   describe('password reset', () => {
@@ -328,9 +347,9 @@ describe('Auth (e2e)', () => {
       const code = codeIn();
 
       const newPassword = 'e2e-new-password-456';
-      expect((await reset(resetEmail, wrong(code), newPassword)).statusCode).toBe(
-        400,
-      );
+      expect(
+        (await reset(resetEmail, wrong(code), newPassword)).statusCode,
+      ).toBe(400);
       // Still unchanged after a wrong code.
       expect((await getSession(before)).json()).not.toBeNull();
 
@@ -459,7 +478,10 @@ describe('Auth (e2e)', () => {
       `20 sign-ins in ${Math.round(performance.now() - started)} ms, ` +
         `longest event loop stall ${maxMs.toFixed(1)} ms\n`,
     );
-    expect(maxMs).toBeLessThan(200);
+    // Hashing on the event loop would stall it for well over a second (20
+    // sign-ins); measured alone it is about 20 ms. The margin is for the
+    // other e2e files running in parallel on the same machine.
+    expect(maxMs).toBeLessThan(500);
   });
 
   it('returns no session without a cookie', async () => {

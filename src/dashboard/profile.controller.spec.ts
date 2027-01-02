@@ -4,15 +4,17 @@ import type { FastifyRequest } from 'fastify';
 import type { AuthUser } from '../auth/auth.types.js';
 import { ProfileController } from './profile.controller.js';
 
-const { updateUser, findUniqueOrThrow, accountFindUnique } = vi.hoisted(
-  () => ({
+const { updateUser, findUniqueOrThrow, accountFindUnique, setPhoneNumber } =
+  vi.hoisted(() => ({
     updateUser: vi.fn(),
     findUniqueOrThrow: vi.fn(),
     accountFindUnique: vi.fn(),
-  }),
-);
+    setPhoneNumber: vi.fn(),
+  }));
+const loadPhoneNumber = vi.hoisted(() => vi.fn());
 
 vi.mock('../auth.js', () => ({ auth: { api: { updateUser } } }));
+vi.mock('./contact.js', () => ({ loadPhoneNumber, setPhoneNumber }));
 vi.mock('../lib/prisma.js', () => ({
   prisma: {
     user: { findUniqueOrThrow },
@@ -37,14 +39,24 @@ describe('ProfileController', () => {
     name: 'Ada',
     email: 'ada@cipherion.com',
     emailVerified: true,
+    image: null as string | null,
     createdAt,
   };
-  const profile = { ...saved, accountType: null, companyName: null };
+  const profile = {
+    ...saved,
+    accountType: null,
+    companyName: null,
+    phoneNumber: null,
+  };
+  const PHONE = '+919876543210';
+  const IMAGE = 'https://cdn.example.com/avatars/ada.png';
 
   beforeEach(() => {
     updateUser.mockReset().mockResolvedValue({ status: true });
     findUniqueOrThrow.mockReset();
     accountFindUnique.mockReset().mockResolvedValue(null);
+    loadPhoneNumber.mockReset().mockResolvedValue(null);
+    setPhoneNumber.mockReset().mockResolvedValue(undefined);
   });
 
   it('returns the profile from the session', async () => {
@@ -73,6 +85,61 @@ describe('ProfileController', () => {
     expect(updateUser).toHaveBeenCalledWith(
       expect.objectContaining({ body: { name: 'Ada L.' } }),
     );
+  });
+
+  it('sets the image link through Better Auth and returns it', async () => {
+    findUniqueOrThrow.mockResolvedValue({ ...saved, image: IMAGE });
+
+    await expect(
+      controller.update(request, user, { image: IMAGE }),
+    ).resolves.toEqual({ ...profile, image: IMAGE });
+    expect(updateUser).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { image: IMAGE } }),
+    );
+  });
+
+  it('removes the image with null, leaving the name alone', async () => {
+    findUniqueOrThrow.mockResolvedValue(saved);
+
+    await controller.update(request, user, { image: null });
+
+    expect(updateUser).toHaveBeenCalledWith(
+      expect.objectContaining({ body: { image: null } }),
+    );
+  });
+
+  it('returns the image from the session', async () => {
+    await expect(
+      controller.get({ ...user, image: IMAGE } as AuthUser),
+    ).resolves.toEqual({ ...profile, image: IMAGE });
+  });
+
+  it('includes the phone number', async () => {
+    loadPhoneNumber.mockResolvedValue(PHONE);
+    await expect(controller.get(user)).resolves.toEqual({
+      ...profile,
+      phoneNumber: PHONE,
+    });
+  });
+
+  it('saves the phone number on its own, without Better Auth', async () => {
+    loadPhoneNumber.mockResolvedValue(PHONE);
+    await expect(
+      controller.update(request, user, { phoneNumber: PHONE }),
+    ).resolves.toEqual({ ...profile, phoneNumber: PHONE });
+    expect(setPhoneNumber).toHaveBeenCalledWith(user.id, PHONE);
+    expect(updateUser).not.toHaveBeenCalled();
+  });
+
+  it('removes the phone number with null', async () => {
+    await controller.update(request, user, { phoneNumber: null });
+    expect(setPhoneNumber).toHaveBeenCalledWith(user.id, null);
+  });
+
+  it('leaves the phone number alone when it is left out', async () => {
+    findUniqueOrThrow.mockResolvedValue({ ...saved, name: 'Ada L.' });
+    await controller.update(request, user, { name: 'Ada L.' });
+    expect(setPhoneNumber).not.toHaveBeenCalled();
   });
 
   it('skips Better Auth when nothing was sent', async () => {

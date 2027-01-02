@@ -54,6 +54,10 @@ export const ModelName = {
   User: 'User',
   UserSettings: 'UserSettings',
   AccountProfile: 'AccountProfile',
+  UserContact: 'UserContact',
+  MasterAccount: 'MasterAccount',
+  TermsVersion: 'TermsVersion',
+  TermsAcceptance: 'TermsAcceptance',
   Session: 'Session',
   Account: 'Account',
   Verification: 'Verification',
@@ -111,6 +115,47 @@ export const AccountProfileScalarFieldEnum = {
 } as const
 
 export type AccountProfileScalarFieldEnum = (typeof AccountProfileScalarFieldEnum)[keyof typeof AccountProfileScalarFieldEnum]
+
+
+export const UserContactScalarFieldEnum = {
+  userId: 'userId',
+  phoneNumber: 'phoneNumber',
+  updatedAt: 'updatedAt'
+} as const
+
+export type UserContactScalarFieldEnum = (typeof UserContactScalarFieldEnum)[keyof typeof UserContactScalarFieldEnum]
+
+
+export const MasterAccountScalarFieldEnum = {
+  email: 'email',
+  addedAt: 'addedAt',
+  addedByUserId: 'addedByUserId'
+} as const
+
+export type MasterAccountScalarFieldEnum = (typeof MasterAccountScalarFieldEnum)[keyof typeof MasterAccountScalarFieldEnum]
+
+
+export const TermsVersionScalarFieldEnum = {
+  id: 'id',
+  version: 'version',
+  content: 'content',
+  contentSha256: 'contentSha256',
+  publishedAt: 'publishedAt',
+  publishedByKeyId: 'publishedByKeyId'
+} as const
+
+export type TermsVersionScalarFieldEnum = (typeof TermsVersionScalarFieldEnum)[keyof typeof TermsVersionScalarFieldEnum]
+
+
+export const TermsAcceptanceScalarFieldEnum = {
+  userId: 'userId',
+  termsVersionId: 'termsVersionId',
+  acceptedAt: 'acceptedAt',
+  ipAddress: 'ipAddress',
+  userAgent: 'userAgent'
+} as const
+
+export type TermsAcceptanceScalarFieldEnum = (typeof TermsAcceptanceScalarFieldEnum)[keyof typeof TermsAcceptanceScalarFieldEnum]
 
 
 export const SessionScalarFieldEnum = {

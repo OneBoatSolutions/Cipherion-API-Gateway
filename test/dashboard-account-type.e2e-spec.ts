@@ -10,6 +10,7 @@ import { cipseqPrisma } from './../src/lib/cipseq-prisma.js';
 import { prisma } from './../src/lib/prisma.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { signUpVerified, type SignedInUser } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 interface AccountType {
   accountType: 'INDIVIDUAL' | 'COMPANY' | null;
@@ -24,11 +25,16 @@ describe('Dashboard account type (e2e)', () => {
   let individual: SignedInUser;
   let company: SignedInUser;
   let racer: SignedInUser;
-  const stamp = Date.now();
+  const stamp = testStamp();
   const url = '/api/v1/dashboard/account-type';
 
   const put = (user: SignedInUser, payload: object) =>
-    app.inject({ method: 'PUT', url, headers: { cookie: user.cookie }, payload });
+    app.inject({
+      method: 'PUT',
+      url,
+      headers: { cookie: user.cookie },
+      payload,
+    });
 
   const get = async (user: SignedInUser): Promise<AccountType> => {
     const response = await app.inject({

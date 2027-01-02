@@ -1,8 +1,11 @@
 import { ForbiddenException } from '@nestjs/common';
 import {
-  FREE_PLAN_DEFAULTS,
-  type FreePlanVariable,
-} from '../config/free-plan.js';
+  FREE_PLAN_CODE,
+  freePlan,
+  type PaidPlan,
+  paidPlanFor,
+} from '../billing/paid-plan.js';
+import { countSeatsUsed, seatHolders } from '../billing/seats.js';
 import type { CryptoOperation } from '../generated/cipseq/enums.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 import { prisma } from '../lib/prisma.js';
@@ -21,15 +24,6 @@ export type PlanLimit =
   | 'encryptionsPerMonth'
   | 'decryptionsPerMonth';
 
-const VARIABLES: Record<PlanLimit, FreePlanVariable> = {
-  projects: 'FREE_PLAN_MAX_PROJECTS',
-  groupsPerProject: 'FREE_PLAN_MAX_GROUPS_PER_PROJECT',
-  peoplePerGroup: 'FREE_PLAN_MAX_PEOPLE_PER_GROUP',
-  devices: 'FREE_PLAN_MAX_DEVICES',
-  encryptionsPerMonth: 'FREE_PLAN_MAX_ENCRYPTIONS_PER_MONTH',
-  decryptionsPerMonth: 'FREE_PLAN_MAX_DECRYPTIONS_PER_MONTH',
-};
-
 const NOUNS: Record<PlanLimit, [string, string]> = {
   projects: ['project', 'projects'],
   groupsPerProject: ['group per project', 'groups per project'],
@@ -42,49 +36,117 @@ const NOUNS: Record<PlanLimit, [string, string]> = {
   decryptionsPerMonth: ['decryption a month', 'decryptions a month'],
 };
 
-// Read on each call (ConfigModule doesn't write Joi's defaults back to
-// process.env). Joi has already rejected anything that isn't a whole number.
-export function freePlanMax(limit: PlanLimit): number {
-  const variable = VARIABLES[limit];
-  const value = process.env[variable];
-  return value === undefined || value === ''
-    ? FREE_PLAN_DEFAULTS[variable]
-    : Number(value);
+export const PLAN_LIMIT_REACHED = 'PLAN_LIMIT_REACHED';
+
+// The limits a user has: a paid tier's while its subscription is live
+// (src/billing/paid-plan.ts), otherwise the free plan's, which is a tier too,
+// edited from the admin dashboard. Null means unlimited.
+export interface EffectivePlan {
+  code: string;
+  name: string;
+  max: (limit: PlanLimit) => number | null;
+  // A company tier's paid seats; null: no seat limit.
+  seats: number | null;
+  paid: PaidPlan | null;
 }
 
-export const PLAN_LIMIT_REACHED = 'PLAN_LIMIT_REACHED';
+export { FREE_PLAN_CODE };
+export const MASTER_PLAN_CODE = 'master';
+// What a master account sees as its own plan. Responses to users never say
+// "master": only masters get the `master` flag, and their plan reads as
+// unlimited (ownPlanLimits(), ownPlan()), so nobody else can tell master
+// accounts exist. Admin responses (profiles, the user list) keep `master`.
+export const UNLIMITED_PLAN = { code: 'unlimited', name: 'Unlimited' } as const;
+
+export async function effectivePlan(
+  userId: string,
+  now = new Date(),
+): Promise<EffectivePlan> {
+  const paid = await paidPlanFor(userId, now);
+  if (paid) {
+    return {
+      code: paid.code,
+      name: paid.name,
+      max: (limit) => paid.limits[limit],
+      seats: paid.seats ?? null,
+      paid,
+    };
+  }
+  const free = await freePlan(now);
+  return {
+    code: FREE_PLAN_CODE,
+    name: free.name,
+    max: (limit) => free.limits[limit],
+    seats: null,
+    paid: null,
+  };
+}
 
 export function planLimitReached(
   limit: PlanLimit,
-  extra: Record<string, unknown> = {},
+  extra: Record<string, unknown>,
+  plan: EffectivePlan,
 ): ForbiddenException {
-  const max = freePlanMax(limit);
+  const max = plan.max(limit) ?? 0;
   const [one, many] = NOUNS[limit];
+  // "The free plan allows…", as before the free plan could be renamed.
+  const label =
+    plan.code === FREE_PLAN_CODE ? plan.name.toLowerCase() : plan.name;
   return new ForbiddenException({
     statusCode: 403,
     error: 'Forbidden',
     code: PLAN_LIMIT_REACHED,
     limit,
     max,
-    message: `The free plan allows ${max} ${max === 1 ? one : many}`,
+    message: `The ${label} plan allows ${max} ${max === 1 ? one : many}`,
     ...extra,
   });
 }
 
-function assertBelow(limit: PlanLimit, used: number): void {
-  if (used >= freePlanMax(limit)) {
-    throw planLimitReached(limit);
+// Seats aren't a PlanLimit: the free plan has none, and their max is the
+// company's own count, not the tier's.
+export function seatLimitReached(plan: EffectivePlan): ForbiddenException {
+  const max = plan.seats ?? 0;
+  return new ForbiddenException({
+    statusCode: 403,
+    error: 'Forbidden',
+    code: PLAN_LIMIT_REACHED,
+    limit: 'seats',
+    max,
+    message: `Every seat of the ${plan.name} plan is taken (${max}). Add seats in billing, or remove someone first`,
+  });
+}
+
+function assertBelow(
+  plan: EffectivePlan,
+  limit: PlanLimit,
+  used: number,
+): void {
+  const max = plan.max(limit);
+  if (max !== null && used >= max) {
+    throw planLimitReached(limit, {}, plan);
   }
 }
 
-// MASTER_EMAILS: a comma-separated list, matched case-insensitively.
-export function masterEmails(): Set<string> {
-  return new Set(
-    (process.env.MASTER_EMAILS ?? '')
-      .split(',')
-      .map((email) => email.trim().toLowerCase())
-      .filter(Boolean),
+// The master accounts' emails, lower-case: the masterAccount table, loaded
+// into memory and refreshed by src/master/master-accounts.ts, so the check
+// stays synchronous. Empty until loaded.
+let masters: ReadonlySet<string> = new Set();
+
+export function masterEmails(): ReadonlySet<string> {
+  return masters;
+}
+
+export function setMasterEmails(emails: Iterable<string>): void {
+  const next = new Set(
+    [...emails].map((email) => email.trim().toLowerCase()).filter(Boolean),
   );
+  const same =
+    next.size === masters.size &&
+    [...next].every((email) => masters.has(email));
+  if (!same) {
+    masters = next;
+  }
 }
 
 // Only a verified address counts, so signing up with a master's email before
@@ -96,18 +158,19 @@ export function isMaster(user: {
   return user.emailVerified && masterEmails().has(user.email.toLowerCase());
 }
 
-// Ids found to be masters, for the list they were found under. Email changes
-// are off, so a master's id can't move to another address. Anyone else is
-// looked up again next time, in case they're added or verify later.
-let cachedMasters: { list: string; ids: Set<string> } | null = null;
+// Ids found to be masters, for the set they were found under (a new set
+// starts over, so a removed master stops counting). Email changes are off, so
+// a master's id can't move to another address. Anyone else is looked up again
+// next time, in case they're added or verify later.
+let cachedMasters: { set: ReadonlySet<string>; ids: Set<string> } | null = null;
 
 export async function isMasterUserId(userId: string): Promise<boolean> {
-  const list = process.env.MASTER_EMAILS ?? '';
-  if (masterEmails().size === 0) {
+  const set = masterEmails();
+  if (set.size === 0) {
     return false;
   }
-  if (cachedMasters?.list !== list) {
-    cachedMasters = { list, ids: new Set() };
+  if (cachedMasters?.set !== set) {
+    cachedMasters = { set, ids: new Set() };
   }
   if (cachedMasters.ids.has(userId)) {
     return true;
@@ -141,7 +204,7 @@ type CipSeqClient = Pick<
 // Held until the transaction ends. $executeRaw, because it returns void.
 export const lockPlan = (
   tx: Pick<typeof cipseqPrisma, '$executeRaw'>,
-  scope: 'user' | 'project' | 'group' | 'usage',
+  scope: 'user' | 'project' | 'group' | 'usage' | 'seats',
   id: string,
 ) =>
   tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${`plan:${scope}:${id}`}::text, 0))`;
@@ -195,10 +258,18 @@ export async function assertProjectAllowed(
   if (isMaster(user)) {
     return;
   }
+  const plan = await effectivePlan(user.id);
+  if (plan.max('projects') === null) {
+    return;
+  }
   if (tx) {
     await lockPlan(tx, 'user', user.id);
   }
-  assertBelow('projects', await countProjects(tx ?? cipseqPrisma, user.id));
+  assertBelow(
+    plan,
+    'projects',
+    await countProjects(tx ?? cipseqPrisma, user.id),
+  );
 }
 
 // The project admin's plan, so the master's projects have no limits, even
@@ -210,10 +281,15 @@ export async function assertGroupAllowed(
   if (await isMasterUserId(project.adminUserId)) {
     return;
   }
+  const plan = await effectivePlan(project.adminUserId);
+  if (plan.max('groupsPerProject') === null) {
+    return;
+  }
   if (tx) {
     await lockPlan(tx, 'project', project.id);
   }
   assertBelow(
+    plan,
     'groupsPerProject',
     await countGroups(tx ?? cipseqPrisma, project.id),
   );
@@ -221,23 +297,72 @@ export async function assertGroupAllowed(
 
 // For a new invitation, and again when one is accepted (pass its id, so it
 // doesn't count against itself). Invitations sent before the limit existed are
-// caught on accept.
+// caught on accept. On a company tier the person also needs a seat, unless they
+// hold one already (a member of another group, or invited before).
 export async function assertPersonAllowed(
   groupId: string,
   adminUserId: string,
+  person: { email: string; userId?: string | null },
   tx?: CipSeqClient,
   exceptInvitationId?: string,
 ): Promise<void> {
   if (await isMasterUserId(adminUserId)) {
     return;
   }
-  if (tx) {
-    await lockPlan(tx, 'group', groupId);
+  const plan = await effectivePlan(adminUserId);
+  if (plan.max('peoplePerGroup') !== null) {
+    if (tx) {
+      await lockPlan(tx, 'group', groupId);
+    }
+    assertBelow(
+      plan,
+      'peoplePerGroup',
+      await countPeople(tx ?? cipseqPrisma, groupId, exceptInvitationId),
+    );
   }
-  assertBelow(
-    'peoplePerGroup',
-    await countPeople(tx ?? cipseqPrisma, groupId, exceptInvitationId),
-  );
+  if (plan.seats === null) {
+    return;
+  }
+  // Always after the group lock, so the two are taken in one order.
+  if (tx) {
+    await lockPlan(tx, 'seats', adminUserId);
+  }
+  const holders = await seatHolders(tx ?? cipseqPrisma, adminUserId);
+  if (
+    holders.has(`e:${person.email.toLowerCase()}`) ||
+    (person.userId && holders.has(`u:${person.userId}`))
+  ) {
+    return;
+  }
+  if (holders.size >= plan.seats) {
+    throw seatLimitReached(plan);
+  }
+}
+
+// Un-archiving brings a project's or group's people back, so on a company tier
+// it mustn't take more seats than are paid for. Call inside the transaction,
+// before the change; the returned check runs after it. Only a change that adds
+// seat holders is refused, so a company already over its seats can still
+// un-archive what adds nobody.
+export async function seatCheckAround(
+  adminUserId: string,
+  tx: CipSeqClient,
+): Promise<() => Promise<void>> {
+  if (await isMasterUserId(adminUserId)) {
+    return async () => undefined;
+  }
+  const plan = await effectivePlan(adminUserId);
+  if (plan.seats === null) {
+    return async () => undefined;
+  }
+  await lockPlan(tx, 'seats', adminUserId);
+  const before = await countSeatsUsed(tx, adminUserId);
+  return async () => {
+    const after = await countSeatsUsed(tx, adminUserId);
+    if (after > before && after > (plan.seats ?? 0)) {
+      throw seatLimitReached(plan);
+    }
+  };
 }
 
 // Active devices only, so revoking one frees its slot. `deviceId` is left out
@@ -250,10 +375,15 @@ export async function assertDeviceAllowed(
   if (isMaster(user)) {
     return;
   }
+  const plan = await effectivePlan(user.id);
+  if (plan.max('devices') === null) {
+    return;
+  }
   if (tx) {
     await lockPlan(tx, 'user', user.id);
   }
   assertBelow(
+    plan,
     'devices',
     await countDevices(tx ?? cipseqPrisma, user.id, deviceId),
   );
@@ -278,13 +408,22 @@ export async function usageRefusal(
   operation: CryptoOperation,
   now = new Date(),
 ): Promise<ForbiddenException | null> {
+  const limit = OPERATION_LIMIT[operation];
+  const plan = await effectivePlan(userId, now);
+  const max = plan.max(limit);
+  if (max === null) {
+    return null;
+  }
   await lockPlan(tx, 'usage', userId);
   const used = await tx.envelopeDelivery.count({
     where: { userId, operation, createdAt: { gte: monthStart(now) } },
   });
-  const limit = OPERATION_LIMIT[operation];
-  return used >= freePlanMax(limit)
-    ? planLimitReached(limit, { resetsAt: nextMonthStart(now).toISOString() })
+  return used >= max
+    ? planLimitReached(
+        limit,
+        { resetsAt: nextMonthStart(now).toISOString() },
+        plan,
+      )
     : null;
 }
 
@@ -297,8 +436,20 @@ export interface MonthlyUsage extends PlanUsage {
   resetsAt: Date;
 }
 
+export interface CurrentPlan {
+  code: string;
+  name: string;
+  // The paid subscription's, null on the free plan and for the master.
+  status: PaidPlan['status'] | null;
+  currentPeriodEnd: Date | null;
+  cancelAtPeriodEnd: boolean;
+}
+
 export interface PlanLimits {
   master: boolean;
+  plan: CurrentPlan;
+  // A company tier's seats; null without a seat limit.
+  seats: PlanUsage | null;
   projects: PlanUsage;
   groupsPerProject: number | null;
   peoplePerGroup: number | null;
@@ -307,14 +458,40 @@ export interface PlanLimits {
   decryptions: MonthlyUsage;
 }
 
-// For GET /workspace. The master sees what it uses, with every max null.
+// What a user is told of their own plan, in GET /workspace and
+// GET /dashboard/billing: `master` only for a master, whose plan reads as
+// UNLIMITED_PLAN.
+export type OwnPlanLimits = Omit<PlanLimits, 'master'> & { master?: true };
+
+export function ownPlan<T extends { code: string; name: string }>(
+  plan: T,
+  master: boolean,
+): T {
+  return master ? { ...plan, ...UNLIMITED_PLAN } : plan;
+}
+
+export function ownPlanLimits({
+  master,
+  plan,
+  ...limits
+}: PlanLimits): OwnPlanLimits {
+  return master
+    ? { master: true, plan: ownPlan(plan, true), ...limits }
+    : { plan, ...limits };
+}
+
+// The full picture, with `master`, for admin responses (src/master/
+// user-profile.ts); a user's own view goes through ownPlanLimits(). The
+// master sees what it uses, with every max null.
 export async function planLimitsFor(
   user: { id: string; email: string; emailVerified: boolean },
   now = new Date(),
 ): Promise<PlanLimits> {
   const master = isMaster(user);
-  const max = (limit: PlanLimit) => (master ? null : freePlanMax(limit));
-  const [projects, devices, deliveries] = await Promise.all([
+  const plan = master ? null : await effectivePlan(user.id, now);
+  const max = (limit: PlanLimit) => (plan ? plan.max(limit) : null);
+  const seatsMax = plan?.seats ?? null;
+  const [projects, devices, deliveries, seatsUsed] = await Promise.all([
     countProjects(cipseqPrisma, user.id),
     countDevices(cipseqPrisma, user.id),
     cipseqPrisma.envelopeDelivery.groupBy({
@@ -322,12 +499,21 @@ export async function planLimitsFor(
       where: { userId: user.id, createdAt: { gte: monthStart(now) } },
       _count: { _all: true },
     }),
+    seatsMax === null ? null : countSeatsUsed(cipseqPrisma, user.id),
   ]);
   const used = (operation: CryptoOperation) =>
     deliveries.find((row) => row.operation === operation)?._count._all ?? 0;
   const resetsAt = nextMonthStart(now);
   return {
     master,
+    plan: {
+      code: plan?.code ?? MASTER_PLAN_CODE,
+      name: plan?.name ?? 'Master',
+      status: plan?.paid?.status ?? null,
+      currentPeriodEnd: plan?.paid?.currentPeriodEnd ?? null,
+      cancelAtPeriodEnd: plan?.paid?.cancelAtPeriodEnd ?? false,
+    },
+    seats: seatsMax === null ? null : { max: seatsMax, used: seatsUsed ?? 0 },
     projects: { max: max('projects'), used: projects },
     groupsPerProject: max('groupsPerProject'),
     peoplePerGroup: max('peoplePerGroup'),

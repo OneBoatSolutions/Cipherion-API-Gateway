@@ -61,6 +61,17 @@ export class ItemHistoryController {
     @Body() { itemHash }: ItemHistoryDto,
   ): Promise<ItemHistoryResponse> {
     await findGroupForGroupAdmin(projectId, groupId, user.id);
+    const refusals = await cipseqPrisma.accessRefusal.findMany({
+      where: { groupId, itemHash, operation: { not: null } },
+      orderBy: [{ createdAt: 'asc' }, { id: 'asc' }],
+      take: ITEM_HISTORY_LIMIT,
+      select: {
+        operation: true,
+        userId: true,
+        deviceId: true,
+        createdAt: true,
+      },
+    });
     const rows = await cipseqPrisma.envelopeDelivery.findMany({
       // Only rows an engine with the operation audit sent: they all have a
       // dataKind, a size and a request time.
@@ -119,6 +130,21 @@ export class ItemHistoryController {
           },
         ];
       });
-    return { operations, truncated: rows.length > ITEM_HISTORY_LIMIT };
+    return {
+      operations,
+      refusals: refusals.flatMap((row) =>
+        row.operation
+          ? [
+              {
+                operation: row.operation,
+                userId: row.userId,
+                deviceId: row.deviceId,
+                refusedAt: row.createdAt,
+              },
+            ]
+          : [],
+      ),
+      truncated: rows.length > ITEM_HISTORY_LIMIT,
+    };
   }
 }

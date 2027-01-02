@@ -41,6 +41,7 @@
 - [ ] Delete account: password and an email link, end every session; in CipSeq remove group memberships, revoke devices and certificates, cancel invitations and approvals, stop jobs; keep audit events under the old id; decide what happens to projects the user is admin of (refuse until handed over, or delete them), which probably needs project admin handover first. Write an `account.deleted` audit row, which the master metrics count. Decide, with legal input, whether to keep a minimal identity record (user id, name, email, when deleted) for lawful requests, and for how long
 - [ ] Add the hosted frontend's origin to `AUTH_TRUSTED_ORIGINS` once it's deployed
 - [x] Per-client rate limits behind the proxy: Traefik passes the real client IP and drops forged `X-Forwarded-For` (tested against production), and every limit reads it through `clientIp()`
+- [x] Lift every rate limit for flood testing with an admin API key (`/admin/rate-limits`), only where `RATE_LIMIT_BYPASS_ALLOWED=true` (staging), for 1 to 60 minutes, then on again by itself; audited and emailed to every master account
 - [ ] Rate limiting against floods from many IPs needs a proxy or WAF in front of the gateway (every limit here is per IP or per user)
 - [ ] `TRUSTED_PROXIES` (trust `X-Forwarded-For` only from named proxies, such as `coolify-proxy`), if an untrusted app ever shares the proxy's Docker network: today any container on the `coolify` network could reach port 3000 and forge the header
 - [ ] API keys for service-to-service and programmatic clients
@@ -55,11 +56,38 @@
 - [x] Account type, individual or company with a company name, set once (`PUT /dashboard/account-type`), shown in profile, settings and `/workspace`
 - [x] Free-plan limits until there's billing (1 project, 2 groups per project, 3 people per group, 1 device, 500 encryptions and 500 decryptions a month), each set in the environment, with usage in `/workspace`
 - [x] Master accounts (`MASTER_EMAILS`) without limits, and platform metrics for them (`GET /api/v1/master/metrics`) in 6-hour, daily, weekly and monthly buckets
-- [ ] Billing/subscription (provider not chosen; tables live in the CipSeq database). Refuse to start a subscription until the account type is set, and collect the tax id and country with the provider. Replace the free-plan environment variables with per-tier limits
+- [x] Billing/subscription: paid tiers through Razorpay subscriptions (INR, monthly or yearly, cancel at period end), with tiers, limits and prices managed with an admin API key, signed webhooks, GST details, and the account type and a phone number required before paying. Paid tiers set the limits; the free plan stays on the environment variables
+- [x] Phone number on the profile (`PATCH /dashboard/profile`), required only to pay for a plan
+- [x] Company plans per seat, paid by invoice (Razorpay can't change the seat count of a subscription in India): seats counted across the company's groups, prorated invoices for added seats (today counted), fewer seats from the next period, a renewal job with 3 days of grace, negotiated prices and payment terms set with an admin API key
+- [ ] Autopay for company plans, if Razorpay ever allows changing a subscription's quantity in India
+- [ ] Offer to add seats from the invitation screen when the seats are full
+- [x] Refund a payment the gateway can't serve (such as a company invoice paid after its plan ended): it raises an alert emailed to the master accounts, and an admin refunds it with an admin API key and a master account's password
+- [x] Re-check Razorpay before cancelling, replacing or ending anything (`settleInvoice()`), so a checkout paid in another tab is applied instead of charged twice
+- [x] Admin support routes: one customer's billing, a payment looked up live from Razorpay, re-sync, alerts and refunds
+- [x] Refund, failed-payment and dispute webhooks; `refundedMinor` on the user's invoices
+- [ ] Reactivate a plan from an alert, as an alternative to refunding (today an alert is resolved as `REACTIVATED` by hand)
+- [ ] End the plan when a payment is refunded in full (a refund moves money only today)
+- [ ] Automatic refunds for clear cases, such as a duplicate payment for the same period
+- [ ] Answer disputes from the gateway (evidence upload, accept), instead of only alerting on them
+- [x] The free tier as a `billingPlan` row (code `free`), with its limits changed from the admin dashboard; the `FREE_PLAN_MAX_*` variables only create it
+- [ ] Upgrade and downgrade between tiers, with proration
+- [ ] A payment provider for customers outside India, in their currencies
+- [x] A daily check of subscriptions against Razorpay, in case a webhook is lost (plus an hourly check of open invoices and unpaid checkouts, and a per-customer re-sync)
+- [ ] Bank transfer (NEFT/RTGS) on invoices through Razorpay Smart Collect
+- [ ] Verify phone numbers with a code
 - [x] Master metrics served from a snapshot refreshed every 6 hours (00:00, 06:00, 12:00, 18:00 UTC), so the endpoint answers at once
 - [ ] An "all time" period for the master metrics, and daily totals so each 6-hour refresh stays fast as the data grows
-- [ ] A way to change the master list without a restart, if it changes often
+- [x] Add and remove master accounts from the admin dashboard (`/admin/masters`), without a restart; `MASTER_EMAILS` only fills an empty list
+- [x] A user's profile for the admin dashboard, opened from the usage leaderboard (`GET /admin/users/:userId`, `GET /master/users/:userId`), and the leaderboard's real plan per user
+- [x] Debug mode for master accounts and the admin dashboard (`/master/debug`, `/admin/debug`): every request printed on the gateway terminal for 1 to 60 minutes, then off on its own; audited and emailed to every master account
+- [ ] Optionally leave the `/health` and `/ready` probes out of debug mode's lines, if container health checks make them too noisy
+- [x] Search users by email or name in the admin dashboard, to open a profile without the leaderboard: `GET /admin/users` (admin key only), infinite scroll with a cursor, filters by plan, account type and verified, sort by sign-up date, name or email
+- [ ] A trigram index for the user search, if the user count grows large enough for `contains` to be slow
+- [ ] Show where a master account came from (`MASTER_EMAILS` or the dashboard) and warn before removing the last one
+- [x] Keep master accounts out of the user-facing API: only `GET /master/metrics` stays as a master route, admin API keys are managed on the server with `npm run admin-keys`, and users never see a `master` field or plan unless they are one
 - [ ] A support or admin tool to change an account type (today it's changed by hand in the database)
+- [x] Terms and Conditions: versions published with an admin API key (audited, every master account emailed), accepted by users within 30 days or before first use for new users, then required on every signed-in route but the workspace and the terms routes
+- [ ] Email users when new Terms and Conditions are published, and again before their deadline
 
 ## CipSeq
 
@@ -82,6 +110,8 @@
 - [x] Add device requests to `/workspace` notifications
 - [x] Device registration and approval, with envelopes created by a background job that holds the passphrase in memory only
 - [x] Device and member revocation (soft delete all versions of the envelopes, with no rotation)
+- [x] Ask the project admin to rotate after every revocation of a device that had the group's key (member removed or left, device revoked or deleted): `KEY_ROTATION_RECOMMENDED` with `rotationReason`, until the key is rotated past the device's version or dismissed
+- [ ] Live notifications for the dashboard (server-sent events), then Web Push for installed web apps, including iPhone
 - [x] Show envelope jobs as in progress, stopped or completed, and resume a stopped one with the passphrase
 - [x] Certificate branch: port 3443, device certificates, enrol and renew, `POST /cipseq/crypto/encrypt` and `/decrypt`, Better Auth bearer plugin and fixed 1-day sessions. This is what delivers envelopes to devices, and proves a device is genuine
 - [x] TLS pin tooling (now `make pin-setup` and `make local-gateway` in the KMS repository) and docs for generating, delivering and rotating pins
@@ -116,6 +146,7 @@
 - [ ] Make `envelopeCount` on `ENVELOPES_COMPLETED` exact (it's the number missing when the job or its last resume started)
 - [ ] Test a KMS that stops during a job against the real KMS (only unit tested)
 - [x] Per-project limit on passphrase attempts in Redis (the KMS is stateless and can't count them)
+- [x] Make the full e2e suite reliable in parallel: longer e2e limits, a unique stamp per test file, and load-tolerant timing checks
 - [ ] Test rotation against a KMS that accepts the connection and never answers (a closed port is tested; the deadline and its `503` mapping are only unit tested)
 - [x] Rate-limit project, group, invitation and device routes: 60 writes a minute per user on every CipSeq and Dashboard write, and 600 requests a minute per IP on all non-auth routes
 - [ ] Tighter per-route buckets if needed (for example invitations or device registrations per hour); `@RateLimit()` takes a bucket name for this
@@ -125,14 +156,21 @@
 - [x] Archive and un-archive projects and groups (what soft delete was), and permanent delete with `confirmName`, which destroys the keys and keeps the row, with its name, for the operation records and audit trail
 - [x] Delete a device (its owner): revoked everywhere, hidden, row and revoked certificates kept
 - [x] Archived projects and groups in `GET /workspace`, for the project admin
-- [ ] Leave a group (member or acting admin)
-- [ ] Device operating system on registration (`device.os` exists, not yet set or returned)
-- [ ] Profile image link on update-user, returned in the profile and workspace
+- [x] Leave a group (member or acting admin)
+- [x] Device operating system on registration, returned on the device and in the workspace
+- [x] Keep the engine port's registration answer to the four fields installed engines accept (no `os`)
+- [ ] Engine team: send `os` at registration, and ignore unknown fields in the gateway's answers
+- [x] Profile image link on update-user, returned in the profile and workspace
+- [x] Device approval and revoke times (`approvedAt`, `revokedAt`) in the workspace
+- [ ] Decide whether the gateway should host profile images itself, so viewing a member's picture doesn't reveal the viewer's IP to a third-party host
 - [ ] Engine team: confirm the gateway can compute `itemHash` from a `CIP:` token, and make the encrypt result report mandatory, so a token can be traced to its operation
 - [ ] Statistics from the operation records (by data kind, size, outcome, MIME type, device, member and group), once the views are agreed
-- [ ] Admin dashboard statistics and admin changes to plans and limits (with billing tiers)
+- [x] Platform statistics for management: `/admin/metrics` with admin API keys (created, listed and revoked by master accounts with their password), custom date ranges, and API and engine calls, success rates, errors, latency and data by OS, a leaderboard, top endpoints, and active and inactive users and projects
+- [x] Admin dashboard statistics and admin changes to plans and limits (with billing tiers): `/admin/metrics` and `/admin/billing/plans…`, the free plan included (#49, #53, #56)
 - [ ] Project admin handover and a plan for lost passphrases (one admin per project, no recovery today)
 - [ ] Confirm with the KMS: where the master key lives and how it is backed up and rotated (the proto has no RPC to re-wrap root keys), and whether wrapped keys are bound to their project id
+- [x] Record refused access attempts and alert the admins (government proposal): a device asking for a group it isn't approved for, and a revoked, deleted or lost device used again; a notification and an email, a refusal list per group, and refusals in item history
+- [x] Device delete: "lost or stolen" (alerts the former groups' admins at once and recommends a key rotation where the device had the key) and "sign out everywhere"
 
 ## Deferred
 
@@ -143,17 +181,28 @@
 
 - [x] Health and readiness endpoints (PostgreSQL and Redis)
 - [x] Database startup check and connection-loss logging for both databases
+- [x] Keep the gateway's logs on after startup: the docs-only engine app no longer silences Nest's shared logger (debug mode, connection events and job errors printed nothing on local and dev)
 - [ ] Require SSL (`sslmode=require` or stricter) on `DATABASE_URL` and `CIPSEQ_DATABASE_URL` in production, like `rediss://` for Redis
 - [ ] Return `503` instead of `500` from Dashboard routes while a database is unreachable
 - [ ] Backups and point-in-time recovery for the CipSeq database, with a tested restore (it holds the only copy of the wrapped keys)
-- [x] Refuse to start unless both databases, Redis, the KMS and the SMTP server can all be reached, with an exit code per dependency (10–14)
+- [x] Refuse to start unless both databases, Redis and the KMS can all be reached, with an exit code per dependency (10–13)
+- [x] Start without the SMTP server, wait up to 45 seconds for a slow one, and try a failed email once more
+- [x] Show what is wrong with SMTP in `GET /ready` (`smtp`), without making the instance unready
+- [ ] Find out why the SMTP provider sometimes takes 25 to 30 seconds to log in, or change provider
+- [x] Environment template for Coolify (`env.coolify`): every mandatory and optional variable, described
 - [x] One log line when any dependency's connection is lost and one when it's back (SMTP watched too), recorded in a `systemEvent` table apart from the user audit trail
 - [ ] Retention for `systemEvent` rows, and a read API or dashboard for them
 - [ ] Alert someone (email or a monitoring hook) when a dependency stays down, rather than only logging it
 - [ ] Compress responses before production (`/workspace` was 2.26 MB for 10,000 members and devices, 102 KB gzipped)
-- [ ] Decide whether the public `/ready` response should name its dependencies (`database`, `cipseq`, `redis`, `kms`)
+- [ ] Decide whether the public `/ready` response should name its dependencies (`database`, `cipseq`, `redis`, `kms`, `smtp`)
 - [x] OpenAPI / Swagger documentation (`/api/v1/docs`, not served in production)
+- [x] Engine listener routes and desktop sign-in in the Swagger docs, with every optional field; auth routes that can't work here left out
 - [ ] Drop the accepted `glob`/`minimatch` advisories (GHSA-3g3m-2fjr-6pw4, GHSA-g3hv-75wg-m249) once `@fastify/static` moves to glob 14; they only affect a startup glob over Swagger UI's own files
 - [x] Container entrypoint that applies both databases' migrations on every start, then starts the gateway (exit 20/21 if migrations fail)
 - [ ] Confirm on Coolify that a deploy reaches `healthy` with the `/api/v1/health` check (not tested locally: the local KMS isn't reachable from a container)
 - [ ] CI pipeline (lint, test, build, and building the Docker image)
+- [x] Postman load test (`postman/performance/`): setup collection (sign in, lift and restore the rate limits) and a read-heavy load collection
+- [ ] Database pool settings (`DATABASE_POOL_MAX`, `CIPSEQ_DATABASE_POOL_MAX`, the wait for a connection): a local load test at 2,000 virtual users filled node-postgres's default 10 connections, and requests failed with `timeout exceeded when trying to connect`
+- [ ] Answer a full database pool with `503` on every route (today most routes answer `500` with a stack trace in the log), and log the short reason instead of only `Error`
+- [ ] Don't report a database as lost while its pool is only busy: the heartbeat waits in the same queue as requests and timed out under load, logging and recording a false outage
+- [ ] Run a load test on staging from another machine or Postman's cloud runner, once staging exists

@@ -27,7 +27,7 @@ import {
   OPEN_INVITATION_STATUSES,
   toInvitationResponse,
 } from '../cipseq/invitations.controller.js';
-import { planLimitsFor } from '../cipseq/plan-limits.js';
+import { ownPlanLimits, planLimitsFor } from '../cipseq/plan-limits.js';
 import {
   PROJECT_FIELDS,
   projectsOf,
@@ -44,13 +44,30 @@ import {
 } from '../dashboard/settings.dto.js';
 import { cipseqPrisma } from '../lib/cipseq-prisma.js';
 import { prisma } from '../lib/prisma.js';
+import { TermsExempt } from '../terms/terms-exempt.decorator.js';
+import { pendingTerms, type TermsStatus } from '../terms/terms.js';
 import {
   type DeviceCertificateState,
+  type RotationReasonValue,
   WorkspaceNotification,
   WorkspaceResponse,
 } from './workspace.dto.js';
 
 const logger = new Logger('Workspace');
+
+interface RotationRecommendation {
+  deviceId: string;
+  groupId: string;
+  keyVersion: number;
+  reason: RotationReasonValue;
+  createdAt: Date;
+  device: {
+    name: string | null;
+    os: WorkspaceNotification['deviceOs'];
+    userId: string;
+  };
+  group: { name: string; projectId: string };
+}
 
 function certificateState(certificate: {
   notAfter: Date;
@@ -64,6 +81,12 @@ function certificateState(certificate: {
     return 'EXPIRED';
   }
   return certificate.supersededAt ? 'SUPERSEDED' : 'ACTIVE';
+}
+
+// reviewedAt is set by an approval or a rejection. A REVOKED row has it only
+// if it was approved before, since revoking a pending row doesn't review it.
+function approvedAt(status: string, reviewedAt: Date | null): Date | null {
+  return status === 'APPROVED' || status === 'REVOKED' ? reviewedAt : null;
 }
 
 // Everything the signed-in user is a part of. Scoped in the queries themselves,
@@ -144,6 +167,9 @@ async function loadCipSeq(
     latestEnvelopes,
     ownDevices,
     certificateNotices,
+    refusalNotices,
+    rotationCandidates,
+    revocationCandidates,
   ] = await Promise.all([
     managedGroupIds.length === 0
       ? []
@@ -190,7 +216,9 @@ async function loadCipSeq(
             status: true,
             createdAt: true,
             reviewedAt: true,
-            device: { select: { id: true, name: true, userId: true } },
+            device: {
+              select: { id: true, name: true, os: true, userId: true },
+            },
           },
         }),
     managedGroupIds.length === 0
@@ -206,8 +234,10 @@ async function loadCipSeq(
       select: {
         id: true,
         name: true,
+        os: true,
         status: true,
         createdAt: true,
+        revokedAt: true,
         groups: {
           where: { group: { archivedAt: null, project: { archivedAt: null } } },
           // Newest first: a group's earlier rows are history.
@@ -215,6 +245,8 @@ async function loadCipSeq(
           select: {
             groupId: true,
             status: true,
+            reviewedAt: true,
+            revokedAt: true,
             group: { select: { name: true, projectId: true } },
           },
         },
@@ -244,7 +276,118 @@ async function loadCipSeq(
         createdAt: true,
       },
     }),
+    // Not tied to UserSettings.securityAlerts either. Nothing for archived groups.
+    cipseqPrisma.accessRefusalNotice.findMany({
+      where: {
+        recipientUserId: user.id,
+        dismissedAt: null,
+        OR: [
+          { groupId: null },
+          { group: { archivedAt: null, project: { archivedAt: null } } },
+        ],
+      },
+      orderBy: { createdAt: 'desc' },
+      select: {
+        id: true,
+        reason: true,
+        deviceId: true,
+        groupId: true,
+        attemptCount: true,
+        createdAt: true,
+        lastAttemptAt: true,
+        device: { select: { name: true, os: true, userId: true } },
+        group: {
+          select: { name: true, project: { select: { id: true, name: true } } },
+        },
+      },
+    }),
+    // Narrowed to groups whose key is still the lost device's below.
+    adminProjectIds.length === 0
+      ? []
+      : cipseqPrisma.deviceFormerGroup.findMany({
+          where: {
+            keyVersion: { not: null },
+            rotationDismissedAt: null,
+            device: { lostAt: { not: null } },
+            group: {
+              projectId: { in: adminProjectIds },
+              archivedAt: null,
+              project: { archivedAt: null },
+            },
+          },
+          select: {
+            deviceId: true,
+            groupId: true,
+            keyVersion: true,
+            device: {
+              select: { name: true, os: true, userId: true, lostAt: true },
+            },
+            group: {
+              select: {
+                name: true,
+                projectId: true,
+                keys: { select: { currentGdekVersion: true } },
+              },
+            },
+          },
+        }),
+    // A device that had the key lost its access (src/cipseq/revocations.ts).
+    // Narrowed below like the lost devices.
+    adminProjectIds.length === 0
+      ? []
+      : cipseqPrisma.keyRotationRecommendation.findMany({
+          where: {
+            projectId: { in: adminProjectIds },
+            dismissedAt: null,
+            group: { archivedAt: null, project: { archivedAt: null } },
+          },
+          select: {
+            deviceId: true,
+            groupId: true,
+            keyVersion: true,
+            reason: true,
+            createdAt: true,
+            device: { select: { name: true, os: true, userId: true } },
+            group: {
+              select: {
+                name: true,
+                projectId: true,
+                keys: { select: { currentGdekVersion: true } },
+              },
+            },
+          },
+        }),
   ]);
+
+  // One per group and device, while the group's key is still one the device
+  // had. A lost device's own recommendation wins over its revocation's.
+  const stillCurrent = (
+    keyVersion: number | null,
+    keys: { currentGdekVersion: number } | null,
+  ): keyVersion is number =>
+    keyVersion !== null &&
+    keys !== null &&
+    keys.currentGdekVersion <= keyVersion;
+  const rotationsByKey = new Map<string, RotationRecommendation>();
+  for (const row of revocationCandidates) {
+    if (stillCurrent(row.keyVersion, row.group.keys)) {
+      rotationsByKey.set(`${row.groupId}:${row.deviceId}`, {
+        ...row,
+        keyVersion: row.keyVersion,
+      });
+    }
+  }
+  for (const row of rotationCandidates) {
+    if (stillCurrent(row.keyVersion, row.group.keys) && row.device.lostAt) {
+      rotationsByKey.set(`${row.groupId}:${row.deviceId}`, {
+        ...row,
+        keyVersion: row.keyVersion,
+        reason: 'DEVICE_LOST',
+        createdAt: row.device.lostAt,
+      });
+    }
+  }
+  const rotations = [...rotationsByKey.values()];
 
   const latestByDevice = new Map(
     latestEnvelopes.map((envelope) => [
@@ -262,6 +405,8 @@ async function loadCipSeq(
       ...openInvitations.map(({ invitedByUserId }) => invitedByUserId),
       ...received.map(({ invitedByUserId }) => invitedByUserId),
       ...groupDevices.map(({ device }) => device.userId),
+      ...refusalNotices.map(({ device }) => device.userId),
+      ...rotations.map(({ device }) => device.userId),
     ]),
   ];
   const users =
@@ -269,7 +414,7 @@ async function loadCipSeq(
       ? []
       : await prisma.user.findMany({
           where: { id: { in: userIds } },
-          select: { id: true, name: true, email: true },
+          select: { id: true, name: true, email: true, image: true },
         });
   const usersById = new Map(users.map((found) => [found.id, found]));
   const nameOf = (userId: string) => usersById.get(userId)?.name ?? null;
@@ -376,15 +521,18 @@ async function loadCipSeq(
               ...member,
               name: usersById.get(member.userId)?.name ?? null,
               email: usersById.get(member.userId)?.email ?? null,
+              image: usersById.get(member.userId)?.image ?? null,
             })),
             pendingInvitations: invitations.map((invitation) =>
               toInvitationResponse(invitation, project.id),
             ),
-            devices: devices.map(({ device, status }) => ({
+            devices: devices.map(({ device, status, reviewedAt }) => ({
               deviceId: device.id,
               name: device.name,
+              os: device.os,
               userId: device.userId,
               status,
+              approvedAt: approvedAt(status, reviewedAt),
               latestEnvelopeVersion: latestEnvelopeVersion(group.id, device.id),
             })),
           });
@@ -443,6 +591,56 @@ async function loadCipSeq(
     });
   }
 
+  // A lost-device report no attempt has followed yet is DEVICE_LOST; once one
+  // has, it counts attempts like any other refusal.
+  for (const notice of refusalNotices) {
+    const project = notice.group?.project;
+    notifications.push({
+      type: notice.attemptCount === 0 ? 'DEVICE_LOST' : 'ACCESS_REFUSED',
+      id: notice.id,
+      refusalReason: notice.reason,
+      deviceId: notice.deviceId,
+      deviceName: notice.device.name,
+      deviceOs: notice.device.os,
+      deviceUserName: nameOf(notice.device.userId),
+      ...(notice.groupId &&
+        notice.group &&
+        project && {
+          projectId: project.id,
+          projectName: project.name,
+          groupId: notice.groupId,
+          groupName: notice.group.name,
+        }),
+      ...(notice.attemptCount > 0 && {
+        attemptCount: notice.attemptCount,
+        ...(notice.lastAttemptAt && { lastAttemptAt: notice.lastAttemptAt }),
+      }),
+      createdAt: notice.createdAt,
+    });
+  }
+
+  for (const rotation of rotations) {
+    const project = projectsById.get(rotation.group.projectId);
+    if (!project) {
+      continue;
+    }
+    notifications.push({
+      type: 'KEY_ROTATION_RECOMMENDED',
+      id: rotation.deviceId,
+      projectId: project.id,
+      projectName: project.name,
+      groupId: rotation.groupId,
+      groupName: rotation.group.name,
+      deviceId: rotation.deviceId,
+      deviceName: rotation.device.name,
+      deviceOs: rotation.device.os,
+      deviceUserName: nameOf(rotation.device.userId),
+      keyVersion: rotation.keyVersion,
+      rotationReason: rotation.reason,
+      createdAt: rotation.createdAt,
+    });
+  }
+
   // A closed row stays as history, so only each group's newest row counts.
   const devices = ownDevices.map((device) => {
     const seen = new Set<string>();
@@ -450,8 +648,10 @@ async function loadCipSeq(
     return {
       id: device.id,
       name: device.name,
+      os: device.os,
       status: device.status,
       createdAt: device.createdAt,
+      revokedAt: device.revokedAt,
       certificate: certificate
         ? {
             serialNumber: certificate.serialNumber,
@@ -470,6 +670,8 @@ async function loadCipSeq(
             groupId: row.groupId,
             groupName: row.group.name,
             status: row.status,
+            approvedAt: approvedAt(row.status, row.reviewedAt),
+            revokedAt: row.revokedAt,
           },
         ];
       }),
@@ -480,9 +682,31 @@ async function loadCipSeq(
   return { projects: responseProjects, devices, notifications };
 }
 
+// The newest notifications come first, as in loadCipSeq().
+function withTermsNotice(
+  notifications: WorkspaceNotification[],
+  pending: TermsStatus | null,
+): WorkspaceNotification[] {
+  if (!pending) {
+    return notifications;
+  }
+  const notice: WorkspaceNotification = {
+    type: 'TERMS_ACCEPTANCE_REQUIRED',
+    id: pending.terms.id,
+    termsVersion: pending.terms.version,
+    acceptBy: pending.acceptBy,
+    createdAt: pending.terms.publishedAt,
+  };
+  return [...notifications, notice].sort(
+    (a, b) => b.createdAt.getTime() - a.createdAt.getTime(),
+  );
+}
+
 @ApiTags('workspace')
 @ApiCookieAuth()
 @ApiUnauthorizedResponse({ description: 'No valid session' })
+// Still served once the terms are overdue, so the frontend can ask for them.
+@TermsExempt()
 @Controller('workspace')
 export class WorkspaceController {
   // One read for sign-in and page load. It is all or nothing, so a client never
@@ -496,7 +720,7 @@ export class WorkspaceController {
   @Get()
   async get(@CurrentUser() user: AuthUser): Promise<WorkspaceResponse> {
     try {
-      const [settings, account, limits, cipseq] = await Promise.all([
+      const [settings, account, limits, cipseq, terms] = await Promise.all([
         prisma.userSettings.findUnique({
           where: { userId: user.id },
           select: SETTINGS_FIELDS,
@@ -504,12 +728,17 @@ export class WorkspaceController {
         loadAccountType(user.id),
         planLimitsFor(user),
         loadCipSeq(user),
+        pendingTerms(user),
       ]);
       return {
         profile: toProfileResponse(user),
         settings: settings ?? DEFAULT_SETTINGS,
-        account: { ...toAccountTypeSummary(account), limits },
+        account: {
+          ...toAccountTypeSummary(account),
+          limits: ownPlanLimits(limits),
+        },
         ...cipseq,
+        notifications: withTermsNotice(cipseq.notifications, terms),
       };
     } catch (error) {
       logger.error(

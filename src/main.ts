@@ -10,16 +10,31 @@ import { engineEnabled, startEngineApp } from './engine/engine-app.js';
 import { engineTlsOptions } from './engine/engine-tls.js';
 import { startConnectionEvents } from './lib/connection-events.js';
 import { mailer } from './lib/mailer.js';
+import { scheduleInvoiceRenewals } from './billing/company-billing.js';
+import { ensureFreePlan } from './billing/paid-plan.js';
+import { startRateLimitSwitch } from './admin/rate-limit-switch.js';
+import { startDebugMode } from './master/debug-mode.js';
+import { startMasterAccounts } from './master/master-accounts.js';
+import { scheduleReconciliation } from './billing/reconcile.js';
 import { scheduleMasterMetricsRefresh } from './master/master-metrics-snapshot.js';
 import { checkDependenciesOnStartup } from './lib/startup-checks.js';
 import { setupOpenApi } from './openapi.js';
 
 async function bootstrap() {
-  // Exits with 10–14 if a database, Redis, the KMS or SMTP is unreachable.
+  // Exits with 10–13 if a database, Redis or the KMS is unreachable.
   await checkDependenciesOnStartup();
   // From here on, an outage is logged once each way and recorded.
   startConnectionEvents();
+  // Never waited for: the gateway starts without SMTP and reports it.
   mailer.startWatch();
+  // Filled from MASTER_EMAILS and FREE_PLAN_MAX_* the first time only; after
+  // that both are managed from the admin dashboard.
+  await startMasterAccounts();
+  await ensureFreePlan();
+  // Off until a master account turns it on; never stops the gateway.
+  await startDebugMode();
+  // Lifted only on a staging server that allows it; never stops the gateway.
+  await startRateLimitSwitch();
 
   // Created first, because AppModule is what validates the environment.
   const app = await NestFactory.create<NestFastifyApplication>(
@@ -27,6 +42,8 @@ async function bootstrap() {
     new FastifyAdapter(),
     {
       instrument: ObserveInstrument,
+      // The billing webhook checks Razorpay's signature over the exact bytes.
+      rawBody: true,
     },
   );
 
@@ -48,6 +65,8 @@ async function bootstrap() {
   watchCertificateExpiry();
   // Now if the stored snapshot is old, then at 00:00, 06:00, 12:00 and 18:00 UTC.
   scheduleMasterMetricsRefresh();
+  scheduleInvoiceRenewals();
+  scheduleReconciliation();
 }
 
 await bootstrap();

@@ -31,10 +31,11 @@ model Project {
   // envelopeDelivery and the audit trail refer to it.
   deletedAt   DateTime?
 
-  keys        ProjectKeys?
-  keyVersions ProjectKeyVersion[]
-  groups      Group[]
-  deliveries  EnvelopeDelivery[]
+  keys           ProjectKeys?
+  keyVersions    ProjectKeyVersion[]
+  groups         Group[]
+  deliveries     EnvelopeDelivery[]
+  accessRefusals AccessRefusal[]
 
   // The master metrics count archives and deletions per period.
   @@index([archivedAt])
@@ -99,15 +100,19 @@ model Group {
   // refer to it.
   deletedAt   DateTime?
 
-  project     Project            @relation(fields: [projectId], references: [id])
-  keys        GroupKeys?
-  keyVersions GroupKeyVersion[]
-  members     GroupMember[]
-  invitations GroupInvitation[]
-  devices     GroupDevice[]
-  envelopes   DeviceEnvelope[]
-  envelopeJob EnvelopeJob?
-  deliveries  EnvelopeDelivery[]
+  project                 Project                     @relation(fields: [projectId], references: [id])
+  keys                    GroupKeys?
+  keyVersions             GroupKeyVersion[]
+  members                 GroupMember[]
+  invitations             GroupInvitation[]
+  devices                 GroupDevice[]
+  envelopes               DeviceEnvelope[]
+  envelopeJob             EnvelopeJob?
+  deliveries              EnvelopeDelivery[]
+  accessRefusals          AccessRefusal[]
+  refusalNotices          AccessRefusalNotice[]
+  formerDevices           DeviceFormerGroup[]
+  rotationRecommendations KeyRotationRecommendation[]
 
   @@index([projectId])
   @@index([archivedAt])
@@ -226,16 +231,24 @@ model Device {
   // Null for a device registered before this field, or by an engine that
   // doesn't send it.
   os            DeviceOs?
+  // The owner deleted it as lost or stolen. Its former groups' admins were
+  // alerted, a key rotation is recommended where it had the key, and later
+  // attempts from it are recorded as DEVICE_LOST.
+  lostAt        DateTime?
   createdAt     DateTime     @default(now())
   // The last version the engine reported (X-Cipseq-Engine-Version on an envelope
   // fetch). Written only when it changes. Null until a new engine reports one.
   engineVersion String?
 
-  groups              GroupDevice[]
-  envelopes           DeviceEnvelope[]
-  certificates        DeviceCertificate[]
-  certificateAttempts DeviceCertificateAttempt[]
-  deliveries          EnvelopeDelivery[]
+  groups                  GroupDevice[]
+  envelopes               DeviceEnvelope[]
+  certificates            DeviceCertificate[]
+  certificateAttempts     DeviceCertificateAttempt[]
+  deliveries              EnvelopeDelivery[]
+  accessRefusals          AccessRefusal[]
+  refusalNotices          AccessRefusalNotice[]
+  formerGroups            DeviceFormerGroup[]
+  rotationRecommendations KeyRotationRecommendation[]
 
   @@index([userId])
   @@map("device")
@@ -516,6 +529,130 @@ model EnvelopeDelivery {
   @@map("envelopeDelivery")
 }
 
+enum AccessRefusalReason {
+  // A device asked for the key of a live group it isn't approved for.
+  NOT_APPROVED_FOR_GROUP
+  // A revoked or deleted device was used again.
+  DEVICE_REMOVED
+  // A device its owner deleted as lost or stolen was used again. On a notice
+  // with no attempts yet, it's the alert sent when the device was reported.
+  DEVICE_LOST
+}
+
+// One refused attempt, kept like envelopeDelivery (src/cipseq/access-refusals.ts).
+// A removed or lost device writes one row per group it was in, or one without a
+// group if it was in none. Throttled per device, so a retrying engine can't fill
+// the table.
+model AccessRefusal {
+  id                String              @id @default(uuid(7)) @db.Uuid
+  reason            AccessRefusalReason
+  // Better Auth user id: the session user, or for a removed device, its owner.
+  userId            String
+  deviceId          String
+  groupId           String?             @db.Uuid
+  projectId         String?             @db.Uuid
+  // Only for NOT_APPROVED_FOR_GROUP.
+  operation         CryptoOperation?
+  // The engine's claim, for item history. Never logged or audited.
+  itemHash          String?
+  certificateSerial String
+  createdAt         DateTime            @default(now())
+
+  device  Device   @relation(fields: [deviceId], references: [id])
+  group   Group?   @relation(fields: [groupId], references: [id])
+  project Project? @relation(fields: [projectId], references: [id])
+
+  @@index([groupId, createdAt])
+  @@index([deviceId, createdAt])
+  @@index([itemHash])
+  @@map("accessRefusal")
+}
+
+// One alert for one recipient, shown in GET /workspace until dismissed. Later
+// attempts from the same device for the same group add to it. A partial unique
+// index in the migration allows one open notice per recipient, device and group
+// (or no group). Written under the device lock.
+model AccessRefusalNotice {
+  id              String              @id @default(uuid(7)) @db.Uuid
+  // Better Auth user id.
+  recipientUserId String
+  reason          AccessRefusalReason
+  deviceId        String
+  // Null for the owner's notice about their removed device.
+  groupId         String?             @db.Uuid
+  projectId       String?             @db.Uuid
+  // 0 for a lost-device report that no attempt has followed yet.
+  attemptCount    Int                 @default(0)
+  createdAt       DateTime            @default(now())
+  lastAttemptAt   DateTime?
+  dismissedAt     DateTime?
+
+  device Device @relation(fields: [deviceId], references: [id])
+  group  Group? @relation(fields: [groupId], references: [id])
+
+  @@index([recipientUserId, dismissedAt])
+  @@index([groupId])
+  @@map("accessRefusalNotice")
+}
+
+// The groups a deleted device had been approved for, saved when it's deleted
+// (which removes its approvals), so its former groups' admins can still be
+// alerted. Removed with the group.
+model DeviceFormerGroup {
+  deviceId            String
+  groupId             String    @db.Uuid
+  projectId           String    @db.Uuid
+  // The newest key version the device had an envelope for. Null if it never
+  // got one, so it never had the key.
+  keyVersion          Int?
+  // The project admin dismissed the key rotation recommendation.
+  rotationDismissedAt DateTime?
+  createdAt           DateTime  @default(now())
+
+  device Device @relation(fields: [deviceId], references: [id])
+  group  Group  @relation(fields: [groupId], references: [id])
+
+  @@id([deviceId, groupId])
+  @@index([groupId])
+  @@map("deviceFormerGroup")
+}
+
+// Why a group's key should be rotated: a device that had it lost its access
+// (src/cipseq/revocations.ts). A lost device's recommendation comes from
+// DeviceFormerGroup instead.
+enum RotationReason {
+  MEMBER_REMOVED
+  MEMBER_LEFT
+  DEVICE_REVOKED
+  DEVICE_DELETED
+}
+
+// The project admin is asked to rotate a group's key after a device that had
+// an envelope for it lost its access. Shown in GET /workspace until the key is
+// rotated past keyVersion, or dismissed. One row per group and device: a new
+// revocation of the same device raises it again. Removed with the group
+// (deletions.ts). The cascades only matter to test cleanup: groups and
+// devices are never really deleted, their rows stay.
+model KeyRotationRecommendation {
+  groupId         String         @db.Uuid
+  deviceId        String
+  projectId       String         @db.Uuid
+  reason          RotationReason
+  // The newest key version the device had an envelope for.
+  keyVersion      Int
+  revokedByUserId String
+  createdAt       DateTime       @default(now())
+  dismissedAt     DateTime?
+
+  group  Group  @relation(fields: [groupId], references: [id], onDelete: Cascade)
+  device Device @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+
+  @@id([groupId, deviceId])
+  @@index([projectId, dismissedAt])
+  @@index([deviceId])
+  @@map("keyRotationRecommendation")
+}
+
 // The latest GET /master/metrics response, computed in the background at
 // 00:00, 06:00, 12:00 and 18:00 UTC (src/master/master-metrics-snapshot.ts).
 // One row, id "master", overwritten each time. Counts only, no user data.
@@ -527,4 +664,427 @@ model MasterMetricsSnapshot {
   updatedAt   DateTime @updatedAt
 
   @@map("masterMetricsSnapshot")
+}
+
+// A key for GET /admin/metrics, for management dashboards with no CipSeQ
+// account. Master accounts create, list and revoke keys, entering their
+// password each time (src/master/admin-keys.ts). The key itself is shown once
+// and never stored: only its SHA-256, which is enough for 32 random bytes.
+model AdminApiKey {
+  id              String    @id @default(uuid(7)) @db.Uuid
+  name            String
+  // Hex SHA-256 of the whole key.
+  keyHash         String    @unique
+  // The key's first characters, so a list can show which key is which.
+  keyPrefix       String
+  // Better Auth user ids.
+  createdByUserId String
+  createdAt       DateTime  @default(now())
+  // Updated at most once a minute.
+  lastUsedAt      DateTime?
+  revokedAt       DateTime?
+  revokedByUserId String?
+
+  @@map("adminApiKey")
+}
+
+enum RequestListener {
+  MAIN
+  ENGINE
+}
+
+// Requests per hour, route template and status, for the platform statistics.
+// Counted in memory and added here every minute (src/lib/request-stats.ts).
+// The route is the template, never the path, so it holds no ids.
+model ApiRequestStat {
+  hour     DateTime
+  listener RequestListener
+  method   String
+  route    String
+  status   Int
+  count    BigInt          @default(0)
+  // The gateway's own handling time, summed.
+  totalMs  BigInt          @default(0)
+
+  // Starts with the hour, so it also serves the range queries.
+  @@id([hour, listener, method, route, status])
+  @@map("apiRequestStat")
+}
+
+// Billing (src/billing/, README "Billing"). Paid tiers are managed with an admin
+// API key; anyone without a live paid subscription is on the free plan, whose
+// limits are the FREE_PLAN_MAX_* variables. Card and UPI details never reach
+// the gateway: payment happens in the provider's checkout.
+
+enum BillingProvider {
+  RAZORPAY
+}
+
+enum BillingPeriod {
+  MONTHLY
+  YEARLY
+}
+
+// Which accounts a tier is for (the auth database's account type). A company
+// tier's price is per seat.
+enum BillingAccountType {
+  INDIVIDUAL
+  COMPANY
+}
+
+// How a price is paid. AUTOPAY: a provider subscription, charged automatically
+// each period. INVOICE: the gateway issues an invoice each period (company
+// seats: Razorpay can't change a subscription's quantity in India).
+enum BillingCollection {
+  AUTOPAY
+  INVOICE
+}
+
+// SUBSCRIPTION_CHARGE: the provider's invoice for an AUTOPAY charge. PERIOD: a
+// period of an INVOICE subscription. SEATS: seats added during a period.
+enum BillingInvoiceKind {
+  SUBSCRIPTION_CHARGE
+  PERIOD
+  SEATS
+}
+
+enum SeatChangeEffect {
+  NOW
+  NEXT_PERIOD
+}
+
+// A paid tier and its limits. Null means unlimited. A limit change applies to
+// every subscriber at once.
+model BillingPlan {
+  id                     String             @id @default(uuid(7)) @db.Uuid
+  // Unique and never changed, for the frontend to recognise a tier.
+  code                   String             @unique
+  name                   String
+  description            String?
+  maxProjects            Int?
+  maxGroupsPerProject    Int?
+  maxPeoplePerGroup      Int?
+  maxDevices             Int?
+  maxEncryptionsPerMonth Int?
+  maxDecryptionsPerMonth Int?
+  accountType            BillingAccountType @default(INDIVIDUAL)
+  // Inactive tiers aren't offered; existing subscribers keep them.
+  active                 Boolean            @default(true)
+  sortOrder              Int                @default(0)
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  prices                 BillingPrice[]
+
+  @@map("billingPlan")
+}
+
+// A price of a tier. Never edited, because the provider's plan can't be: a new
+// price is a new row, and subscribers stay on the one they chose.
+model BillingPrice {
+  id             String            @id @default(uuid(7)) @db.Uuid
+  planId         String            @db.Uuid
+  plan           BillingPlan       @relation(fields: [planId], references: [id], onDelete: Restrict)
+  period         BillingPeriod
+  // ISO 4217, upper case. INR only for now.
+  currency       String
+  // In the currency's smallest unit (paise for INR), tax included. Per seat
+  // for a company tier.
+  amountMinor    BigInt
+  provider       BillingProvider
+  collection     BillingCollection @default(AUTOPAY)
+  // The provider's plan id (Razorpay: plan_…). Set exactly for AUTOPAY (a
+  // hand-written CHECK).
+  providerPlanId String?           @unique
+  // A negotiated price: offered only to this account (Better Auth user id),
+  // never listed.
+  forUserId      String?
+  active         Boolean           @default(true)
+  createdAt      DateTime          @default(now())
+  subscriptions  Subscription[]
+
+  @@index([planId])
+  @@map("billingPrice")
+}
+
+// Who pays, as the provider knows them. GSTIN and the state are for GST
+// invoices (place of supply).
+model BillingCustomer {
+  // Better Auth user id.
+  userId             String          @id
+  provider           BillingProvider
+  providerCustomerId String          @unique
+  gstin              String?
+  // GST state code of the billing address, such as "27" (Maharashtra).
+  billingState       String
+  createdAt          DateTime        @default(now())
+  updatedAt          DateTime        @updatedAt
+
+  @@map("billingCustomer")
+}
+
+// The provider's statuses. CREATED: checkout not finished. AUTHENTICATED:
+// mandate set up, first charge pending. PENDING: a renewal failed and is being
+// retried. HALTED: the retries ran out.
+enum SubscriptionStatus {
+  CREATED
+  AUTHENTICATED
+  ACTIVE
+  PENDING
+  HALTED
+  PAUSED
+  CANCELLED
+  COMPLETED
+  EXPIRED
+}
+
+// One live subscription per user: a hand-written partial unique index in the
+// migration covers CREATED, AUTHENTICATED, ACTIVE and PENDING. Changed only from
+// the provider's own state (a signed webhook, or a fetch from its API), never
+// from what the browser says.
+//
+// An INVOICE subscription has no provider subscription: the gateway issues an
+// invoice each period, and the invoice.paid webhook starts or extends it.
+model Subscription {
+  id                     String             @id @default(uuid(7)) @db.Uuid
+  // Better Auth user id.
+  userId                 String
+  priceId                String             @db.Uuid
+  price                  BillingPrice       @relation(fields: [priceId], references: [id], onDelete: Restrict)
+  provider               BillingProvider
+  collection             BillingCollection  @default(AUTOPAY)
+  // Set exactly for AUTOPAY (a hand-written CHECK).
+  providerSubscriptionId String?            @unique
+  status                 SubscriptionStatus @default(CREATED)
+  // Seats paid for (1 for an individual tier). Raised only by a paid SEATS
+  // invoice, or at once with payment terms.
+  seats                  Int                @default(1)
+  // A lower count chosen for the next period, used by its invoice.
+  nextSeats              Int?
+  // INVOICE only. 0: paid in advance. N: active once an invoice is issued,
+  // due N days later.
+  paymentTermsDays       Int                @default(0)
+  currentPeriodStart     DateTime?
+  currentPeriodEnd       DateTime?
+  // Set when the user cancels: the subscription ends with the paid period.
+  cancelAtPeriodEnd      Boolean            @default(false)
+  cancelledAt            DateTime?
+  endedAt                DateTime?
+  // The provider's time for the state stored here, so an older webhook that
+  // arrives late never overwrites a newer state.
+  providerStateAt        DateTime?
+  createdAt              DateTime           @default(now())
+  updatedAt              DateTime           @updatedAt
+  invoices               BillingInvoice[]
+  seatChanges            SeatChange[]
+
+  @@index([userId, status])
+  @@map("subscription")
+}
+
+// An invoice. SUBSCRIPTION_CHARGE rows come from the provider's webhook; PERIOD
+// and SEATS rows are created when the gateway issues them (status `issued`) and
+// updated by the webhook (`paid`, `expired`) or by the gateway (`cancelled`).
+// invoiceUrl is the provider's hosted GST invoice. Never deleted.
+model BillingInvoice {
+  id                String             @id @default(uuid(7)) @db.Uuid
+  subscriptionId    String             @db.Uuid
+  subscription      Subscription       @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  userId            String
+  kind              BillingInvoiceKind @default(SUBSCRIPTION_CHARGE)
+  providerInvoiceId String             @unique
+  // The provider's order for the invoice, for Checkout (Razorpay: order_…).
+  providerOrderId   String?
+  providerPaymentId String?
+  amountMinor       BigInt
+  taxMinor          BigInt?
+  currency          String
+  status            String
+  // PERIOD: the seats it pays for. SEATS: the seats added.
+  seats             Int?
+  periodStart       DateTime?
+  periodEnd         DateTime?
+  dueAt             DateTime?
+  // When the reminder for an unpaid invoice was sent, so it's sent once.
+  remindedAt        DateTime?
+  invoiceUrl        String?
+  paidAt            DateTime?
+  createdAt         DateTime           @default(now())
+  seatChanges       SeatChange[]
+  refunds           BillingRefund[]
+
+  // A hand-written partial unique index on (subscriptionId, periodStart) for
+  // PERIOD rows, so a period is never invoiced twice.
+  @@index([userId, createdAt])
+  @@index([subscriptionId, kind, status])
+  @@map("billingInvoice")
+}
+
+// Each change of seats, and the invoice that pays for it. Never edited.
+model SeatChange {
+  id                String           @id @default(uuid(7)) @db.Uuid
+  subscriptionId    String           @db.Uuid
+  subscription      Subscription     @relation(fields: [subscriptionId], references: [id], onDelete: Restrict)
+  fromSeats         Int
+  toSeats           Int
+  effective         SeatChangeEffect
+  invoiceId         String?          @db.Uuid
+  invoice           BillingInvoice?  @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  // Better Auth user id: the company admin, or the master account behind an
+  // admin API key.
+  requestedByUserId String
+  createdAt         DateTime         @default(now())
+
+  @@index([subscriptionId, createdAt])
+  @@map("seatChange")
+}
+
+// Each webhook event, stored once, so a resent event changes nothing twice.
+// Never the payload: it carries contact details and card hints.
+model PaymentEvent {
+  provider          BillingProvider
+  eventId           String
+  type              String
+  // The subscription it was about, when there is one.
+  subscriptionId    String?
+  // The payment it was about (Razorpay: pay_…), so support can find a failed
+  // payment by its id.
+  providerPaymentId String?
+  // Better Auth user id of the customer, when the event names something of
+  // theirs (payment.failed for an invoice the gateway issued).
+  userId            String?
+  receivedAt        DateTime        @default(now())
+
+  @@id([provider, eventId])
+  @@index([receivedAt])
+  @@index([providerPaymentId])
+  @@index([userId, receivedAt])
+  @@map("paymentEvent")
+}
+
+// Why a refund was made. DUPLICATE: paid twice for one thing. PAID_AFTER_END:
+// paid for a plan that had already ended. NOT_ACTIVATED: charged, and the
+// customer gave up waiting. WRONG_AMOUNT: charged more than agreed.
+enum RefundReason {
+  DUPLICATE
+  PAID_AFTER_END
+  NOT_ACTIVATED
+  WRONG_AMOUNT
+  GOODWILL
+  OTHER
+}
+
+// GATEWAY: made through POST /admin/billing/refunds. PROVIDER_DASHBOARD: made
+// on the provider's own dashboard, and learnt from its webhook.
+enum RefundSource {
+  GATEWAY
+  PROVIDER_DASHBOARD
+}
+
+// A refund of a captured payment (src/billing/refunds.ts). Created as
+// `requested` before the provider is called, and its id is the provider's
+// `receipt`, so a lost answer is found again instead of refunding twice. Then
+// `pending`, `processed` or `failed`, from the provider. Never deleted.
+model BillingRefund {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  provider          BillingProvider
+  // Razorpay: rfnd_…
+  providerRefundId  String?         @unique
+  providerPaymentId String
+  invoiceId         String?         @db.Uuid
+  invoice           BillingInvoice? @relation(fields: [invoiceId], references: [id], onDelete: Restrict)
+  subscriptionId    String?         @db.Uuid
+  // Better Auth user id of the customer.
+  userId            String
+  amountMinor       BigInt
+  currency          String
+  status            String
+  reason            RefundReason
+  // Internal, for the master accounts. Never shown to the customer.
+  note              String?
+  source            RefundSource
+  // The master account that approved it; null when made on the provider's
+  // dashboard.
+  requestedByUserId String?
+  alertId           String?         @db.Uuid
+  createdAt         DateTime        @default(now())
+  processedAt       DateTime?
+  // When the customer and the master accounts were emailed, so it happens
+  // once, from the route or the webhook, whichever confirms it first.
+  notifiedAt        DateTime?
+
+  @@index([providerPaymentId])
+  @@index([userId, createdAt])
+  @@map("billingRefund")
+}
+
+// UNSERVED_PAYMENT: a captured payment the gateway could not give anything for
+// (paid after the plan ended, or charged on a checkout it had cancelled).
+// REFUND_FAILED: the provider could not complete a refund. DISPUTE: the
+// customer's bank opened a chargeback.
+enum BillingAlertKind {
+  UNSERVED_PAYMENT
+  REFUND_FAILED
+  DISPUTE
+}
+
+enum BillingAlertResolution {
+  REFUNDED
+  REACTIVATED
+  DISMISSED
+}
+
+// Something about money a person must look at. Raised once per kind and payment
+// (or refund, or dispute), emailed to every master account, and listed at
+// GET /admin/billing/alerts until resolved.
+model BillingAlert {
+  id                String                  @id @default(uuid(7)) @db.Uuid
+  kind              BillingAlertKind
+  // What it is about, such as paid_after_end or charged_then_cancelled.
+  detail            String
+  // Better Auth user id of the customer, when known.
+  userId            String?
+  subscriptionId    String?                 @db.Uuid
+  invoiceId         String?                 @db.Uuid
+  providerPaymentId String?
+  // The refund (rfnd_…) or dispute (disp_…) it is about, if any. With the kind,
+  // what makes the alert unique.
+  subjectId         String
+  amountMinor       BigInt?
+  currency          String?
+  resolution        BillingAlertResolution?
+  resolutionNote    String?
+  resolvedAt        DateTime?
+  resolvedByUserId  String?
+  createdAt         DateTime                @default(now())
+
+  @@unique([kind, subjectId])
+  @@index([resolvedAt, createdAt])
+  @@index([userId])
+  @@map("billingAlert")
+}
+
+// A chargeback opened by the customer's bank, as the provider reports it. The
+// gateway records it and alerts; answering it happens on the provider's
+// dashboard.
+model BillingDispute {
+  id                String          @id @default(uuid(7)) @db.Uuid
+  provider          BillingProvider
+  // Razorpay: disp_…
+  providerDisputeId String          @unique
+  providerPaymentId String
+  userId            String?
+  invoiceId         String?         @db.Uuid
+  amountMinor       BigInt
+  currency          String
+  // The provider's status: open, under_review, won, lost, closed.
+  status            String
+  reasonCode        String?
+  respondBy         DateTime?
+  // The provider's time for the state stored here.
+  providerStateAt   DateTime
+  createdAt         DateTime        @default(now())
+  updatedAt         DateTime        @updatedAt
+
+  @@index([providerPaymentId])
+  @@map("billingDispute")
 }

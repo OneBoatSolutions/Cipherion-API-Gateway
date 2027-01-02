@@ -16,7 +16,9 @@ import {
 } from './auth/desktop-sign-in.js';
 import { socialProviders } from './auth/social-providers.js';
 import { mailer } from './lib/mailer.js';
+import { limitsLifted } from './lib/limits-lifted.js';
 import { prisma } from './lib/prisma.js';
+import { isProfileImageUrl, PROFILE_IMAGE_RULE } from './lib/profile-image.js';
 import { redis } from './lib/redis.js';
 
 const authSecret = process.env.BETTER_AUTH_SECRET;
@@ -55,9 +57,8 @@ const sessionStoreUnavailable = (cause: unknown): never => {
   });
 };
 
-// Cipherion has no profile images. Better Auth's user table must keep the
-// image column, so clients are stopped from setting it instead.
-const USER_WRITE_PATHS = new Set(['/sign-up/email', '/update-user']);
+// The profile image is a link the frontend loads (src/lib/profile-image.ts). It
+// can be set or removed through update-user only, never at sign-up.
 
 // Email codes replace links. These routes are turned off: the link flows
 // (nothing sends links any more), and the email OTP plugin's routes Cipherion
@@ -111,10 +112,18 @@ const sendCodeEmail = async ({
 
 const beforeAuth = createAuthMiddleware(async (ctx) => {
   const body = ctx.body as Record<string, unknown> | undefined;
-  if (USER_WRITE_PATHS.has(ctx.path) && body?.image !== undefined) {
+  if (ctx.path === '/sign-up/email' && body?.image !== undefined) {
     throw new APIError('BAD_REQUEST', {
-      message: 'Profile images are not supported',
+      message: 'Set the profile image after signing up',
     });
+  }
+  if (
+    ctx.path === '/update-user' &&
+    body?.image !== undefined &&
+    body.image !== null &&
+    !isProfileImageUrl(body.image)
+  ) {
+    throw new APIError('BAD_REQUEST', { message: PROFILE_IMAGE_RULE });
   }
 
   // The reset link's landing route has a token in its path, which
@@ -168,6 +177,10 @@ const afterAuth = createAuthMiddleware(async (ctx) => {
   const { user } = returned;
   mailer.send(passwordChangedEmail(user, new Date()), user.id);
 });
+
+// A Better Auth rate limit rule that's off while every rate limit is lifted.
+const liftable = (rule: { window: number; max: number }) => () =>
+  limitsLifted() ? (false as const) : rule;
 
 export const auth = betterAuth({
   appName: 'Cipherion',
@@ -255,16 +268,21 @@ export const auth = betterAuth({
     window: 60,
     max: 100,
     storage: 'secondary-storage',
-    // Each of these sends an email, so they're limited harder against flooding
-    // an inbox. Per IP, like the rest.
+    // Each rule answers `false` (no limit) while every rate limit is lifted
+    // for flood testing on a staging server (src/lib/limits-lifted.ts), and
+    // `/**` does the same for every other path, keeping Better Auth's own
+    // rule otherwise. Read on each request, so the switch applies at once.
     customRules: {
-      '/email-otp/send-verification-otp': { window: 60, max: 3 },
-      '/email-otp/request-password-reset': { window: 60, max: 3 },
+      // Each of these sends an email, so they're limited harder against
+      // flooding an inbox. Per IP, like the rest.
+      '/email-otp/send-verification-otp': liftable({ window: 60, max: 3 }),
+      '/email-otp/request-password-reset': liftable({ window: 60, max: 3 }),
       // Guessing: each code also allows only 3 wrong tries, then it's deleted.
-      '/email-otp/verify-email': { window: 60, max: 5 },
-      '/email-otp/reset-password': { window: 60, max: 5 },
+      '/email-otp/verify-email': liftable({ window: 60, max: 5 }),
+      '/email-otp/reset-password': liftable({ window: 60, max: 5 }),
       // The desktop agent's sign-in code: one try each, and few per minute.
-      '/one-time-token/verify': { window: 60, max: 10 },
+      '/one-time-token/verify': liftable({ window: 60, max: 10 }),
+      '/**': (_request, rule) => (limitsLifted() ? false : rule),
     },
   },
 

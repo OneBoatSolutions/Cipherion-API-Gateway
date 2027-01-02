@@ -1,5 +1,11 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import {
+  ACCESS_REFUSAL_REASONS,
+  type AccessRefusalReasonValue,
+} from '../cipseq/access-refusals.dto.js';
+import {
+  DEVICE_OS_VALUES,
+  type DeviceOs,
   DeviceResponse,
   GROUP_DEVICE_STATUSES,
   type GroupDeviceStatus,
@@ -32,6 +38,15 @@ export class WorkspaceMember extends GroupMemberResponse {
     example: 'ada@cipherion.com',
   })
   email!: string | null;
+
+  @ApiProperty({
+    type: 'string',
+    nullable: true,
+    description:
+      'A link to their profile image, which the frontend loads. Null if they have none',
+    example: 'https://cdn.example.com/avatars/ada.png',
+  })
+  image!: string | null;
 }
 
 export class WorkspaceGroupDevice {
@@ -41,11 +56,27 @@ export class WorkspaceGroupDevice {
   @ApiProperty({ type: 'string', nullable: true, example: 'Work laptop' })
   name!: string | null;
 
+  @ApiProperty({
+    enum: DEVICE_OS_VALUES,
+    nullable: true,
+    description: 'Null if the device registered without it',
+    example: 'WINDOWS',
+  })
+  os!: DeviceOs | null;
+
   @ApiProperty({ example: 'y7GQvKJgV0mOa6vS1kq0nZ3d' })
   userId!: string;
 
   @ApiProperty({ enum: GROUP_DEVICE_STATUSES, example: 'APPROVED' })
   status!: GroupDeviceStatus;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description: 'When the project admin approved it. Null while pending',
+    example: '2026-11-06T06:36:46.000Z',
+  })
+  approvedAt!: Date | null;
 
   @ApiProperty({
     type: 'integer',
@@ -96,6 +127,24 @@ export class WorkspaceDeviceGroup {
 
   @ApiProperty({ enum: GROUP_DEVICE_STATUSES, example: 'APPROVED' })
   status!: GroupDeviceStatus;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'When the project admin approved it for this group. Null if it was never approved (pending, rejected, or revoked while pending)',
+    example: '2026-11-06T06:36:46.000Z',
+  })
+  approvedAt!: Date | null;
+
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'When its access to this group was revoked. Null unless status is REVOKED',
+    example: null,
+  })
+  revokedAt!: Date | null;
 }
 
 export const DEVICE_CERTIFICATE_STATES = [
@@ -121,6 +170,15 @@ export class WorkspaceDeviceCertificate {
 }
 
 export class WorkspaceDevice extends DeviceResponse {
+  @ApiProperty({
+    type: Date,
+    nullable: true,
+    description:
+      'When the device was revoked everywhere. Null unless status is REVOKED',
+    example: null,
+  })
+  revokedAt!: Date | null;
+
   @ApiProperty({ type: [WorkspaceDeviceGroup] })
   groups!: WorkspaceDeviceGroup[];
 
@@ -141,8 +199,29 @@ export const NOTIFICATION_TYPES = [
   'ENVELOPES_IN_PROGRESS',
   'ENVELOPES_COMPLETED',
   'ENVELOPES_MISSING',
+  // A device CipSeQ knows was refused: one not approved for the group, or a
+  // removed or lost device used again.
+  'ACCESS_REFUSED',
+  // A device in one of the user's groups was reported lost, before any attempt.
+  'DEVICE_LOST',
+  // Project admin only: a device that had this group's key was lost, revoked or
+  // deleted, or its user removed or left.
+  'KEY_ROTATION_RECOMMENDED',
+  // The current Terms and Conditions aren't accepted yet (src/terms/terms.ts).
+  'TERMS_ACCEPTANCE_REQUIRED',
 ] as const;
 export type NotificationType = (typeof NOTIFICATION_TYPES)[number];
+
+// Why KEY_ROTATION_RECOMMENDED was raised. DEVICE_LOST comes from the device's
+// owner reporting it lost; the rest from src/cipseq/revocations.ts.
+export const ROTATION_REASONS = [
+  'DEVICE_LOST',
+  'DEVICE_REVOKED',
+  'DEVICE_DELETED',
+  'MEMBER_REMOVED',
+  'MEMBER_LEFT',
+] as const;
+export type RotationReasonValue = (typeof ROTATION_REASONS)[number];
 
 const NULL_IF_GONE = 'Null if the account no longer exists';
 
@@ -166,13 +245,14 @@ export class WorkspaceNotification {
   @ApiPropertyOptional({
     format: 'uuid',
     description:
-      'Not on DEVICE_CERTIFICATE_ISSUED: a device has no one project',
+      'Not on DEVICE_CERTIFICATE_ISSUED (a device has no one project), nor on an ACCESS_REFUSED about your own removed device',
   })
   projectId?: string;
 
   @ApiPropertyOptional({
     example: 'Payments',
-    description: 'Not on DEVICE_CERTIFICATE_ISSUED',
+    description:
+      'Not on DEVICE_CERTIFICATE_ISSUED, nor on an ACCESS_REFUSED about your own removed device',
   })
   projectName?: string;
 
@@ -189,13 +269,15 @@ export class WorkspaceNotification {
 
   @ApiPropertyOptional({
     format: 'uuid',
-    description: 'Not on DEVICE_APPROVAL',
+    description:
+      'Not on DEVICE_APPROVAL or DEVICE_CERTIFICATE_ISSUED, nor on an ACCESS_REFUSED about your own removed device',
   })
   groupId?: string;
 
   @ApiPropertyOptional({
     example: 'Finance',
-    description: 'Not on DEVICE_APPROVAL',
+    description:
+      'Not on DEVICE_APPROVAL or DEVICE_CERTIFICATE_ISSUED, nor on an ACCESS_REFUSED about your own removed device',
   })
   groupName?: string;
 
@@ -209,21 +291,23 @@ export class WorkspaceNotification {
   groups?: WorkspaceNotificationGroup[];
 
   @ApiPropertyOptional({
-    description: 'DEVICE_APPROVAL and DEVICE_CERTIFICATE_ISSUED only',
+    description:
+      'DEVICE_APPROVAL, DEVICE_CERTIFICATE_ISSUED, ACCESS_REFUSED, DEVICE_LOST and KEY_ROTATION_RECOMMENDED',
   })
   deviceId?: string;
 
   @ApiPropertyOptional({
     type: 'string',
     nullable: true,
-    description: 'DEVICE_APPROVAL and DEVICE_CERTIFICATE_ISSUED only',
+    description:
+      'DEVICE_APPROVAL, DEVICE_CERTIFICATE_ISSUED, ACCESS_REFUSED, DEVICE_LOST and KEY_ROTATION_RECOMMENDED',
   })
   deviceName?: string | null;
 
   @ApiPropertyOptional({
     type: 'string',
     nullable: true,
-    description: `DEVICE_APPROVAL only: the device's user. ${NULL_IF_GONE}`,
+    description: `DEVICE_APPROVAL, ACCESS_REFUSED, DEVICE_LOST and KEY_ROTATION_RECOMMENDED: the device's user. ${NULL_IF_GONE}`,
   })
   deviceUserName?: string | null;
 
@@ -264,13 +348,66 @@ export class WorkspaceNotification {
 
   @ApiPropertyOptional({ description: 'INVITATION_APPROVAL only' })
   inviteeEmail?: string;
+
+  @ApiPropertyOptional({
+    enum: ACCESS_REFUSAL_REASONS,
+    description:
+      'ACCESS_REFUSED and DEVICE_LOST: NOT_APPROVED_FOR_GROUP, DEVICE_REMOVED (a revoked or deleted device used again) or DEVICE_LOST',
+  })
+  refusalReason?: AccessRefusalReasonValue;
+
+  @ApiPropertyOptional({
+    enum: DEVICE_OS_VALUES,
+    nullable: true,
+    description: 'ACCESS_REFUSED, DEVICE_LOST and KEY_ROTATION_RECOMMENDED',
+  })
+  deviceOs?: DeviceOs | null;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    description:
+      'ACCESS_REFUSED only: refused attempts since the alert was opened. Dismissing it starts a new count',
+  })
+  attemptCount?: number;
+
+  @ApiPropertyOptional({
+    description: 'ACCESS_REFUSED only: the latest attempt',
+  })
+  lastAttemptAt?: Date;
+
+  @ApiPropertyOptional({
+    type: 'integer',
+    description:
+      "KEY_ROTATION_RECOMMENDED only: the newest key version the device had. Rotating the group's key past it clears the recommendation",
+  })
+  keyVersion?: number;
+
+  @ApiPropertyOptional({
+    enum: ROTATION_REASONS,
+    description:
+      'KEY_ROTATION_RECOMMENDED only: why. DEVICE_LOST: its owner reported it lost. DEVICE_REVOKED: revoked from the group, the project or everywhere. DEVICE_DELETED: its owner deleted it. MEMBER_REMOVED: its user was removed from the group or the project. MEMBER_LEFT: its user left the group. `createdAt` is when it happened',
+  })
+  rotationReason?: RotationReasonValue;
+
+  @ApiPropertyOptional({
+    example: '2026-12',
+    description:
+      'TERMS_ACCEPTANCE_REQUIRED only: the version label. `id` is the version to accept, `createdAt` when it was published',
+  })
+  termsVersion?: string;
+
+  @ApiPropertyOptional({
+    description:
+      'TERMS_ACCEPTANCE_REQUIRED only: after this, until accepted, every signed-in route but the workspace and the terms routes answers 403 TERMS_NOT_ACCEPTED. For an account created after the version was published, its creation time',
+  })
+  acceptBy?: Date;
 }
 
 export class WorkspaceAccount extends AccountTypeSummary {
   @ApiProperty({
     type: PlanLimitsResponse,
     description:
-      'Free-plan limits and what is used of them, so the client can disable actions before they are refused with 403 PLAN_LIMIT_REACHED',
+      'The plan whose limits apply (a paid tier, or the free plan) and what is used of them, so the client can disable actions before they are refused with 403 PLAN_LIMIT_REACHED',
   })
   limits!: PlanLimitsResponse;
 }

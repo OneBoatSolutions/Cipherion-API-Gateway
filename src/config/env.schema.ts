@@ -128,6 +128,9 @@ export const envSchema = Joi.object({
   // The engine's own TLS listener, published directly and never through a proxy.
   // Turning it off closes the port. Nothing turns the certificate checks off.
   DEVICE_ENGINE_ENABLED: Joi.boolean().default(false),
+  // Staging only: lets an admin API key lift every rate limit for flood
+  // testing (PUT /admin/rate-limits). Never set it in production.
+  RATE_LIMIT_BYPASS_ALLOWED: Joi.boolean().default(false),
   DEVICE_ENGINE_HOST: Joi.string().default('0.0.0.0'),
   DEVICE_ENGINE_PORT: Joi.number()
     .port()
@@ -183,9 +186,25 @@ export const envSchema = Joi.object({
     ]),
   ),
 
+  // Razorpay, for paid tiers (src/billing/). All three or none: without them
+  // the billing routes answer 503 BILLING_UNAVAILABLE and everyone stays on the
+  // free plan. Test-mode keys start rzp_test_, live ones rzp_live_.
+  RAZORPAY_KEY_ID: Joi.string()
+    .pattern(/^rzp_(test|live)_[A-Za-z0-9]+$/)
+    .messages({
+      'string.pattern.base':
+        '"RAZORPAY_KEY_ID" must look like rzp_test_… or rzp_live_…',
+    })
+    .optional(),
+  RAZORPAY_KEY_SECRET: Joi.string().optional(),
+  RAZORPAY_WEBHOOK_SECRET: Joi.string().min(8).optional(),
+  // Company plans: days before a period ends that its invoice is issued.
+  RENEWAL_NOTICE_DAYS: Joi.number().integer().min(1).max(30).default(7),
+
   OBSERVE_APP_KEY: Joi.string().optional(),
   OBSERVE_APP_SECRET: Joi.string().optional(),
 })
   .and('EMAIL_USER', 'EMAIL_PASS')
   .and('GOOGLE_CLIENT_ID', 'GOOGLE_CLIENT_SECRET')
-  .and('GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET');
+  .and('GITHUB_CLIENT_ID', 'GITHUB_CLIENT_SECRET')
+  .and('RAZORPAY_KEY_ID', 'RAZORPAY_KEY_SECRET', 'RAZORPAY_WEBHOOK_SECRET');

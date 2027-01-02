@@ -41,6 +41,7 @@ import {
   currentGdekVersion,
   findGroupForAdmin,
   findGroupForGroupAdmin,
+  findGroupForMember,
   GROUP_FIELDS,
   toGroupResponse,
 } from './group-access.js';
@@ -53,7 +54,7 @@ import {
   UpdateGroupDto,
   UpdateGroupMemberDto,
 } from './groups.dto.js';
-import { assertGroupAllowed } from './plan-limits.js';
+import { assertGroupAllowed, seatCheckAround } from './plan-limits.js';
 import { ConfirmNameDto } from './projects.dto.js';
 import { findProjectForAdmin } from './project-access.js';
 import { assertMayRevokeMember, memberFromGroupWrites } from './revocations.js';
@@ -222,7 +223,7 @@ export class GroupsController {
   @ApiBadRequestResponse({ description: 'Invalid id' })
   @ApiForbiddenResponse({
     description:
-      'Not the project admin, or PLAN_LIMIT_REACHED (the free plan allows no more groups in this project)',
+      "Not the project admin, or `code: PLAN_LIMIT_REACHED`: the plan allows no more groups in this project (`limit: groupsPerProject`), or its people would need more seats than a company plan has (`limit: seats`)",
   })
   @ApiNotFoundResponse({ description: 'No such project or group' })
   @ApiConflictResponse({
@@ -254,6 +255,7 @@ export class GroupsController {
 
     await cipseqPrisma.$transaction(async (tx) => {
       await assertGroupAllowed(project, tx);
+      const checkSeats = await seatCheckAround(project.adminUserId, tx);
       const { count } = await tx.group.updateMany({
         where: {
           id: groupId,
@@ -267,6 +269,7 @@ export class GroupsController {
       if (count === 0) {
         throw new ConflictException('The group is not archived');
       }
+      await checkSeats();
       await auditEvent(
         user.id,
         'group.unarchived',
@@ -512,5 +515,49 @@ export class GroupsController {
     }
 
     return toGroupResponse(group, isProjectAdmin ? 'ADMIN' : 'ACTING_ADMIN');
+  }
+
+  // The same as being revoked, by the member themselves: their devices lose this
+  // group's envelopes, and the keys don't rotate. An acting admin can leave too,
+  // which leaves the group without one. The project admin can't: a project has
+  // exactly one admin.
+  @ApiOperation({ summary: 'Leave a group' })
+  @ApiNoContentResponse({ description: 'Left' })
+  @ApiBadRequestResponse({ description: 'The caller is the project admin' })
+  @ApiNotFoundResponse({
+    description: 'No such project or group, or not in it',
+  })
+  @HttpCode(204)
+  @RateLimit()
+  @Post(':groupId/leave')
+  async leave(
+    @CurrentUser() user: AuthUser,
+    @Param('projectId', ParseUUIDPipe) projectId: string,
+    @Param('groupId', ParseUUIDPipe) groupId: string,
+  ): Promise<void> {
+    const { group, isProjectAdmin } = await findGroupForMember(
+      projectId,
+      groupId,
+      user.id,
+    );
+    if (isProjectAdmin) {
+      throw new BadRequestException("The project admin can't leave a group");
+    }
+
+    try {
+      await cipseqPrisma.$transaction([
+        ...memberFromGroupWrites(user.id, groupId, user.id),
+        auditEvent(user.id, 'group.member_left', projectId, {
+          groupId,
+          name: group.name,
+        }),
+      ]);
+    } catch (error) {
+      // Left or was revoked by a concurrent request.
+      if (isRecordNotFound(error)) {
+        throw new NotFoundException();
+      }
+      throw error;
+    }
   }
 }

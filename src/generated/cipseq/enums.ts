@@ -127,3 +127,131 @@ export const CryptoOutcome = {
 } as const
 
 export type CryptoOutcome = (typeof CryptoOutcome)[keyof typeof CryptoOutcome]
+
+
+export const AccessRefusalReason = {
+  NOT_APPROVED_FOR_GROUP: 'NOT_APPROVED_FOR_GROUP',
+  DEVICE_REMOVED: 'DEVICE_REMOVED',
+  DEVICE_LOST: 'DEVICE_LOST'
+} as const
+
+export type AccessRefusalReason = (typeof AccessRefusalReason)[keyof typeof AccessRefusalReason]
+
+
+export const RotationReason = {
+  MEMBER_REMOVED: 'MEMBER_REMOVED',
+  MEMBER_LEFT: 'MEMBER_LEFT',
+  DEVICE_REVOKED: 'DEVICE_REVOKED',
+  DEVICE_DELETED: 'DEVICE_DELETED'
+} as const
+
+export type RotationReason = (typeof RotationReason)[keyof typeof RotationReason]
+
+
+export const RequestListener = {
+  MAIN: 'MAIN',
+  ENGINE: 'ENGINE'
+} as const
+
+export type RequestListener = (typeof RequestListener)[keyof typeof RequestListener]
+
+
+export const BillingProvider = {
+  RAZORPAY: 'RAZORPAY'
+} as const
+
+export type BillingProvider = (typeof BillingProvider)[keyof typeof BillingProvider]
+
+
+export const BillingPeriod = {
+  MONTHLY: 'MONTHLY',
+  YEARLY: 'YEARLY'
+} as const
+
+export type BillingPeriod = (typeof BillingPeriod)[keyof typeof BillingPeriod]
+
+
+export const BillingAccountType = {
+  INDIVIDUAL: 'INDIVIDUAL',
+  COMPANY: 'COMPANY'
+} as const
+
+export type BillingAccountType = (typeof BillingAccountType)[keyof typeof BillingAccountType]
+
+
+export const BillingCollection = {
+  AUTOPAY: 'AUTOPAY',
+  INVOICE: 'INVOICE'
+} as const
+
+export type BillingCollection = (typeof BillingCollection)[keyof typeof BillingCollection]
+
+
+export const BillingInvoiceKind = {
+  SUBSCRIPTION_CHARGE: 'SUBSCRIPTION_CHARGE',
+  PERIOD: 'PERIOD',
+  SEATS: 'SEATS'
+} as const
+
+export type BillingInvoiceKind = (typeof BillingInvoiceKind)[keyof typeof BillingInvoiceKind]
+
+
+export const SeatChangeEffect = {
+  NOW: 'NOW',
+  NEXT_PERIOD: 'NEXT_PERIOD'
+} as const
+
+export type SeatChangeEffect = (typeof SeatChangeEffect)[keyof typeof SeatChangeEffect]
+
+
+export const SubscriptionStatus = {
+  CREATED: 'CREATED',
+  AUTHENTICATED: 'AUTHENTICATED',
+  ACTIVE: 'ACTIVE',
+  PENDING: 'PENDING',
+  HALTED: 'HALTED',
+  PAUSED: 'PAUSED',
+  CANCELLED: 'CANCELLED',
+  COMPLETED: 'COMPLETED',
+  EXPIRED: 'EXPIRED'
+} as const
+
+export type SubscriptionStatus = (typeof SubscriptionStatus)[keyof typeof SubscriptionStatus]
+
+
+export const RefundReason = {
+  DUPLICATE: 'DUPLICATE',
+  PAID_AFTER_END: 'PAID_AFTER_END',
+  NOT_ACTIVATED: 'NOT_ACTIVATED',
+  WRONG_AMOUNT: 'WRONG_AMOUNT',
+  GOODWILL: 'GOODWILL',
+  OTHER: 'OTHER'
+} as const
+
+export type RefundReason = (typeof RefundReason)[keyof typeof RefundReason]
+
+
+export const RefundSource = {
+  GATEWAY: 'GATEWAY',
+  PROVIDER_DASHBOARD: 'PROVIDER_DASHBOARD'
+} as const
+
+export type RefundSource = (typeof RefundSource)[keyof typeof RefundSource]
+
+
+export const BillingAlertKind = {
+  UNSERVED_PAYMENT: 'UNSERVED_PAYMENT',
+  REFUND_FAILED: 'REFUND_FAILED',
+  DISPUTE: 'DISPUTE'
+} as const
+
+export type BillingAlertKind = (typeof BillingAlertKind)[keyof typeof BillingAlertKind]
+
+
+export const BillingAlertResolution = {
+  REFUNDED: 'REFUNDED',
+  REACTIVATED: 'REACTIVATED',
+  DISMISSED: 'DISMISSED'
+} as const
+
+export type BillingAlertResolution = (typeof BillingAlertResolution)[keyof typeof BillingAlertResolution]

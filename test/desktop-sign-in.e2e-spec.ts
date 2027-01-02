@@ -11,6 +11,7 @@ import { newFlowId, saveFlow } from './../src/auth/desktop-sign-in.js';
 import { uniqueClientIp } from './helpers/client-ip.js';
 import { deleteTestUser } from './helpers/delete-test-user.js';
 import { signUpVerified } from './helpers/users.js';
+import { testStamp } from './helpers/stamp.js';
 
 // The browser half of the desktop agent's Google and GitHub sign-in, and the
 // PKCE check on /one-time-token/verify. The provider round trip itself can't run
@@ -18,7 +19,7 @@ import { signUpVerified } from './helpers/users.js';
 // the provider's callback would make.
 describe('Desktop sign-in (e2e)', () => {
   let app: NestFastifyApplication;
-  const stamp = Date.now();
+  const stamp = testStamp();
   const emails: string[] = [];
   const origin = trustedOrigins[0];
 
